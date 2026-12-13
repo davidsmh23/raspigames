@@ -11,8 +11,8 @@ buildscript {
 
 allprojects {
     repositories {
+        google()          // primero: las librerías de Google (AndroidX, Play Billing…) viven aquí; Maven Central limita las peticiones (429) y rompía la compilación
         mavenCentral()
-        google()
         maven { url 'https://jitpack.io' }
     }
 }
