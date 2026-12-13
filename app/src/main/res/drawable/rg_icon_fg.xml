@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Mando de juego (zona segura 66×66 en el centro). El cruce y los botones son agujeros (evenOdd), así sirve también de icono monocromo. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M38,42 L70,42 Q84,42 86,56 L88,70 Q89,78 82,78 Q77,78 74,73 L71,69 L37,69 L34,73 Q31,78 26,78 Q19,78 20,70 L22,56 Q24,42 38,42 Z M38,50 L42,50 L42,53.5 L45.5,53.5 L45.5,57.5 L42,57.5 L42,61 L38,61 L38,57.5 L34.5,57.5 L34.5,53.5 L38,53.5 Z M63,52 A3,3 0 1,0 69,52 A3,3 0 1,0 63,52 Z M70,58 A3,3 0 1,0 76,58 A3,3 0 1,0 70,58 Z" />
-</vector>
