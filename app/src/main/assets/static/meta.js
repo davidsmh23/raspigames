@@ -216,6 +216,17 @@
     }
   }
 
+  /* ---------- SteamGridDB (a través de davidsmh.es/app/sgdb: la clave vive en el servidor) ---------- */
+  const SGDB_BASE = 'https://davidsmh.es/app/sgdb';
+  const sgdbUrl = (title, steamId) => `${SGDB_BASE}?q=${enc(String(title).slice(0, 120))}${steamId ? `&steam=${steamId}` : ''}`;
+  /** Respuesta del servidor → {id, poster, nl, logo, hero} (solo URLs https de SteamGridDB) o null. */
+  function parseSgdb(json) {
+    if (!json || !json.ok) return null;
+    const u = x => (typeof x === 'string' && /^https:\/\/[a-z0-9.-]*steamgriddb\.com\//i.test(x) ? x : '');
+    const r = { id: json.id | 0, poster: u(json.poster), nl: u(json.nl), logo: u(json.logo), hero: u(json.hero) };
+    return r.poster || r.nl || r.logo || r.hero ? r : null;
+  }
+
   /** El servicio no pudo contestar (límite de peticiones, sin red): hay que reintentar más tarde, NO dar el juego por «no encontrado». */
   class LimitError extends Error { }
 
@@ -241,6 +252,6 @@
     return null;
   }
 
-  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, imgsUrl, infoUrl, candidates, choose, fetchImages, pickWiki, parseWiki, lookup, LimitError, GENRES };
+  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, imgsUrl, infoUrl, candidates, choose, fetchImages, sgdbUrl, parseSgdb, pickWiki, parseWiki, lookup, LimitError, GENRES };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RGMeta;
 })(typeof window !== 'undefined' ? window : globalThis);

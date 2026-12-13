@@ -343,6 +343,14 @@ function nativeGet(url) {
   });
 }
 /** Los logos de Wikipedia suelen ser oscuros (pensados para fondo blanco): si lo es, se muestra como silueta blanca para que se lea sobre la portada. */
+/** Logo del título de un juego → {src, ck}: el oficial de Steam; si no, el de SteamGridDB; si no, el de Wikipedia/Commons (ck = hay que comprobar si es oscuro). */
+function logoOf(g) {
+  const m = metaOf(g), a = artOf(g);
+  if (m && m.src === 'Steam' && m.logo) return { src: m.logo, ck: false };
+  if (a && a.logo) return { src: a.logo, ck: true };
+  if (m && m.logo) return { src: m.logo, ck: !!m.logoCk };
+  return null;
+}
 function logoCheck(img) {
   const im = new Image(); im.crossOrigin = 'anonymous';
   im.onload = () => {
@@ -383,6 +391,39 @@ function upgradeMeta() {
   if (ch) saveMeta();
 }
 /** Captura y logo de los juegos con artículo de Wikipedia, en lotes (~12 juegos por petición). Lo que se está viendo, primero. */
+/* ---- imágenes de SteamGridDB (póster vertical SIN título, logo y panorámica), vía davidsmh.es/app/sgdb. Una consulta por juego; sin clave en el servidor, se ignora. ---- */
+let ART = store.get('art', null) || {};
+const ART_OK_DAYS = 30, ART_NONE_DAYS = 3;
+let artSaveT = 0;
+const saveArt = () => { clearTimeout(artSaveT); artSaveT = setTimeout(() => store.set('art', ART), 800); };
+const artOf = g => { const a = g && ART[g.key]; return a && !a.none ? a : null; };
+let artBusy = false;
+async function artPass() {
+  if (artBusy || !NATIVE?.http || (store.get('artWait', 0) || 0) > Date.now()) return;
+  const now = Date.now();
+  const hot = new Set(typeof L.recentGames === 'function' ? L.recentGames(LIB, USER, 12).map(g => g.key) : []);
+  const todo = games().filter(g => playable(g)).filter(g => { const a = ART[g.key]; if (!a) return true; const age = (now - (a.t || 0)) / 864e5; return a.none ? age > ART_NONE_DAYS : age > ART_OK_DAYS; })
+    .sort((a, b) => hot.has(b.key) - hot.has(a.key));
+  if (!todo.length) return;   // nada nuevo: ni peticiones ni repintado
+  artBusy = true;
+  try {
+    let stop = false, since = 0, got = 0;
+    const worker = async () => {
+      while (todo.length && !stop) {
+        const g = todo.shift(), m = META[g.key], steam = m && m.src === 'Steam' ? (String(m.url).match(/\/app\/(\d+)/) || [])[1] : '';
+        await sleep(window.__RG_FAST ? 5 : 120);
+        const r = await nativeGet(RGMeta.sgdbUrl(g.name, steam));
+        if (r.status === 200) { let j = null; try { j = JSON.parse(r.text); } catch { /* */ } const a = RGMeta.parseSgdb(j); ART[g.key] = a ? { ...a, t: Date.now() } : { none: 1, t: Date.now() }; if (a) got++; }
+        else if (r.status === 404) ART[g.key] = { none: 1, t: Date.now() };
+        else if (r.status === 503) { stop = true; store.set('artWait', Date.now() + 6 * 3600e3); }   // el servidor aún no tiene la clave: no insistir en 6 h
+        else { stop = true; setTimeout(artPass, 60000); }   // límite, servidor caído o sin red: más tarde
+        saveArt(); if (r.status === 200 && ++since >= 8) { since = 0; repaintMeta(); }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (got) repaintMeta();   // solo si llegó algo que se vea
+  } finally { artBusy = false; }
+}
 let imgBusy = false;
 async function imgPass() {
   if (imgBusy || !NATIVE?.http) return;
@@ -444,7 +485,7 @@ function scheduleMeta() {
   clearTimeout(schedT);
   schedT = setTimeout(() => {
     if (!NATIVE?.http || !LIB.size) return;
-    upgradeMeta(); imgPass();
+    upgradeMeta(); imgPass(); artPass();
     const gs = games();
     enrich([...gs].reverse(), false);
     const first = [typeof dailyPick === 'function' ? dailyPick() : null, ...gs.filter(isRunning), ...L.recentGames(LIB, USER, 12), ...gs.filter(g => USER.isFav(g.key))].filter(Boolean);
@@ -721,7 +762,7 @@ function bestSource(g) {
     plain = una sola imagen que rellena su hueco (miniaturas, portada del Inicio…). */
 /** Imagen de portada de un juego: el póster VERTICAL oficial de Steam si lo hay (con la carátula del equipo como respaldo si no carga) o, si no, la carátula del equipo. */
 function coverSrc(g) {
-  const b = bestSource(g), host = b ? `/__cover/${enc(b.s.uuid)}/${b.s.id}` : '', m = metaOf(g), poster = m && m.poster;
+  const b = bestSource(g), host = b ? `/__cover/${enc(b.s.uuid)}/${b.s.id}` : '', m = metaOf(g), a = artOf(g), poster = (m && m.poster) || (a && (a.poster || a.nl)) || '';
   const u = poster || host;
   return { u, alt: poster && host ? ` data-alt="${host}"` : '' };
 }
@@ -734,11 +775,13 @@ function cover(g, plain) {
     - encima, si es de Steam: su póster vertical oficial a pantalla completa (ya lleva el logo del juego: al cargar, se quita el título duplicado, ver .poster).
     Devuelve {html, cls}: cls = ' nocap' si solo hay la carátula del equipo. */
 function heroMedia(g) {
-  const m = metaOf(g), land = (m && (m.hero || m.hero2)) || '', c = coverSrc(g);
+  const m = metaOf(g), a = artOf(g), land = (m && (m.hero || m.hero2)) || (a && a.hero) || '', c = coverSrc(g);
   let html = '';
   if (land) html = `<img class="hb" src="${esc(land)}" alt="" decoding="async"><img class="hf land" src="${esc(land)}"${m.hero && m.hero2 && m.hero2 !== m.hero ? ` data-alt="${esc(m.hero2)}"` : ''} alt="" decoding="async">`;
   else html = heroCover(g);
-  if (m && m.poster) html += `<img class="hp" src="${esc(m.poster.replace('library_600x900', 'library_600x900_2x'))}" data-alt="${esc(m.poster)}" alt="" decoding="async">`;
+  // póster vertical SIN título (SteamGridDB): el logo/título del juego va encima. Si no, el de Steam (ya lleva el título: al cargar se quita el duplicado).
+  if (a && a.nl) html += `<img class="hp nl" src="${esc(a.nl)}" alt="" decoding="async">`;
+  else if (m && m.poster) html += `<img class="hp" src="${esc(m.poster.replace('library_600x900', 'library_600x900_2x'))}" data-alt="${esc(m.poster)}" alt="" decoding="async">`;
   return { html, cls: land ? '' : ' nocap' };
 }
 /** Fondo de la portada (Inicio y ficha) cuando el juego no tiene imagen panorámica: su carátula sin recortar, a todo el ancho y desde arriba del todo,
@@ -939,7 +982,7 @@ function wire() {
     if (t.dataset.alt && !t.dataset.tried) { t.dataset.tried = '1'; t.src = t.dataset.alt; return; }   // imagen alternativa (p. ej. captura si no hay portada panorámica)
     t.classList.add('bad');
   }, true);
-  document.addEventListener('load', e => { const t = e.target; if (t && t.classList && t.classList.contains('m-logo')) { t.classList.add('ok'); if (t.dataset.ck) logoCheck(t); } else if (t && t.classList && t.classList.contains('hp')) { t.classList.add('ok'); t.closest('.m-hero')?.classList.add('poster'); } }, true);   // el logo del juego sustituye al título; el póster ya lleva el suyo
+  document.addEventListener('load', e => { const t = e.target; if (t && t.classList && t.classList.contains('m-logo')) { t.classList.add('ok'); if (t.dataset.ck) logoCheck(t); } else if (t && t.classList && t.classList.contains('hp')) { t.classList.add('ok'); if (!t.classList.contains('nl')) t.closest('.m-hero')?.classList.add('poster'); } }, true);   // el logo del juego sustituye al título; el póster ya lleva el suyo
   window.__openLink = h => { try { if (typeof h === 'string' && h.startsWith('#/') && h.length < 400) go(h); } catch { /* */ } };   // los widgets abren una ficha por aquí
   document.addEventListener('touchstart', () => {}, { passive: true });
   document.addEventListener('dragstart', e => e.preventDefault());

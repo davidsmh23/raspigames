@@ -388,7 +388,7 @@ public class RaspiActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ peticiones a webs públicas (datos de los juegos)
-    private static final Set<String> HTTP_HOSTS = new HashSet<>(Arrays.asList("store.steampowered.com", "es.wikipedia.org", "en.wikipedia.org"));
+    private static final Set<String> HTTP_HOSTS = new HashSet<>(Arrays.asList("store.steampowered.com", "es.wikipedia.org", "en.wikipedia.org", "davidsmh.es"));
 
     private void fetchPublic(final int id, final String url) {
         net.execute(() -> {
@@ -396,6 +396,7 @@ public class RaspiActivity extends Activity {
             try {
                 Uri u = Uri.parse(url);
                 if (!"https".equals(u.getScheme()) || u.getHost() == null || !HTTP_HOSTS.contains(u.getHost())) throw new IllegalArgumentException("host");
+                if ("davidsmh.es".equals(u.getHost()) && !"/app/sgdb".equals(u.getPath())) throw new IllegalArgumentException("ruta");   // de davidsmh.es solo las imágenes de juegos (SteamGridDB)
                 HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
                 h.setConnectTimeout(10000); h.setReadTimeout(15000);
                 h.setRequestProperty("User-Agent", "RaspiGames/" + version() + " (Android; app personal)");   // sin datos personales

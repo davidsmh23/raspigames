@@ -38,6 +38,10 @@
       const id = u.searchParams.get('appids'), e = Object.values(STEAM).find(x => String(x[0]) === id); if (!e) return { status: 200, text: JSON.stringify({ [id]: { success: false } }) };
       return { status: 200, text: JSON.stringify({ [id]: { success: true, data: { type: 'game', name: e[1], short_description: e[6], genres: e[3].split(',').map(g => ({ description: g })), developers: [e[4]], publishers: [e[4]], release_date: { date: '12 ago 2020' }.date && { date: `1 ene ${e[2]}` }, metacritic: { score: e[5] }, header_image: '/__shot/1.png', screenshots: [1, 2, 3, 4].map(n => ({ path_thumbnail: `/__shot/${n}.png`, path_full: `/__shot/${n}.png` })) } } }) };
     }
+    if (u.host === 'davidsmh.es' && u.pathname === '/app/sgdb') {   // SteamGridDB (vía el servidor): solo Mario Kart 7 está; window.__SGDB_503 simula «el servidor aún no tiene la clave»
+      if (window.__SGDB_503) return { status: 503, text: '{"error":"sin-clave"}' };
+      return /mario kart 7/i.test(u.searchParams.get('q') || '') ? { status: 200, text: JSON.stringify({ ok: 1, id: 5, name: 'Mario Kart 7', poster: 'https://cdn2.steamgriddb.com/grid/p.png', nl: 'https://cdn2.steamgriddb.com/grid/nl.png', logo: 'https://cdn2.steamgriddb.com/logo/l.png', hero: '' }) } : { status: 404, text: '{"error":"no-encontrado"}' };
+    }
     if (/wikipedia\.org$/.test(u.host) && u.pathname.endsWith('api.php')) { const t = nrm(u.searchParams.get('gsrsearch')).replace(/ videojuego.*| video game.*/, ''); const k = Object.keys(WIKI).find(k => t.includes(k)); return { status: 200, text: JSON.stringify({ query: { pages: k ? { 1: { index: 1, title: WIKI[k][0], description: WIKI[k][1], extract: WIKI[k][2], fullurl: 'https://es.wikipedia.org/wiki/x' } } : {} } }) }; }
     return { status: 404, text: '{}' };
   };

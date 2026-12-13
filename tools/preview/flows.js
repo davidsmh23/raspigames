@@ -152,7 +152,7 @@
     const zk = L.keyOf('Zelda - Breath of the Wild · Switch');
     ok(!!META[zk] && META[zk].year === 2017 && /Nintendo EPD/.test(META[zk].dev), 'Zelda: datos de Wikipedia (año y desarrollador)');
     ok(META['pitfall · atari'] && META['pitfall · atari'].none === 1, 'un juego sin datos queda marcado «no encontrado» (para no insistir)');
-    ok(sent.filter(x => x[0] === 'http').every(x => /^https:\/\/(store\.steampowered\.com|es\.wikipedia\.org|en\.wikipedia\.org)\//.test(x[1])), 'solo se consulta Steam y Wikipedia');
+    ok(sent.filter(x => x[0] === 'http').every(x => /^https:\/\/(store\.steampowered\.com|es\.wikipedia\.org|en\.wikipedia\.org|davidsmh\.es\/app\/sgdb\?)/.test(x[1])), 'solo se consulta Steam, Wikipedia y las imágenes de davidsmh.es/app/sgdb');
 
     // --- ficha con los colores de la portada, descripción y datos
     await nav('#/game/hades'); await wait(800);
@@ -262,8 +262,21 @@
     await nav('#/game/hades'); await wait(500);
     const hpi = $('.d-hero .m-hero-bg img.hp', topPage().el);
     ok(!!hpi && /library_600x900_2x\.jpg$/.test(hpi.getAttribute('src')) && /library_600x900\.jpg$/.test(hpi.dataset.alt) && !!$('.d-hero .m-hero-bg img.hb', topPage().el), 'juego de Steam: el fondo es su póster VERTICAL (2x, con el 1x de respaldo) sobre la panorámica de respaldo');
+    const keepArt = ART[mk]; delete ART[mk];   // sin imágenes de SteamGridDB: solo la captura
     await nav('#/game/' + encodeURIComponent(mk)); await wait(500);
     ok(!!$('.d-hero .m-hero-bg img.hf.land', topPage().el) && !$('.d-hero .m-hero-bg img.hp', topPage().el), 'juego con solo una captura: se ve entera (sin ampliar) sobre su copia desenfocada');
+    if (keepArt) ART[mk] = keepArt;
+    // SteamGridDB (vía el servidor): sin clave (503) no se insiste; con ella, póster SIN título de fondo + logo encima
+    ART = {}; store.set('artWait', 0); window.__SGDB_503 = true; await artPass();
+    ok(Object.keys(ART).length === 0 && store.get('artWait', 0) > Date.now(), 'servidor sin clave (503): no se guarda nada y no se insiste durante horas');
+    window.__SGDB_503 = false; store.set('artWait', 0); await artPass();
+    ok(ART[mk] && ART[mk].nl === 'https://cdn2.steamgriddb.com/grid/nl.png' && ART[mk].logo.includes('/logo/') && ART['tetris · game boy'].none === 1, 'SteamGridDB: se guarda el póster sin título y el logo; los que no están, como «no encontrado»');
+    ok(/steamgriddb\.com\/grid\/p\.png/.test(cover(LIB.get(mk))), 'tarjeta de un juego sin Steam: el póster vertical de SteamGridDB');
+    await nav('#/home'); await wait(200); await nav('#/game/' + encodeURIComponent(mk)); repaint(); await wait(700);
+    const pg5 = topPage().el, lg5 = $('.d-hero .m-logo', pg5);
+    ok(!!$('.d-hero .m-hero-bg img.hp.nl', pg5), 'ficha: póster vertical SIN título de fondo (hp.nl)');
+    ok(!!lg5 && /steamgriddb\.com\/logo\//.test(lg5.getAttribute('src') || ''), 'ficha: el logo del juego (SteamGridDB) por encima: ' + (lg5 && lg5.getAttribute('src')));
+    ok(!$('.d-hero.poster', pg5), 'ficha: con póster sin título no se oculta el título (' + ($('.d-hero', pg5) || {}).className + ')');
     // datos de versiones anteriores: los de Steam se mejoran al instante y sin red; los de Wikipedia quedan marcados para pedir sus imágenes en lotes
     META.zs = { src: 'Steam', url: 'https://store.steampowered.com/app/1145360/', desc: 'x', v: 1, t: Date.now() };
     META.zw = { src: 'Wikipedia', url: 'https://es.wikipedia.org/wiki/Super_Mario_Odyssey', desc: 'x', v: 1, t: Date.now() };

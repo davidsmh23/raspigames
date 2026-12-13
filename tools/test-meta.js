@@ -71,6 +71,9 @@ ok(sm.hero.includes('library_hero.jpg') && sm.logo.includes('/logo.png') && sm.h
   ok(calls.length <= 16, `30 juegos en ${calls.length} peticiones (antes, 120 con búsquedas por juego)`);
   let le = null; try { await M.fetchImages(many, async () => ({ status: 429, text: '' }), () => {}); } catch (e) { le = e; }
   ok(le instanceof M.LimitError, 'fetchImages: 429 → LimitError (se reintenta)');
+  ok(M.sgdbUrl('Mario Kart 7', '') === 'https://davidsmh.es/app/sgdb?q=Mario%20Kart%207' && M.sgdbUrl('Hades', '1145360').endsWith('&steam=1145360'), 'sgdbUrl: una consulta por juego (con el ID de Steam si lo hay)');
+  const sg = M.parseSgdb({ ok: 1, id: 5, poster: 'https://cdn2.steamgriddb.com/grid/a.png', nl: 'https://cdn2.steamgriddb.com/grid/b.png', logo: 'https://evil.example/x.png', hero: '' });
+  ok(sg && sg.nl.includes('steamgriddb.com') && sg.logo === '' && M.parseSgdb({ ok: 0 }) === null && M.parseSgdb({ ok: 1, poster: 'http://evil/x' }) === null, 'parseSgdb: solo acepta URLs https de SteamGridDB');
   urls.length = 0; ok(await M.lookup({ name: 'Desktop', platform: 'apps' }, fake({})) === null && urls.length === 0, 'las apps y Minecraft no se buscan');
   urls.length = 0; ok(await M.lookup({ name: 'BMC4', platform: 'minecraft' }, fake({})) === null && urls.length === 0, '(Minecraft tampoco)');
   // 429 / sin red: NO es «no encontrado»: lanza LimitError para reintentar más tarde
