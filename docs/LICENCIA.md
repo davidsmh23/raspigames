@@ -1,3 +1,8 @@
+# Licencia de RaspiGames y decisión tomada (2026-12-13)
+
+**Decisión:** el repo es **público** y la app es **gratuita y de código abierto (GPLv3)**, sin Pro. Solo se mantienen las propinas voluntarias.
+La app enlaza a su código en Ajustes → Acerca de → «Código fuente» y en la hoja de la cuenta. Lo que sigue es el análisis que llevó a esa decisión.
+
 # ¿Puede RaspiGames estar en un repo privado? (2026-12-13)
 
 **Respuesta corta: sí mientras la app no la reciba nadie más; en cuanto la compartas con alguien, no (sin cambiar de arquitectura).**

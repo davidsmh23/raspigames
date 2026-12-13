@@ -5,7 +5,7 @@ GameStream: funciona con servidores **Sunshine** y **Wolf**) con la interfaz «E
 ordena los juegos en **colecciones por consola**.
 
 > Derivado de [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) · GPLv3 · ver [NOTICE.md](NOTICE.md).
-> Repositorio **privado**; la APK es de uso propio. Si se comparte con otras personas, hay que publicar el código.
+> Software libre bajo **GPLv3** (derivado de Moonlight): el código es público, la app es gratuita, sin anuncios ni funciones de pago (solo propinas voluntarias). Ver `NOTICE.md` y `docs/LICENCIA.md`.
 
 ## Qué hace
 

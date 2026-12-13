@@ -253,6 +253,7 @@
     // --- ajustes: sin «Actualizar datos» (se hace solo)
     await nav('#/settings'); await wait(300);
     ok(!/Actualizar datos/.test(topPage().el.textContent), 'Ajustes ya no tiene el botón de actualizar datos de los juegos');
+    ok(/Código fuente/.test(topPage().el.textContent) && !!topPage().el.querySelector('[data-a^="url:https://github.com/davidsmh23/raspigames"]'), 'Ajustes → Acerca de enlaza al código fuente en GitHub');
 
     // --- widgets
     await wait(2800);

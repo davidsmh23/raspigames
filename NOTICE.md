@@ -12,10 +12,9 @@ librería nativa `moonlight-common-c` (GPLv3), y le añade:
 - la biblioteca y las colecciones por consola (`assets/static/lib.js`);
 - el actualizador de la APK de casa.
 
-Todo el conjunto se distribuye bajo la **GPLv3**. Quien reciba una copia de la aplicación tiene derecho a recibir
-también el código fuente completo correspondiente. Mientras el repositorio sea privado y la APK solo la use su autor,
-no hay distribución a terceros; **si algún día se comparte la APK con otras personas, hay que publicar este repositorio
-(o entregar su código fuente a quien la reciba)**.
+Todo el conjunto se distribuye bajo la **GPLv3** y su código fuente completo es público:
+<https://github.com/davidsmh23/raspigames>. Quien reciba una copia de la aplicación tiene derecho a ese código, a modificarlo y a
+compartirlo bajo la misma licencia. La app es gratuita y sin funciones de pago; solo admite propinas voluntarias.
 
 El nombre y el logo «Moonlight», «Sunshine» y «GameStream» pertenecen a sus respectivos titulares. RaspiGames no está
 afiliada a ellos ni a NVIDIA; solo es compatible con sus servidores.

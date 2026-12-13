@@ -14,15 +14,17 @@ const openUrl = u => { if (u.startsWith('mailto:')) location.href = u; else if (
 const choose = (title, opts, cur, cb) => openSheet(`<div class="sgroup"><div class="s-title">${title}</div>${opts.map(([v, n]) => `<button class="item" data-a="v" data-v="${esc(v)}"><span class="grow">${esc(n)}</span>${String(v) === String(cur) ? I('check') : ''}</button>`).join('')}</div>` + cancelGroup(), (a, b) => { if (a === 'v') { closeSheet(); cb(b.dataset.v); } });
 
 /* ================================================================ cuenta (el botón de arriba a la derecha) */
+const REPO_URL = 'https://github.com/davidsmh23/raspigames';   // el código fuente (GPLv3) es público
 function accountSheet() {
   const n = HOSTS.size, g = games().length;
   openSheet(`<div class="sgroup"><div class="s-head"><span class="avatar" style="width:44px;height:44px">${I('gear')}</span><div class="r-text"><div class="r-title">RaspiGames</div><div class="r-sub">${esc(n ? `${plural(n, 'equipo', 'equipos')} · ${plural(g, 'juego', 'juegos')}` : 'Sin equipos todavía')}</div></div></div>` +
     item('settings', 'gear', tr('Ajustes')) + item('stream', 'screen', tr('Streaming'), meta(esc(streamSummary()))) + item('hosts', 'monitor', tr('Equipos'), meta(n ? String(n) : tr('Añadir'))) + '</div>' +
-    '<div class="sgroup">' + item('support', 'heartF', `${tr('Apoyar')} RaspiGames`) + '</div>' + cancelGroup(), a => {
+    '<div class="sgroup">' + item('support', 'heartF', `${tr('Apoyar')} RaspiGames`) + item('source', 'code', 'Código fuente', '<span class="meta">GitHub</span>') + '</div>' + cancelGroup(), a => {
     if (a === 'settings') return closeOverlaysThen(() => go('#/settings'));
     if (a === 'stream') return closeOverlaysThen(() => go('#/streaming'));
     if (a === 'hosts') return closeOverlaysThen(() => go('#/hosts'));
     if (a === 'support') return supportSheet();
+    if (a === 'source') { closeSheet(); return openUrl(REPO_URL); }
   });
 }
 const closeOverlaysThen = fn => { if (!overlays.length) return fn(); afterPop = fn; history.go(-overlays.length); };
@@ -156,8 +158,9 @@ function vSettings(_a, _b, view) {
       row('tour', 'info', tr('Ver el tutorial'), chev) +
       row('privacy', 'lock', tr('Privacidad'), chev) +
       row('url:mailto:contacto@davidsmh.es', 'mail', tr('Contacto'), meta('contacto@davidsmh.es')) +
+      row('url:' + REPO_URL, 'code', 'Código fuente', meta('GitHub · GPLv3') + chev) +
       row('url:https://github.com/moonlight-stream/moonlight-android', 'code', 'Basada en Moonlight', meta('GPLv3') + chev),
-      'RaspiGames usa el motor de streaming de Moonlight y funciona con servidores Sunshine y Wolf. No está afiliada a NVIDIA, Moonlight ni Sunshine.') +
+      'RaspiGames es software libre (GPLv3): su código está en GitHub, con el aviso de licencias. Usa el motor de streaming de Moonlight y funciona con servidores Sunshine y Wolf. No está afiliada a NVIDIA, Moonlight ni Sunshine.') +
     '<div style="height:28px"></div>';
   wireActions(view, {
     accent: () => accentSheet(), widgets: () => go('#/widgets'),
