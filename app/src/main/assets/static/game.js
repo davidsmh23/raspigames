@@ -30,7 +30,8 @@ function vGame(key, _b, view) {
   const fav = USER.isFav(g.key), running = isRunning(g);
   const metaLine = [m?.year, (m?.genres || []).slice(0, 2).join(', '), m?.rating ? `★ ${(m.rating / 10).toFixed(1)}` : ''].filter(Boolean).join(' · ');
   // portada de fondo (la imagen panorámica del juego; sin ella, la carátula ampliada) y, por delante, su logo o su nombre grande con los colores de la carátula
-  const bg = m?.hero ? `<img src="${esc(m.hero)}" ${m.hero2 ? `data-alt="${esc(m.hero2)}" ` : ''}alt="">` : heroCover(g);
+  const promo = m?.hero || m?.hero2 || '';   // imagen promocional: la panorámica de Steam o una captura; sin ninguna, la carátula
+  const bg = promo ? `<img src="${esc(promo)}" ${m.hero && m.hero2 ? `data-alt="${esc(m.hero2)}" ` : ''}alt="">` : heroCover(g);
   const desc = m?.desc
     ? `<p class="d-desc clamp" id="dd">${esc(m.desc)}</p>${m.desc.length > 230 ? `<button class="d-more" data-a="more">Leer más</button>` : ''}`
     : searching ? `<div class="d-skel" aria-label="Buscando información"><i></i><i></i><i style="width:62%"></i></div>`
@@ -40,7 +41,7 @@ function vGame(key, _b, view) {
   const shots = (m?.shots || []).length ? `<section class="d-sec"><h3>Capturas</h3><div class="d-shots">${m.shots.map(s => `<img src="${esc(s.t)}" alt="" loading="lazy">`).join('')}</div></section>` : '';
   const sim = similarTo(g, 12);
   view.innerHTML = `<div class="d-wrap" style="--ga:${c[0]};--gb:${c[1]}">
-    <section class="m-hero g-hero d-hero${m?.hero ? '' : ' nocap'}"><div class="m-hero-bg">${bg}</div><div class="m-hero-sh"></div><div class="m-hero-fill"></div>
+    <section class="m-hero g-hero d-hero${promo ? '' : ' nocap'}"><div class="m-hero-bg">${bg}</div><div class="m-hero-sh"></div><div class="m-hero-fill"></div>
       <div class="m-hero-in">${m?.logo ? `<img class="m-logo e-in" style="--d:1" src="${esc(m.logo)}" alt="${esc(g.name)}">` : ''}<h1 class="e-title m-ft g-title d-title"><span class="e-grad">${words(g.name)}</span></h1>
         ${g.sub ? `<p class="d-sub">${esc(g.sub)}</p>` : ''}${metaLine ? `<p class="d-meta">${esc(metaLine)}</p>` : ''}
         <div class="d-tags">${running ? '<span class="d-tag run"><i class="run-dot"></i>En juego</span>' : ''}${tags}</div></div></section>

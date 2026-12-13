@@ -37,6 +37,7 @@ ok(M.pickWiki(wj, 'Super Mario Odyssey', 'es').year === 2017, 'Wikipedia: de las
 ok(M.pickWiki(wj, 'Pokémon Esmeralda', 'es') === null, 'Wikipedia: si ninguna se parece, null (no se inventa)');
 ok(M.pickWiki({ query: {} }, 'X', 'es') === null && M.pickWiki(null, 'X', 'es') === null, 'Wikipedia: respuesta vacía');
 ok(/generator=search/.test(M.wikiUrl('es', 'Tetris', 'Game Boy')) && !/summary/.test(M.wikiUrl('es', 'Tetris', 'Game Boy')), 'una sola URL por idioma');
+ok(/steam\/apps\/\d+\/library_600x900\.jpg$/.test(sm.poster) && sm.v === 2, 'Steam: póster VERTICAL oficial (600×900)');
 ok(sm.hero.includes('library_hero.jpg') && sm.logo.includes('/logo.png') && sm.hero2 === 'f1', 'Steam: imagen panorámica y logo oficiales, con captura de respaldo');
 
 // lookup: decide por plataforma y distingue «no encontrado» de «no pude preguntar»
@@ -48,6 +49,19 @@ ok(sm.hero.includes('library_hero.jpg') && sm.logo.includes('/logo.png') && sm.h
   ok(m && m.src === 'Steam' && urls.every(u => u.includes('steampowered')), 'un juego de PC se busca en Steam y, si está, no toca Wikipedia');
   urls.length = 0; await M.lookup({ name: 'Tetris', platform: 'gb' }, fake({}));
   ok(urls.length && urls.every(u => u.includes('wikipedia')), 'un juego de consola va directo a Wikipedia (es y en)');
+  // imagen promocional de un juego de consola: una captura del artículo de Wikipedia (nunca logos, iconos ni la carátula)
+  const imgs = { query: { pages: {
+    1: { title: 'File:Logo Tetris.png', imageinfo: [{ width: 1000, height: 700, thumburl: 'logo' }] },
+    2: { title: 'File:Tetris cover.jpg', imageinfo: [{ width: 800, height: 1000, thumburl: 'cover' }] },
+    3: { title: 'File:Flag of Russia.svg', imageinfo: [{ width: 900, height: 600, thumburl: 'flag' }] },
+    4: { title: 'File:Tetris gameplay screenshot.png', imageinfo: [{ width: 1280, height: 720, thumburl: 'https://upload.wikimedia.org/x/1280px-shot.png' }] },
+    5: { title: 'File:Foto del autor.jpg', imageinfo: [{ width: 900, height: 600, thumburl: 'foto' }] } } } };
+  ok(M.pickShot(imgs) === 'https://upload.wikimedia.org/x/1280px-shot.png', 'captura: elige la que parece de juego y descarta logo, carátula, bandera y SVG');
+  ok(M.pickShot({ query: { pages: { 1: { title: 'File:Tetris cover.jpg', imageinfo: [{ width: 800, height: 1000, thumburl: 'c' }] } } } }) === '' && M.pickShot(null) === '', 'sin captura apropiada: vacío');
+  urls.length = 0; const tm = await M.lookup({ name: 'Tetris', platform: 'gb' }, fake({ 'generator=search': { status: 200, text: JSON.stringify({ query: { pages: { 1: { index: 1, title: 'Tetris', description: 'videojuego de 1984', extract: 'Tetris es un videojuego de puzle.', fullurl: 'https://es.wikipedia.org/wiki/Tetris' } } } }) }, 'generator=images': { status: 200, text: JSON.stringify(imgs) } }));
+  ok(tm && tm.hero2 === 'https://upload.wikimedia.org/x/1280px-shot.png' && tm.shots.length === 1 && tm.v === 2 && urls.some(u => u.includes('generator=images')), 'un juego de consola con artículo trae su captura como imagen promocional');
+  const lm = await M.lookup({ name: 'Tetris', platform: 'gb' }, async u => u.includes('generator=images') ? { status: 429, text: '' } : { status: 200, text: JSON.stringify({ query: { pages: { 1: { index: 1, title: 'Tetris', description: 'videojuego de 1984', extract: 'Tetris es un videojuego de puzle.' } } } }) });
+  ok(lm && lm.desc && !lm.hero2, 'si falla la petición de la captura, los demás datos no se pierden');
   urls.length = 0; ok(await M.lookup({ name: 'Desktop', platform: 'apps' }, fake({})) === null && urls.length === 0, 'las apps y Minecraft no se buscan');
   urls.length = 0; ok(await M.lookup({ name: 'BMC4', platform: 'minecraft' }, fake({})) === null && urls.length === 0, '(Minecraft tampoco)');
   // 429 / sin red: NO es «no encontrado»: lanza LimitError para reintentar más tarde

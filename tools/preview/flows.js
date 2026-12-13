@@ -250,6 +250,16 @@
     ok(!!$('.d-hero .m-hero-bg img', dp) && !$('.d-art', dp) && !$('.d-top', dp), 'la ficha tiene la portada de fondo y ya no la tarjeta de carátula');
     ok(!!$('.d-hero .e-grad', dp) && /Hades/.test($('.d-title', dp).textContent) && /--e-grad/.test(dp.getAttribute('style') || ''), 'el título va por delante con los colores adaptados a la portada');
 
+    // --- portadas verticales de Steam e imagen promocional en la ficha
+    const hc = cover(LIB.get('hades')), tc = cover(LIB.get('tetris · game boy'));
+    ok(/library_600x900\.jpg/.test(hc) && /data-alt="\/__cover\//.test(hc), 'juego de Steam: la tarjeta usa el póster vertical oficial, con la carátula del equipo de respaldo');
+    ok(/src="\/__cover\//.test(tc) && !/data-alt/.test(tc), 'juego sin póster: la carátula del equipo, como antes');
+    const mk = 'mario kart 7 · 3ds'; META[mk] = { ...(META[mk] || { src: 'Wikipedia', desc: 'x' }), hero: '', hero2: '/__cover/shot/mk7', v: 2, t: Date.now() };
+    await nav('#/game/' + encodeURIComponent(mk)); await wait(500);
+    const pg7 = topPage().el;
+    ok(/\/__cover\/shot\/mk7/.test($('.d-hero .m-hero-bg img', pg7)?.getAttribute('src') || '') && !$('.d-hero.nocap', pg7), 'juego sin panorámica pero con captura: la ficha usa esa imagen promocional (no la carátula)');
+    ok(wantMeta({ key: 'zz' }) === true && (META['zz'] = { src: 'x', v: 1, t: Date.now() }, wantMeta({ key: 'zz' })) === true && (META['zz'] = { src: 'x', v: 2, t: Date.now() }, wantMeta({ key: 'zz' })) === false, 'los datos antiguos (v1) se renuevan solos; los nuevos, no'); delete META['zz'];
+
     // --- ajustes: sin «Actualizar datos» (se hace solo)
     await nav('#/settings'); await wait(300);
     ok(!/Actualizar datos/.test(topPage().el.textContent), 'Ajustes ya no tiene el botón de actualizar datos de los juegos');

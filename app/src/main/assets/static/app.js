@@ -355,7 +355,8 @@ async function politeGet(url) {
   return r;
 }
 const ENR = { queue: [], on: false, pausedUntil: 0 };
-const wantMeta = g => { const m = META[g.key]; if (!m) return true; const age = (Date.now() - (m.t || 0)) / 864e5; return m.none ? age > META_NONE_DAYS : age > META_OK_DAYS; };
+const META_VER = 2;   // 2 = póster vertical de Steam y captura de Wikipedia: los datos de versiones anteriores se renuevan solos (sin borrar lo que hay mientras)
+const wantMeta = g => { const m = META[g.key]; if (!m) return true; if (!m.none && (m.v || 1) < META_VER) return true; const age = (Date.now() - (m.t || 0)) / 864e5; return m.none ? age > META_NONE_DAYS : age > META_OK_DAYS; };
 /** Pone juegos en la cola de datos (front = con prioridad, p. ej. el que se está viendo). */
 function enrich(list, front) {
   const add = list.filter(g => g && wantMeta(g) && !['apps', 'minecraft'].includes(g.platform));
@@ -668,17 +669,21 @@ function bestSource(g) {
 }
 /** Carátula del juego. Por defecto dos capas: su copia atenuada rellenando la tarjeta y la carátula a todo el ancho encima (no se recorta por los lados).
     plain = una sola imagen que rellena su hueco (miniaturas, portada del Inicio…). */
+/** Imagen de portada de un juego: el póster VERTICAL oficial de Steam si lo hay (con la carátula del equipo como respaldo si no carga) o, si no, la carátula del equipo. */
+function coverSrc(g) {
+  const b = bestSource(g), host = b ? `/__cover/${enc(b.s.uuid)}/${b.s.id}` : '', m = metaOf(g), poster = m && m.poster;
+  const u = poster || host;
+  return { u, alt: poster && host ? ` data-alt="${host}"` : '' };
+}
 function cover(g, plain) {
-  const b = bestSource(g); if (!b) return '';
-  const u = `/__cover/${enc(b.s.uuid)}/${b.s.id}`;
-  return plain ? `<img class="cv" src="${u}" alt="" loading="lazy" decoding="async">` : `<img class="cv-bg" src="${u}" alt="" loading="lazy" decoding="async"><img class="cv" src="${u}" alt="" loading="lazy" decoding="async">`;
+  const { u, alt } = coverSrc(g); if (!u) return '';
+  return plain ? `<img class="cv" src="${u}"${alt} alt="" loading="lazy" decoding="async">` : `<img class="cv-bg" src="${u}"${alt} alt="" loading="lazy" decoding="async"><img class="cv" src="${u}"${alt} alt="" loading="lazy" decoding="async">`;
 }
 /** Fondo de la portada (Inicio y ficha) cuando el juego no tiene imagen panorámica: su carátula sin recortar, a todo el ancho y desde arriba del todo,
     sobre una copia suya desenfocada que rellena el resto (así valen carátulas cuadradas, apaisadas o altas, sin franjas negras). */
 function heroCover(g) {
-  const b = bestSource(g); if (!b) return '';
-  const u = `/__cover/${enc(b.s.uuid)}/${b.s.id}`;
-  return `<img class="hb" src="${u}" alt="" decoding="async"><img class="hf" src="${u}" alt="" decoding="async">`;
+  const { u, alt } = coverSrc(g); if (!u) return '';
+  return `<img class="hb" src="${u}"${alt} alt="" decoding="async"><img class="hf" src="${u}"${alt} alt="" decoding="async">`;
 }
 const art = (g, inner = '') => { const c = L.platformOf(g.platform).c; return `<span class="g-art" style="--ga:${c[0]};--gb:${c[1]}" data-i="${esc(L.initials(g.name))}">${cover(g)}${inner}</span>`; };
 const isRunning = g => g.sources.some(s => { const h = HOSTS.get(s.uuid); return h && h.running && h.running === s.id; });

@@ -101,6 +101,7 @@
       dev: (d.developers || []).slice(0, 2).join(', '), pub: (d.publishers || []).slice(0, 2).join(', '),
       rating: d.metacritic && d.metacritic.score ? d.metacritic.score : 0,
       // imágenes oficiales de la biblioteca de Steam: panorámica (hero) y logo del título; si no existen (juegos antiguos) la web usa hero2 (una captura)
+      v: 2, poster: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_600x900.jpg`,   // póster VERTICAL oficial (las tarjetas lo usan en vez de la carátula horizontal del equipo)
       hero: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_hero.jpg`, hero2: shots.length ? shots[0].f : (d.background_raw || d.header_image || ''),
       logo: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/logo.png`, header: d.header_image || '', shots,
     };
@@ -123,7 +124,7 @@
       src: lang === 'es' ? 'Wikipedia' : 'Wikipedia (en)', url: page.fullurl || '',
       desc: trim(ex, 520), year: yearIn(page.description) || yearIn(ex.slice(0, 400)),
       genres: genresIn(`${page.description || ''} ${ex.slice(0, 260)}`, 3),
-      dev, pub, rating: 0, hero: '', header: '', shots: [], art: (page.original && page.original.source) || '',
+      dev, pub, rating: 0, hero: '', header: '', shots: [], art: (page.original && page.original.source) || '', v: 2, wt: page.title || '',
     };
   }
   /** De la respuesta de wikiUrl: la página que más se parece al título y es un videojuego (null si ninguna). */
@@ -131,6 +132,24 @@
     const pages = Object.values((json && json.query && json.query.pages) || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
     for (const p of pages) if (sim(title, p.title) >= .6) { const m = parseWiki(p, lang); if (m) return m; }
     return null;
+  }
+
+  /** Imágenes de un artículo de Wikipedia con su miniatura de 1280 px: una sola petición (para buscar una captura de pantalla = imagen «promocional»). */
+  const wikiShotsUrl = (lang, title) => `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&generator=images&gimlimit=40&titles=${enc(title)}&prop=imageinfo&iiprop=${enc('url|size')}&iiurlwidth=1280`;
+  /** De esa respuesta, la mejor imagen apaisada que parezca una captura (nunca logos, iconos, banderas, SVG ni la carátula). '' si no hay. */
+  function pickShot(json) {
+    const pages = Object.values((json && json.query && json.query.pages) || {});
+    let best = '', bestScore = 0;
+    for (const p of pages) {
+      const name = String(p.title || ''), ii = p.imageinfo && p.imageinfo[0];
+      if (!ii || !/\.(jpe?g|png|webp)$/i.test(name)) continue;
+      if (/logo|icon|flag|symbol|commons|wik|question|edit|ambox|portal|cover|caratula|carátula|cartel|poster|box ?art|signature|map|crest|badge/i.test(name)) continue;
+      const w = ii.width || 0, h = ii.height || 0; if (w < 640 || !h) continue;
+      const ar = w / h; if (ar < 1.3 || ar > 2.4) continue;
+      const score = (/screenshot|gameplay|captura|screen|pantalla/i.test(name) ? 10 : 1) + Math.min(w, 1920) / 1920;
+      if (score > bestScore && ii.thumburl) { bestScore = score; best = ii.thumburl; }
+    }
+    return best;
   }
 
   /** El servicio no pudo contestar (límite de peticiones, sin red): hay que reintentar más tarde, NO dar el juego por «no encontrado». */
@@ -153,11 +172,15 @@
     }
     for (const lang of ['es', 'en']) {
       const m = pickWiki(await get(wikiUrl(lang, title, pid === 'pc' || pid === 'windows' ? '' : plat.name)), title, lang);
-      if (m) return m;
+      if (m) {
+        // imagen promocional para la ficha: una captura del artículo (si existe; un fallo aquí no pierde el resto de datos)
+        try { const shot = m.wt ? pickShot(await get(wikiShotsUrl(lang, m.wt))) : ''; if (shot) { m.hero2 = shot; m.shots = [{ t: shot, f: shot }]; } } catch { /* sin captura */ }
+        return m;
+      }
     }
     return null;
   }
 
-  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, pickWiki, parseWiki, lookup, LimitError, GENRES };
+  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, wikiShotsUrl, pickShot, pickWiki, parseWiki, lookup, LimitError, GENRES };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RGMeta;
 })(typeof window !== 'undefined' ? window : globalThis);
