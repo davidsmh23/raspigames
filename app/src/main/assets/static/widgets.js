@@ -17,8 +17,8 @@ function widgetItem(g) {
 }
 function widgetsData() {
   const out = { continue: L.recentGames(LIB, USER, 6).map(widgetItem).filter(Boolean) };
-  const acc = ACCENTS.find(a => a[0] === accentKey()) || ACCENTS[0];
-  out.t1 = acc[2]; out.t2 = acc[3];   // el acento del tema elegido
+  const acc = accentColors();
+  out.t1 = acc[0]; out.t2 = acc[1];   // el color de la app (el de la portada del juego en marcha, en «Según el juego»)
   const day = dailyPick(); if (day) out.daily = widgetItem(day);
   const run = runningGames().find(r => r.g); if (run) out.running = { ...widgetItem(run.g), host: hostName(run.h) };
   return out;

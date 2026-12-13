@@ -533,6 +533,7 @@ function repaint() {
   clearTimeout(repaintT);
   repaintT = setTimeout(() => {
     for (const pg of Object.values(STACKS).flat()) { if (!pg.el.isConnected) continue; if (pg === topPage()) refreshPage(pg); else pg.stale = true; }
+    if (typeof gameAccent === 'function' && accentKey() === 'juego') gameAccent();   // «Según el juego»: empieza o acaba un juego → cambian los colores
     if (typeof widgetsPush === 'function') widgetsPush();   // los widgets de la pantalla de inicio, al día con lo que cambió
   }, 120);
 }

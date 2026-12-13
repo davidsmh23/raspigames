@@ -50,11 +50,13 @@ function privacySheet() {
     <div class="alert-btns one"><button data-a="cancel">Cerrar</button></div></div>`, null, { alert: true });
 }
 
-/* ================================================================ paletas de color (como «Color de la app» de RaspiMovie/RaspiMusic; aquí todas gratis)
-   Cambian las variables de color de <html>. La ficha de un juego las cambia solo en su página (manda la portada). */
-// [clave, nombre, tinte, segundo tono, cálido, muy claro, botón 1, botón 2]  (los botones llevan texto blanco: oscuros)
+/* ================================================================ colores de la app (como «Color de la app» de RaspiMusic)
+   Cambian las variables de color de <html>, con una transición suave. «Según el juego»: los colores naturales de las Raspi apps y, mientras
+   hay un juego en marcha, los de su portada. La ficha de un juego se tiñe además con su portada, solo en su página. */
+// [clave, nombre, tinte, segundo tono, cálido, muy claro, botón 1, botón 2]  (los botones llevan texto blanco: oscuros). «juego» no lleva colores propios.
 const ACCENTS = [
   ['electrico', 'Eléctrico', '#4f8cff', '#8b6cff', '#3fd0ff', '#c6dbff', '#4f8cff', '#8b6cff'],
+  ['juego', 'Según el juego'],
   ['neon', 'Neón', '#ff3ec9', '#3fe8ff', '#ffe14d', '#ffc2ee', '#d62aa6', '#1fa9c4'],
   ['fuego', 'Fuego', '#ff6a3d', '#ff3d6e', '#ffb03d', '#ffd2bf', '#e2582a', '#c42352'],
   ['bosque', 'Bosque', '#34d399', '#3fa34d', '#b6ff6b', '#c4ffe3', '#0f9a5a', '#1b7a3a'],
@@ -63,12 +65,34 @@ const ACCENTS = [
   ['retro', 'Retro', '#ffb703', '#fb5607', '#ffd166', '#ffe9b0', '#c77d00', '#c2410c'],
   ['mono', 'Monocromo', '#e9eaf0', '#9aa3b8', '#c8cbd6', '#ffffff', '#6b7186', '#343846'],
 ];
+const ACCENT_DEF = ACCENTS[0].slice(2, 8);
 const ACCENT_VARS = ['--tint', '--e-tint2', '--e-warm', '--e-soft', '--tint-soft', '--e-glow', '--m1', '--m2', '--m3', '--e-grad', '--e-btn'];
 const accentKey = () => { const k = LS.getItem('rg:accent') || 'electrico'; return ACCENTS.some(a => a[0] === k) ? k : 'electrico'; };
-function applyAccent() {
-  const a = ACCENTS.find(x => x[0] === accentKey()) || ACCENTS[0], r = document.documentElement.style;
-  if (a[0] === 'electrico') { ACCENT_VARS.forEach(k => r.removeProperty(k)); return; }   // el de la casa: lo que dice games.css
-  const [, , t1, t2, warm, soft, b1, b2] = a, hx = RGTint.hexA;
+// el color cambia en ~1,2 s en pasos de 50 ms (no un fotograma por paso: cada cambio recalcula los estilos de toda la app)
+const ACC = { cur: null, from: null, to: null, t0: 0, raf: 0, last: 0, run: null };
+const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const rgbHex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+/** Los colores que están puestos ahora (o a los que va): tinte, segundo tono, cálido, claro, botón 1 y botón 2. */
+const accentColors = () => (ACC.to || ACC.cur || ACCENT_DEF.map(hexRgb)).map(rgbHex);
+function setAccentColors(cols, smooth = true) {
+  const to = cols.map(hexRgb);
+  if (!ACC.cur) ACC.cur = ACCENT_DEF.map(hexRgb);
+  ACC.to = to;
+  if (!smooth || REDUCED) { cancelAnimationFrame(ACC.raf); ACC.raf = 0; ACC.cur = to; return paintAccent(to, true); }
+  ACC.from = ACC.cur.map(c => c.slice()); ACC.t0 = performance.now(); ACC.last = 0;
+  if (!ACC.raf) ACC.raf = requestAnimationFrame(accentStep);
+}
+function accentStep(now) {
+  const k = Math.min(1, (now - ACC.t0) / 1200), e = 1 - Math.pow(1 - k, 3);
+  if (k < 1 && now - ACC.last < 50) { ACC.raf = requestAnimationFrame(accentStep); return; }
+  ACC.last = now;
+  ACC.cur = ACC.from.map((c, i) => c.map((v, j) => v + (ACC.to[i][j] - v) * e));
+  paintAccent(ACC.cur, k >= 1);
+  ACC.raf = k < 1 ? requestAnimationFrame(accentStep) : 0;
+}
+function paintAccent(cols, final) {
+  const r = document.documentElement.style, [t1, t2, warm, soft, b1, b2] = cols.map(rgbHex), hx = RGTint.hexA;
+  if (final && cols.every((c, i) => rgbHex(c) === ACCENT_DEF[i])) { ACCENT_VARS.forEach(k => r.removeProperty(k)); return; }   // el de la casa: lo que dice games.css
   const v = {
     '--tint': t1, '--e-tint2': t2, '--e-warm': warm, '--e-soft': soft, '--tint-soft': hx(t1, .18), '--e-glow': hx(t1, .6),
     '--m1': hx(t1, .5), '--m2': hx(t2, .5), '--m3': hx(warm, .26),
@@ -77,33 +101,51 @@ function applyAccent() {
   };
   for (const k in v) r.setProperty(k, v[k]);
 }
+/** Pone el color elegido. smooth=false: de golpe (arranque). «Según el juego»: ver gameAccent. */
+function applyAccent(smooth = true) {
+  const k = accentKey(), a = ACCENTS.find(x => x[0] === k) || ACCENTS[0];
+  if (k === 'juego') { ACC.run = null; return gameAccent(smooth); }
+  ACC.run = null; setAccentColors(a.slice(2, 8), smooth);
+}
+/** «Según el juego»: sin juego en marcha, los colores de siempre; con uno en marcha, los de su portada (se leen una vez y se guardan). */
+async function gameAccent(smooth = true) {
+  const run = typeof runningGames === 'function' ? runningGames().find(r => r.g) : null, key = run ? run.g.key : '';
+  if (ACC.run === key && ACC.cur) return;   // nada nuevo
+  ACC.run = key;
+  if (!run) return setAccentColors(ACCENT_DEF, smooth);
+  const g = run.g; let pal = TINTS.get(key);
+  if (!pal) { const url = coverUrl(g); pal = url ? await RGTint.fromImage(url) : null; if (pal) TINTS.set(key, pal); }
+  if (ACC.run !== key || accentKey() !== 'juego') return;   // mientras se leía cambió el juego o el color elegido
+  setAccentColors(RGTint.colors(pal || platPalette(g)), smooth);
+}
 function accentSheet() {
   const cur = accentKey();
-  openSheet(`<div class="sgroup"><div class="s-title">Color de la app</div>${ACCENTS.map(([k, n, t1, t2]) => `<button class="item" data-a="acc:${k}"><span class="acc-dot" style="background:linear-gradient(135deg,${t1},${t2})"></span><span class="grow">${esc(n)}</span>${k === cur ? I('check') : ''}</button>`).join('')}</div>` + cancelGroup(), a => {
-    if (!a.startsWith('acc:')) return;
-    LS.setItem('rg:accent', a.slice(4)); applyAccent(); closeSheet(); toast('Color cambiado', 'check');
+  openSheet(`<div class="sgroup"><div class="s-title">Color de la app<br><span style="font-weight:400">Botones, degradados y la malla del Inicio</span></div>
+    <div class="accents">${ACCENTS.map(([k, n, a, b, w]) => `<button class="accent${k === cur ? ' on' : ''}" data-a="ac:${k}"><span class="sw" style="${k === 'juego' ? 'background:conic-gradient(#4f8cff,#ff5f97,#ffb36b,#36d27f,#2ec5ff,#4f8cff)' : `background:linear-gradient(135deg,${a},${b} 60%,${w})`}"></span><span>${esc(n)}</span></button>`).join('')}</div>
+    <p class="footnote" style="padding:0 20px 14px;margin:0">«Según el juego»: los colores de siempre y, mientras tengas un juego en marcha, los de su carátula.</p></div>` + cancelGroup(), a => {
+    if (!a.startsWith('ac:')) return;
+    LS.setItem('rg:accent', a.slice(3)); closeSheet(); haptic();
+    applyAccent();
     if (typeof widgetsPush === 'function') widgetsPush(true);
-    repaint();
   });
 }
 
 /* ================================================================ Ajustes */
 function vSettings(_a, _b, view) {
   setHeader(view, tr('Ajustes'));
-  const nh = USER.hidden.length, no = Object.keys(USER.ov).length, withMeta = Object.values(META).filter(m => m && !m.none).length;
+  const nh = USER.hidden.length, no = Object.keys(USER.ov).length;
   view.innerHTML = lt(tr('Ajustes')) +
     sec(tr('Streaming'), row('stream', 'screen', tr('Streaming'), meta(esc(streamSummary())) + chev),
       'Son los ajustes del motor de streaming. Si el juego va a tirones, baja la resolución o el bitrate; con Wi-Fi 5 GHz o cable, súbelos.') +
     sec(tr('Biblioteca'),
       row('hosts', 'monitor', tr('Equipos'), meta(String(HOSTS.size)) + chev) +
-      row('refreshmeta', 'refresh', tr('Actualizar datos de los juegos'), meta(`${withMeta}/${games().filter(playable).length}`), '', 'Descripción, año, géneros y capturas (Steam y Wikipedia)') +
       row('unhide', 'eye', tr('Mostrar juegos ocultos'), meta(nh ? String(nh) : tr('Ninguno'))) +
       row('resetplat', 'swap', tr('Quitar correcciones de consola'), meta(no ? String(no) : tr('Ninguna'))),
       'La consola de cada juego se deduce de su título; si alguno cae en la colección equivocada, cámbialo desde su ficha.') +
     sec(tr('Apariencia'),
       row('accent', 'palette', tr('Color de la app'), meta(esc((ACCENTS.find(a => a[0] === accentKey()) || ACCENTS[0])[1])) + chev) +
       row('widgets', 'grid', tr('Widgets'), chev, '', 'Seguir jugando, juego del día y en juego'),
-      'La ficha de cada juego toma los colores de su carátula.') +
+      '«Según el juego» cambia los colores de la app a los de la carátula del juego que tengas en marcha. La ficha de cada juego toma siempre los de su carátula.') +
     sec(tr('Apoyar'), row('support', 'heartF', `${tr('Apoyar')} RaspiGames`, chev), 'RaspiGames es gratis y sin anuncios. Una propina ayuda a mantenerla y a que siga mejorando.') +
     sec(tr('Más de RaspiHub'),
       row('raspihub:es.davidsmh.raspimusic,es.davidsmh.vinilo', 'music', 'RaspiMusic', chev, '', 'Tu música de Jellyfin, con el mismo diseño') +
@@ -120,7 +162,6 @@ function vSettings(_a, _b, view) {
   wireActions(view, {
     accent: () => accentSheet(), widgets: () => go('#/widgets'),
     stream: () => go('#/streaming'), hosts: () => go('#/hosts'), support: () => supportSheet(), privacy: () => privacySheet(), update: () => NATIVE?.checkUpdate(), tour: () => { haptic(); tour(true); },
-    refreshmeta: () => { for (const k in META) META[k].t = 0; saveMeta(); toast('Actualizando los datos…', 'refresh'); scheduleMeta(); },   // se conservan los datos actuales mientras se renuevan
     unhide: () => { if (!USER.hidden.length) return toast('No hay juegos ocultos', 'eye'); USER.unhideAll(); toast('Juegos mostrados', 'eye'); repaint(); },
     resetplat: () => { if (!no) return toast('No hay correcciones', 'refresh'); USER.ov = {}; USER.save(); rebuild(); toast('Consolas automáticas de nuevo', 'refresh'); repaint(); },
   });
@@ -262,4 +303,4 @@ function tour(force = false) {
   return true;
 }
 
-applyAccent();   // la paleta elegida, antes de pintar nada
+applyAccent(false);   // los colores elegidos, antes de pintar nada

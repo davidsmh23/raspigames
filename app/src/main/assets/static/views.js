@@ -75,7 +75,7 @@ function runContinue(b) {
 
 /* ================================================================ Inicio */
 function consoleChip(c) {
-  return `<a class="c-card con" href="#/collection/${enc(c.id)}"><span class="c-con" style="--ga:${L.platformOf(c.platform).c[0]};--gb:${L.platformOf(c.platform).c[1]}">${RGArt.consoleArt(c.platform)}</span><b>${esc(c.name)}</b><em>${plural(c.games.length, 'juego', 'juegos')}</em></a>`;
+  return `<a class="c-card con" href="#/collection/${enc(c.id)}"><span class="c-con" style="--cb:${RGArt.brandBg(c.platform)}">${RGArt.consoleArt(c.platform)}</span><b>${esc(c.name)}</b><em>${plural(c.games.length, 'juego', 'juegos')}</em></a>`;
 }
 function bigCard(g) {
   const m = metaOf(g), pl = L.platformOf(g.platform), hue = Math.round(RGTint.hueOfHex(pl.c[0]));
@@ -110,7 +110,7 @@ function vHome(_a, _b, view) {
   const sec = (title, body, { more = '', eyebrow = '', cls = '' } = {}) => body ? `<section class="e-sec e-rv ${cls}" data-sec="s-${esc(title)}">${eHead(title, more, eyebrow)}${body}</section>` : '';
   const link = (kind, n) => D[kind] && D[kind].length > n ? `<a class="e-link" href="#/list/${kind}">Ver todo</a>` : '';
 
-  // 1) barra de «en juego»: continuar o terminar (solo iconos)
+  // 1) barra de «en juego» (continuar o terminar, solo iconos): va justo encima de «Seguir jugando»
   const runHtml = runs.map(runBarHtml).join('');
 
   // 2) portada: el juego del día a sangre (su imagen panorámica si hay datos; si no, la carátula) con su título grande y de colores (como el logo de
@@ -136,9 +136,10 @@ function vHome(_a, _b, view) {
   if (!hs.length) body = emptyBox('monitor', 'Añade tu primer equipo', 'Escribe la IP del PC con Sunshine o Wolf y tus juegos aparecerán aquí, ordenados por consola.', `<button class="pill solid" data-a="add">${I('plus')}Añadir equipo</button>`);
   else if (!D.gs.length) body = emptyBox('controller', 'Aún no hay juegos', online ? 'Empareja el equipo y aparecerán aquí.' : 'Enciende el equipo o despiértalo desde la pestaña Equipos.');
   else {
+    body += runHtml;
     body += sec('Seguir jugando', D.rec.length ? `<div class="hscroll g e-st">${D.rec.map(gameCard).join('')}</div>` : '');
     body += sec('Para esta noche', D.tonight.length >= 2 ? `<div class="e-snap e-st">${D.tonight.slice(0, 8).map(bigCard).join('')}</div>` : '', { eyebrow: 'Hecho para ti', more: link('tonight', 8) });
-    if (D.gs.length >= 4) body += `<section class="e-sec e-rv" data-sec="surprise"><button class="g-surprise" data-a="surprise"><span class="g-surprise-ic">${I('dice')}</span><span class="g-surprise-t"><small>Sorpréndeme</small><b>¿No sabes a qué jugar?</b><em>Deja que elija por ti</em></span>${I('chevR')}</button></section>`;
+    if (D.gs.length >= 4) body += rouletteBanner();
     body += sec('Joyas por descubrir', D.gems.length >= 4 ? `<div class="hscroll g e-st">${D.gems.slice(0, 14).map(gameCard).join('')}</div>` : '', { eyebrow: 'Muy valorados y sin jugar', more: link('gems', 14) });
     body += sec(`Porque jugaste «${D.last ? D.last.name : ''}»`, D.last && similarTo(D.last).length >= 3 ? `<div class="hscroll g e-st">${similarTo(D.last).map(gameCard).join('')}</div>` : '');
     body += sec('Recién llegados', D.fresh.length >= 1 ? `<div class="hscroll g e-st">${D.fresh.map(gameCard).join('')}</div>` : '', { eyebrow: 'Novedades en tu biblioteca' });
@@ -150,7 +151,7 @@ function vHome(_a, _b, view) {
     body += sec('Por consola', D.consoles.length >= 2 ? `<div class="hscroll con-row e-st">${D.consoles.map(consoleChip).join('')}</div>` : '', { more: `<a class="e-link" href="#/collections">Ver todo</a>` });
     body += `<section class="e-sec e-rv" data-sec="stats"><div class="e-stats e-st"><div><b class="e-grad">${D.gs.length.toLocaleString('es')}</b><em>juegos</em></div><div><b class="e-grad">${D.consoles.length}</b><em>consolas y plataformas</em></div><div><b class="e-grad">${hs.length}</b><em>${hs.length === 1 ? 'equipo' : 'equipos'}</em></div><div><b class="e-grad">${D.played}</b><em>jugados con la app</em></div></div></section>`;
   }
-  view.innerHTML = `<div class="e-home${runs.length ? ' has-run' : ''}">${runHtml}${hero}${attention}${body}<div style="height:24px"></div></div>`;
+  view.innerHTML = `<div class="e-home">${hero}${attention}${body}<div style="height:24px"></div></div>`;
   view._page.el.classList.add('e-page');
   wireActions(view, {
     add: addSheet, pair: b => pairSheet(HOSTS.get(b.dataset.u)),
@@ -173,18 +174,118 @@ async function tintHero(g) {
   if (el) { const tv = RGTint.vars(pal); for (const k of ['--tint', '--e-tint2', '--e-warm', '--e-soft', '--tint-soft', '--e-glow', '--m1', '--m2', '--m3', '--e-grad', '--e-btn']) el.style.setProperty(k, tv[k]); }
 }
 
-/** «Sorpréndeme»: propone un juego al azar (mejor uno que no se haya jugado) con opción de jugarlo, ver su ficha u otro. */
-function surpriseSheet(prev) {
-  const recent = new Set(USER.recent.map(r => r.k));
-  let pool = games().filter(g => playable(g) && g.key !== prev && !recent.has(g.key));
-  if (pool.length < 2) pool = games().filter(g => playable(g) && g.key !== prev);
-  if (!pool.length) return toast('Aún no hay juegos', 'alert');
-  const g = pool[Math.floor(Math.random() * pool.length)], pl = L.platformOf(g.platform), m = metaOf(g);
-  openSheet(`<div class="sgroup"><div class="s-head"><span class="g-art" style="width:54px;flex:none;--ga:${pl.c[0]};--gb:${pl.c[1]}" data-i="${esc(L.initials(g.name))}">${cover(g)}</span><div class="r-text"><div class="r-title">${esc(g.name)}</div><div class="r-sub">${esc([m?.year, (m?.genres || [])[0], pl.name].filter(Boolean).join(' · '))}</div></div></div>
-    ${item('play', 'play', 'Jugar ahora')}${item('info', 'info', 'Ver la ficha')}${item('again', 'dice', 'Otro')}</div>${cancelGroup()}`, a => {
-    closeSheet();
-    if (a === 'play') setTimeout(() => play(g), 330); else if (a === 'info') go(gameHref(g)); else if (a === 'again') setTimeout(() => surpriseSheet(g.key), 330);
+/* ================================================================ la Ruleta (como la de RaspiMovie: rueda en la pancarta y una cinta de carátulas que gira y frena en un juego) */
+/* Rueda del banner: ocho cuñas, aro con bombillas, buje con un play y un brillo de cristal. Solo gira la rueda (g.rw-wheel). SVG propio, sin imágenes. */
+function wheelSvg(uid) {
+  const CX = 60, CY = 68, R = 46, pt = (r, deg) => { const a = (deg - 90) * Math.PI / 180; return [(CX + r * Math.cos(a)).toFixed(2), (CY + r * Math.sin(a)).toFixed(2)]; };
+  const COL = [['#ff6f7c', '#c71f38'], ['#232c4d', '#0c1124'], ['#ffc47f', '#e9811f'], ['#232c4d', '#0c1124'], ['#74a9ff', '#2a5fdb'], ['#232c4d', '#0c1124'], ['#74e3ff', '#1596cf'], ['#232c4d', '#0c1124']];
+  const defs = COL.map((c, i) => `<radialGradient id="${uid}c${i}" cx="${CX}" cy="${CY}" r="${R}" gradientUnits="userSpaceOnUse"><stop offset=".22" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[0]}"/></radialGradient>`).join('');
+  let wedges = '', seps = '', bulbs = '';
+  for (let i = 0; i < 8; i++) {
+    const a0 = i * 45 - 22.5, a1 = a0 + 45, [x0, y0] = pt(R, a0), [x1, y1] = pt(R, a1);
+    wedges += `<path d="M${CX} ${CY}L${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}Z" fill="url(#${uid}c${i})"/>`;
+    seps += `<path d="M${CX} ${CY}L${x0} ${y0}" stroke="rgba(255,255,255,.4)" stroke-width=".9"/>`;
+  }
+  for (let i = 0; i < 16; i++) { const [x, y] = pt(51.2, i * 22.5), w = i % 2; bulbs += `<circle cx="${x}" cy="${y}" r="3.1" fill="${w ? '#bcdcff' : '#ffd79c'}" opacity=".22"/><circle cx="${x}" cy="${y}" r="1.55" fill="${w ? '#e4f1ff' : '#fff0d2'}"/>`; }
+  return `<svg class="rw-svg" viewBox="0 0 120 128" aria-hidden="true"><defs>${defs}
+    <linearGradient id="${uid}rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a5278"/><stop offset=".5" stop-color="#1b2038"/><stop offset="1" stop-color="#0b0e1b"/></linearGradient>
+    <linearGradient id="${uid}hub" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4d5e"/><stop offset="1" stop-color="#4f8cff"/></linearGradient>
+    <linearGradient id="${uid}pin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a95"/><stop offset="1" stop-color="#ff4d5e"/></linearGradient>
+    <linearGradient id="${uid}gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <clipPath id="${uid}cl"><circle cx="${CX}" cy="${CY}" r="${R}"/></clipPath></defs>
+    <circle cx="${CX}" cy="${CY}" r="57" fill="rgba(0,0,0,.35)"/>
+    <g class="rw-wheel"><circle cx="${CX}" cy="${CY}" r="56" fill="url(#${uid}rim)"/><circle cx="${CX}" cy="${CY}" r="56" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1"/>
+      <circle cx="${CX}" cy="${CY}" r="47.6" fill="#080a14"/>${bulbs}${wedges}${seps}
+      <circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1"/><circle cx="${CX}" cy="${CY}" r="24" fill="none" stroke="rgba(255,255,255,.16)" stroke-width=".8"/>
+      <circle cx="${CX}" cy="${CY}" r="15.5" fill="url(#${uid}hub)" stroke="rgba(255,255,255,.55)" stroke-width="1"/><circle cx="${CX}" cy="${CY}" r="11.2" fill="#0b0f20"/>
+      <path d="M57.4 62.8v10.4L66.2 68z" fill="#fff"/></g>
+    <g clip-path="url(#${uid}cl)"><ellipse cx="44" cy="46" rx="34" ry="15" transform="rotate(-38 44 46)" fill="url(#${uid}gl)"/></g>
+    <path d="M51.5 3.5h17L60 21.5z" fill="rgba(0,0,0,.4)" transform="translate(0 2)"/><path d="M51.5 3.5h17L60 21.5z" fill="url(#${uid}pin)" stroke="rgba(255,255,255,.75)" stroke-width="1.1" stroke-linejoin="round"/></svg>`;
+}
+const rouletteBanner = () => `<section class="e-sec e-rv" data-sec="surprise"><button class="m-roul" data-a="surprise"><span class="m-roul-art" aria-hidden="true">${wheelSvg('hw')}</span>
+  <span class="m-roul-t"><small>Ruleta</small><b>¿No sabes a qué jugar?</b><em>Gira la ruleta y deja que elija por ti</em><span class="m-roul-go">${I('dice')}<span>Girar</span></span></span></button></section>`;
+
+/** Hoja de la Ruleta: una cinta de carátulas con foco que gira y frena en un juego (la del medio crece y las de los lados se apagan). */
+function surpriseSheet() {
+  let kind = LS.getItem('rg:rl:kind') || 'both', unseen = LS.getItem('rg:rl:unseen') !== '0', favs = LS.getItem('rg:rl:favs') === '1', chosen = null, busy = false, center = null, anim = null;
+  const PW = 128, W = PW + 14, HALF = PW / 2, PRE = 4, STEPS = 30, POST = 4, BASE = PRE * W + HALF;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const isPC = g => g.platform === 'pc' || g.platform === 'windows';
+  const played = new Set(USER.recent.map(r => r.k));
+  const pool = () => {
+    let p = games().filter(playable);
+    if (kind === 'pc') p = p.filter(isPC); else if (kind === 'console') p = p.filter(g => !isPC(g));
+    if (unseen) p = p.filter(g => !played.has(g.key));
+    if (favs) p = p.filter(g => USER.isFav(g.key));
+    return p;
+  };
+  const $r = q => SH.querySelector(q);
+  const seg = (v, label) => `<button data-a="f" data-k="kind" data-v="${v}" class="${kind === v ? 'on' : ''}">${label}</button>`;
+  const tg = (k, on, ic, label) => `<button data-a="f" data-k="${k}" class="${on ? 'on' : ''}">${I(ic)}<span>${label}</span></button>`;
+  const paintCtl = () => { $r('.rl-ctl').innerHTML = `<div class="rl-seg">${seg('both', 'Todo')}${seg('pc', 'PC')}${seg('console', 'Consolas')}</div><div class="rl-tg">${tg('unseen', unseen, 'eye', 'Sin jugar')}${tg('favs', favs, 'heart', 'Favoritos')}</div>`; };
+  const paintBtns = () => {
+    $r('.rl-btns').innerHTML = chosen && !busy
+      ? `<button class="ic" data-a="spin" aria-label="Girar otra vez">${I('refresh')}</button><button data-a="open">Ver ficha</button><button class="solid" data-a="play">${I('play', 'pl')}<span>Jugar</span></button>`
+      : `<button class="solid" data-a="spin"${busy ? ' disabled' : ''}>${I('dice')}<span>Girar</span></button>`;
+  };
+  const res = html => { $r('#rl-res').innerHTML = html; };
+  const idleRes = () => res(`<b>¿A qué jugamos?</b><em>Elige filtros y gira</em>`);
+  const sub = g => { const m = metaOf(g); return [m?.year, (m?.genres || [])[0], L.platformOf(g.platform).name].filter(Boolean).join(' · '); };
+  // pinta las carátulas según su distancia al centro (cx = posición del centro sobre la cinta)
+  const fx = (track, cx) => {
+    const k = Math.round((cx - HALF) / W), ch = track.children;
+    for (let i = Math.max(0, k - 4); i <= Math.min(ch.length - 1, k + 4); i++) {
+      const d = Math.abs(i * W + HALF - cx) / W;
+      ch[i].style.transform = `scale(${Math.max(.78, 1 - .11 * d).toFixed(3)})`; ch[i].style.opacity = Math.max(.4, 1 - .24 * d).toFixed(3);
+    }
+  };
+  const setStrip = (list, at) => {
+    const track = $r('.rl-track'); track.className = 'rl-track';
+    track.innerHTML = list.map(g => `<span class="rl-p">${art(g)}</span>`).join('');
+    track.style.transform = `translateX(${-(at * W + HALF)}px)`; fx(track, at * W + HALF);
+  };
+  const idleStrip = () => {   // cinta quieta con unas carátulas al azar para que la hoja no se vea vacía
+    const p = pool(), src = p.length >= 3 ? p : games().filter(playable); if (!src.length) return;
+    const list = Array.from({ length: PRE * 2 + 1 }, () => pick(src)); center = list[PRE]; setStrip(list, PRE);
+  };
+  const spin = async () => {
+    const p = pool(); if (!p.length) { res(`<b>Nada con esos filtros</b><em>Prueba a quitar alguno</em>`); return; }
+    let hit = pick(p); for (let i = 0; i < 6 && p.length > 1 && hit === center; i++) hit = pick(p);
+    const list = [...Array.from({ length: PRE }, () => pick(p)), center || pick(p), ...Array.from({ length: STEPS - 1 }, () => pick(p)), hit, ...Array.from({ length: POST }, () => pick(p))];
+    anim?.cancel(); chosen = null; busy = true; setStrip(list, PRE); paintBtns();
+    const track = $r('.rl-track'); track.classList.add('go');
+    res(`<b>…</b><em>&nbsp;</em>`);
+    const x1 = -((PRE + STEPS) * W + HALF);
+    let run = null;
+    if (!REDUCED) {   // con «reducir movimiento» no gira: sale directamente
+      run = anim = track.animate([{ transform: `translateX(${-BASE}px)` }, { transform: `translateX(${x1}px)` }], { duration: 4200, easing: 'cubic-bezier(.1,.72,.08,1)', fill: 'forwards' });
+      let last = -1;
+      const tick = () => { if (!track.isConnected) return; const m = new DOMMatrix(getComputedStyle(track).transform).m41; fx(track, -m); const k = Math.round((-m - HALF) / W); if (k !== last) { last = k; haptic(); } if (run.playState === 'running') requestAnimationFrame(tick); };
+      tick();
+      await run.finished.catch(() => {});
+    }
+    busy = false; if (!track.isConnected) return;
+    track.style.transform = `translateX(${x1}px)`; run?.cancel(); anim = null; fx(track, -x1);
+    track.classList.remove('go'); track.children[PRE + STEPS]?.classList.add('hit');
+    chosen = center = hit; haptic('long');
+    res(`<b>${esc(hit.name)}</b><em>${esc(sub(hit))}</em>`);
+    paintBtns();
+  };
+  openSheet(`<div class="sgroup rl"><div class="s-title">Ruleta</div>
+    <div class="rl-stage"><i class="rl-frame"><i class="rl-pin t"></i><i class="rl-pin b"></i></i><div class="rl-track"></div></div>
+    <div class="rl-res" id="rl-res"></div><div class="rl-ctl"></div><div class="rl-btns"></div></div>`, (a, b) => {
+    if (a === 'f') {
+      if (busy) return;
+      if (b.dataset.k === 'kind') kind = b.dataset.v; else if (b.dataset.k === 'favs') favs = !favs; else unseen = !unseen;
+      LS.setItem('rg:rl:kind', kind); LS.setItem('rg:rl:unseen', unseen ? '1' : '0'); LS.setItem('rg:rl:favs', favs ? '1' : '0');
+      chosen = null; paintCtl(); idleStrip(); idleRes(); paintBtns(); return;
+    }
+    if (busy) return;
+    if (a === 'open' && chosen) { const g = chosen; closeSheet(); return setTimeout(() => go(gameHref(g)), 330); }
+    if (a === 'play' && chosen) { const g = chosen; closeSheet(); return setTimeout(() => play(g), 330); }
+    if (a === 'spin') return spin();
   });
+  paintCtl(); idleStrip(); idleRes(); paintBtns();
 }
 
 /* ================================================================ colecciones */
@@ -215,7 +316,7 @@ function vCollection(id, _b, view) {
   let h;
   if (c.kind === 'auto') {   // la consola, con su ilustración, a toda la cabecera
     const pl = L.platformOf(c.platform);
-    h = `<section class="col-hero" style="--ga:${pl.c[0]};--gb:${pl.c[1]}"><div class="col-hero-art">${RGArt.consoleArt(c.platform)}</div><h1 class="e-title col-t">${words(c.name)}</h1><p class="col-s">${plural(c.games.length, 'juego', 'juegos')} · se ordena sola por el título</p></section>`;
+    h = `<section class="col-hero" style="--cb:${RGArt.brandBg(c.platform)}"><div class="col-hero-art">${RGArt.consoleArt(c.platform)}</div><h1 class="e-title col-t">${words(c.name)}</h1><p class="col-s">${plural(c.games.length, 'juego', 'juegos')} · se ordena sola por el título</p></section>`;
   } else h = lt(c.name, plural(c.games.length, 'juego', 'juegos'));
   if (user) h += `<button class="addsongs" data-a="pick">${I('plus')}<span>Añadir juegos</span></button>`;
   h += c.games.length ? gameRow(c.games) : emptyBox('folder', 'Colección vacía', 'Añade juegos desde su ficha o elígelos aquí.', user ? `<button class="pill solid" data-a="pick">Añadir juegos</button>` : '');

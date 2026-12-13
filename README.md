@@ -15,13 +15,13 @@ ordena los juegos en **colecciones por consola**.
   (solo iconos; terminar pide pulsar dos veces), «Seguir jugando», «Para esta noche», «Sorpréndeme», joyas por descubrir, «Porque
   jugaste…», recién llegados, géneros, décadas y consolas. Las secciones se sortean por sesión y se rellenan con los datos de cada juego.
 - **Colecciones**: **automáticas por consola** (deducidas del título; el catálogo de Wolf ya añade `· Switch`, `· PS2`…; sin marca → «PC»;
-  Minecraft y apps por palabras clave) **con el logo oficial de su consola**; **propias** (crear, renombrar, borrar, elegir juegos),
+  Minecraft y apps por palabras clave) **con el logo oficial de su consola sobre el color de su marca**; **propias** (crear, renombrar, borrar, elegir juegos),
   favoritos, ocultar juegos y corregir la consola a mano (la sincronización nunca lo pisa).
 - **Ficha de cada juego**: toma los **colores de su portada**, con descripción, año, géneros, desarrollador, valoración y capturas.
   Los datos salen de **Steam** (PC) y **Wikipedia** (consolas) sin claves: solo se envía el título (`meta.js`, con pausas por el límite de peticiones).
 - **Streaming**: el motor de Moonlight sin tocar (HEVC/H.264/AV1, HDR, mandos, PiP…). Sus ajustes se editan en **Ajustes → Streaming**
   con la interfaz de la suite (resolución, fps, bitrate, códec, sonido, mando…).
-- **Apariencia**: 8 paletas de color y 3 **widgets** (Seguir jugando, Juego del día, En juego) como en RaspiMovie/RaspiMusic.
+- **Apariencia**: 8 paletas de color (más «Según el juego»: los colores de la carátula del juego en marcha), la **ruleta** de RaspiMovie y 3 **widgets** (Seguir jugando, Juego del día, En juego) como en RaspiMovie/RaspiMusic.
 - **Ajustes** como los de las otras apps (botón arriba a la derecha): Streaming, Biblioteca, Apoyar (propinas), Más de RaspiHub, Acerca de
   (actualizaciones, tutorial, privacidad, contacto).
 

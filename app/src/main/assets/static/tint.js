@@ -51,6 +51,8 @@
       '--bg': bg, '--bg2': bg, '--bg3': hslHex(h1, .3, .12), '--cell': hslHex(h1, .3, .115), '--glass': hexA(bg, .78), '--glass-solid': hexA(bg, .96),
     };
   }
+  /** Los seis colores de una paleta, para los colores de la app: tinte, segundo tono, cálido, claro y los dos de los botones. */
+  function colors({ h1, h2 }) { return [hslHex(h1, .9, .66), hslHex(h2, .85, .7), hslHex((h1 + 320) % 360, .9, .7), hslHex(h1, .9, .88), btnHex(h1, .85, .52), btnHex(h2, .8, .48)]; }
   function paint(el, pal) {
     const v = vars(pal);
     for (const k in v) el.style.setProperty(k, v[k]);
@@ -66,6 +68,6 @@
     im.src = url;
   });
 
-  root.RGTint = { palette, vars, paint, clear, fromImage, hueOfHex, hslHex, hexA };
+  root.RGTint = { palette, vars, colors, paint, clear, fromImage, hueOfHex, hslHex, hexA };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RGTint;
 })(typeof window !== 'undefined' ? window : globalThis);

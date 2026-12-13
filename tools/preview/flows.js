@@ -171,14 +171,15 @@
     ok(dailyPick().key === day.key, 'el juego del día es estable durante el día');
     ok(/¿Qué te apetece\?/.test(hp.textContent) && /Acción/.test(hp.textContent), 'sección de géneros (sale de los datos)');
     ok(/Viaje en el tiempo/.test(hp.textContent) && $$('.e-dec', hp).length >= 2, 'sección de décadas (sale de los datos)');
-    ok(/Para esta noche/.test(hp.textContent) && /Por consola/.test(hp.textContent) && /Sorpréndeme/.test(hp.textContent), 'secciones: Para esta noche, Por consola, Sorpréndeme');
+    ok(/Para esta noche/.test(hp.textContent) && /Por consola/.test(hp.textContent) && /Ruleta/.test(hp.textContent) && !!$('.m-roul .rw-svg', hp), 'secciones: Para esta noche, Por consola y la Ruleta (con su rueda)');
     ok(!/Buenos días|Buenas tardes|Buenas noches/.test(hp.textContent), 'la portada no lleva saludo');
     ok(!!$('.m-hero .m-ft .e-grad', hp), 'el nombre del juego va grande y de colores (e-grad)');
     ok(/--tint:/.test($('.m-hero', hp).getAttribute('style') || ''), 'y con los colores de su portada (--tint en la portada)');
     ok(!$('.run-bar', hp), 'sin juego en marcha, no hay barra');
     HOSTS.get(U0).running = 105; repaint(); await wait(600);
     const rb = $('.run-bar', topPage().el);
-    ok(!!rb && /Gran Turismo 4/.test(rb.textContent) && /En juego/.test(rb.textContent), 'con un juego en marcha sale la barra arriba');
+    ok(!!rb && /Gran Turismo 4/.test(rb.textContent) && /En juego/.test(rb.textContent), 'con un juego en marcha sale la barra');
+    ok(topPage().el.querySelector('.e-home').firstElementChild.classList.contains('m-hero') && rb.nextElementSibling?.matches('[data-sec="s-Seguir jugando"]'), 'la barra no va arriba del todo: está justo encima de «Seguir jugando»');
     ok(rb.querySelectorAll('button').length === 2 && !rb.querySelector('button').textContent.trim(), 'dos botones y solo iconos (sin texto)');
     const n2 = sent.length; rb.querySelector('.go').click(); await wait(80);
     ok(last()[0] === 'launch' && last()[2] === 105 && last()[3] === 'Gran Turismo 4 · PS2', 'continuar: reanuda el juego en marcha');
@@ -218,11 +219,40 @@
     // --- paletas de color
     ok(ACCENTS.length >= 8 && !document.documentElement.style.getPropertyValue('--tint'), 'hay 8 paletas y la de casa no deja variables en <html>');
     pS.el.querySelector('[data-a="accent"]').click(); await wait(300);
-    ok(!SW.hidden && /Eléctrico/.test(SH.textContent) && /Neón/.test(SH.textContent) && /Fuego/.test(SH.textContent) && $$('.acc-dot', SH).length === 8, 'selector de color con las paletas');
-    SH.querySelector('[data-a="acc:fuego"]').click(); await wait(400);
+    ok(!SW.hidden && /Eléctrico/.test(SH.textContent) && /Neón/.test(SH.textContent) && /Fuego/.test(SH.textContent) && $$('.accents .accent .sw', SH).length === ACCENTS.length && /Según el juego/.test(SH.textContent), 'selector de color como el de RaspiMusic (círculos) y con «Según el juego»');
+    SH.querySelector('[data-a="ac:fuego"]').click(); await wait(400);
     ok(document.documentElement.style.getPropertyValue('--tint') === '#ff6a3d' && LS.getItem('rg:accent') === 'fuego', 'elegir «Fuego» cambia el color de toda la app y se recuerda');
     ok(widgetsData().t1 === '#ff6a3d', 'los widgets reciben el acento elegido');
     LS.setItem('rg:accent', 'electrico'); applyAccent(); ok(!document.documentElement.style.getPropertyValue('--tint'), 'volver a «Eléctrico» limpia las variables');
+
+    // --- «Según el juego»: colores naturales y, con un juego en marcha, los de su portada
+    LS.setItem('rg:accent', 'juego'); ACC.run = null; applyAccent(false); await wait(300);
+    ok(!document.documentElement.style.getPropertyValue('--tint'), 'sin juego en marcha: los colores naturales de las Raspi apps');
+    HOSTS.get(U0).running = 105; repaint(); await wait(1500);
+    const tj = document.documentElement.style.getPropertyValue('--tint'); ok(!!tj && tj !== '#4f8cff', 'con un juego en marcha: los colores de su portada (' + tj + ')');
+    HOSTS.get(U0).running = 0; repaint(); await wait(1500);
+    ok(!document.documentElement.style.getPropertyValue('--tint'), 'al cerrarse el juego, vuelven los naturales');
+    LS.setItem('rg:accent', 'electrico'); applyAccent(false);
+
+    // --- ruleta (como la de RaspiMovie)
+    await nav('#/home'); await wait(300);
+    topPage().el.querySelector('[data-a="surprise"]').click(); await wait(400);
+    ok(!SW.hidden && !!$('.rl-stage', SH) && $$('.rl-track .rl-p', SH).length === 9 && !!$('.rl-frame', SH), 'la ruleta abre una hoja con la cinta de carátulas y su marco');
+    SH.querySelector('[data-a="spin"]').click(); await wait(900);
+    ok($$('.rl-track .rl-p', SH).length > 30 && !!$('.rl-p.hit', SH) && $('#rl-res b', SH).textContent.length > 1 && /Ver ficha/.test(SH.textContent), 'al girar frena en un juego, lo resalta y ofrece verlo o jugarlo');
+    const rlName = $('#rl-res b', SH).textContent;
+    SH.querySelector('[data-a="play"]').click(); await wait(700);
+    ok(last()[0] === 'launch' && last()[3].startsWith(rlName.split(' ')[0]), 'jugar desde la ruleta lanza el juego que salió: ' + rlName);
+
+    // --- ficha: la portada de fondo y el título por delante, sin tarjeta
+    await nav('#/game/hades'); await wait(800);
+    const dp = topPage().el;
+    ok(!!$('.d-hero .m-hero-bg img', dp) && !$('.d-art', dp) && !$('.d-top', dp), 'la ficha tiene la portada de fondo y ya no la tarjeta de carátula');
+    ok(!!$('.d-hero .e-grad', dp) && /Hades/.test($('.d-title', dp).textContent) && /--e-grad/.test(dp.getAttribute('style') || ''), 'el título va por delante con los colores adaptados a la portada');
+
+    // --- ajustes: sin «Actualizar datos» (se hace solo)
+    await nav('#/settings'); await wait(300);
+    ok(!/Actualizar datos/.test(topPage().el.textContent), 'Ajustes ya no tiene el botón de actualizar datos de los juegos');
 
     // --- widgets
     await wait(2800);

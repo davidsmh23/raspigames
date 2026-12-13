@@ -29,19 +29,21 @@ function vGame(key, _b, view) {
   const tags = `<span class="d-tag">${esc(pl.name)}</span>` + srcs.map(x => `<span class="d-tag"><i class="st-dot ${x.h.state === 'online' ? 'online' : x.h.state === 'offline' ? 'offline' : 'unknown'}"></i>${esc(hostName(x.h))}</span>`).join('');
   const fav = USER.isFav(g.key), running = isRunning(g);
   const metaLine = [m?.year, (m?.genres || []).slice(0, 2).join(', '), m?.rating ? `★ ${(m.rating / 10).toFixed(1)}` : ''].filter(Boolean).join(' · ');
-  const bd = m?.hero ? `<div class="d-bd"><img src="${esc(m.hero)}" alt=""></div>` : '';
+  // portada de fondo (la imagen panorámica del juego; sin ella, la carátula ampliada) y, por delante, su logo o su nombre grande con los colores de la carátula
+  const bg = m?.hero ? `<img src="${esc(m.hero)}" ${m.hero2 ? `data-alt="${esc(m.hero2)}" ` : ''}alt="">` : (cover(g, true) || '').replace('class="cv"', 'class="cv cover-bg"');
   const desc = m?.desc
     ? `<p class="d-desc clamp" id="dd">${esc(m.desc)}</p>${m.desc.length > 230 ? `<button class="d-more" data-a="more">Leer más</button>` : ''}`
     : searching ? `<div class="d-skel" aria-label="Buscando información"><i></i><i></i><i style="width:62%"></i></div>`
-    : isG ? `<p class="d-none">No he encontrado información de este juego.</p><button class="pill" data-a="retrymeta">${I('refresh')}Buscar de nuevo</button>`
+    : isG ? `<p class="d-none">Aún no hay información de este juego. La app lo vuelve a buscar sola.</p>`
     : `<p class="d-none">${esc(pl.id === 'minecraft' ? 'Un mundo de Minecraft de tu catálogo.' : 'Una aplicación de tu equipo.')}</p>`;
   const facts = m ? [fact('Año', m.year ? String(m.year) : ''), fact('Género', (m.genres || []).join(', ')), fact('Desarrollador', m.dev), fact('Editor', m.pub && m.pub !== m.dev ? m.pub : ''), fact('Valoración', m.rating ? `${m.rating}/100 · Metacritic` : ''), fact('Consola', pl.name)].filter(Boolean).join('') : fact('Consola', pl.name);
   const shots = (m?.shots || []).length ? `<section class="d-sec"><h3>Capturas</h3><div class="d-shots">${m.shots.map(s => `<img src="${esc(s.t)}" alt="" loading="lazy">`).join('')}</div></section>` : '';
   const sim = similarTo(g, 12);
-  view.innerHTML = `<div class="d-wrap${m?.hero ? ' has-bd' : ''}" style="--ga:${c[0]};--gb:${c[1]}">
-    <div class="d-hero">${bd}<div class="d-top"><div class="d-art">${art(g, running ? '<i class="g-run">En juego</i>' : '')}</div>
-      <div class="d-head"><h1 class="d-title">${esc(g.name)}</h1>${g.sub ? `<p class="d-sub">${esc(g.sub)}</p>` : ''}${metaLine ? `<p class="d-meta">${esc(metaLine)}</p>` : ''}</div></div>
-      <div class="d-tags">${tags}</div></div>
+  view.innerHTML = `<div class="d-wrap" style="--ga:${c[0]};--gb:${c[1]}">
+    <section class="m-hero g-hero d-hero${m?.hero ? '' : ' nocap'}"><div class="m-hero-bg">${bg}</div><div class="m-hero-sh"></div><div class="m-hero-fill"></div>
+      <div class="m-hero-in">${m?.logo ? `<img class="m-logo e-in" style="--d:1" src="${esc(m.logo)}" alt="${esc(g.name)}">` : ''}<h1 class="e-title m-ft g-title d-title"><span class="e-grad">${words(g.name)}</span></h1>
+        ${g.sub ? `<p class="d-sub">${esc(g.sub)}</p>` : ''}${metaLine ? `<p class="d-meta">${esc(metaLine)}</p>` : ''}
+        <div class="d-tags">${running ? '<span class="d-tag run"><i class="run-dot"></i>En juego</span>' : ''}${tags}</div></div></section>
     <div class="d-play"><button class="pill solid" data-a="play">${I('play')}${running ? 'Volver al juego' : 'Jugar'}</button></div>
     <div class="d-acts"><button data-a="fav" class="${fav ? 'on' : ''}">${I('heart')}<span>${fav ? 'En favoritos' : 'Favorito'}</span></button><button data-a="cols">${I('folder')}<span>Colecciones</span></button><button data-a="more2">${I('more')}<span>Más</span></button></div>
     <section class="d-sec"><h3>Acerca del juego</h3>${desc}</section>
