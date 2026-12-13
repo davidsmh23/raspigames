@@ -46,7 +46,7 @@ function accountSheet() {
   const n = HOSTS.size, g = games().length;
   openSheet(`<div class="sgroup"><div class="s-head"><span class="avatar" style="width:44px;height:44px">${I('gear')}</span><div class="r-text"><div class="r-title">RaspiGames</div><div class="r-sub">${esc(n ? `${plural(n, 'equipo', 'equipos')} · ${plural(g, 'juego', 'juegos')}` : 'Sin equipos todavía')}</div></div></div>` +
     item('settings', 'gear', tr('Ajustes')) + item('stream', 'screen', tr('Streaming'), meta(esc(streamSummary()))) + item('hosts', 'monitor', tr('Equipos'), meta(n ? String(n) : tr('Añadir'))) + '</div>' +
-    '<div class="sgroup">' + item('support', 'heartF', `${tr('Apoyar')} RaspiGames`) + item('source', 'code', 'Código fuente', '<span class="meta">GitHub</span>') + '</div>' + cancelGroup(), a => {
+    '<div class="sgroup">' + (canTip() ? item('support', 'heartF', `${tr('Apoyar')} RaspiGames`) : '') + item('source', 'code', 'Código fuente', '<span class="meta">GitHub</span>') + '</div>' + cancelGroup(), a => {
     if (a === 'settings') return closeOverlaysThen(() => go('#/settings'));
     if (a === 'stream') return closeOverlaysThen(() => go('#/streaming'));
     if (a === 'hosts') return closeOverlaysThen(() => go('#/hosts'));
@@ -59,11 +59,13 @@ const closeOverlaysThen = fn => { if (!overlays.length) return fn(); afterPop = 
 /* ================================================================ propinas */
 const TIPS = [['tip_small', 'Un café', '1,99 €'], ['tip_medium', 'Un desayuno', '4,99 €'], ['tip_large', 'Una comida', '9,99 €']];
 const TIPS_MORE = [['tip_099', '0,99 €'], ['tip_299', '2,99 €'], ['tip_1999', '19,99 €'], ['tip_4999', '49,99 €']];
+/** Precio real de Google Play si ya llegó; si no, el orientativo. */
+const tipPrice = (id, def) => ((STORE.products || []).find(p => p.id === id) || {}).price || def;
 function supportSheet() {
   openSheet(`<div class="sgroup"><div class="s-title">${tr('Apoyar')} RaspiGames<br><span style="font-weight:400">La app es gratis, sin anuncios y hecha por una persona. Si te gusta, puedes invitarme a algo.</span></div>` +
-    TIPS.map(([id, n, def]) => item('tip:' + id, 'heartF', esc(n), `<span class="meta">${esc(def)}</span>`)).join('') + item('more', 'plus', 'Otra cantidad') + '</div>' + cancelGroup(),
+    TIPS.map(([id, n, def]) => item('tip:' + id, 'heartF', esc(n), `<span class="meta">${esc(tipPrice(id, def))}</span>`)).join('') + item('more', 'plus', 'Otra cantidad') + '</div>' + cancelGroup(),
   a => {
-    if (a === 'more') return openSheet(`<div class="sgroup"><div class="s-title">Elige cuánto quieres aportar</div>` + TIPS_MORE.map(([id, def]) => item('tip:' + id, 'heartF', esc(def))).join('') + '</div>' + cancelGroup(),
+    if (a === 'more') return openSheet(`<div class="sgroup"><div class="s-title">Elige cuánto quieres aportar</div>` + TIPS_MORE.map(([id, def]) => item('tip:' + id, 'heartF', esc(tipPrice(id, def)))).join('') + '</div>' + cancelGroup(),
       b => { closeSheet(); if (b.startsWith('tip:')) NATIVE?.buy?.(b.slice(4)); });
     closeSheet(); if (a.startsWith('tip:')) NATIVE?.buy?.(a.slice(4));
   });
@@ -178,13 +180,13 @@ function vSettings(_a, _b, view) {
       row('accent', 'palette', tr('Color de la app'), meta(esc((ACCENTS.find(a => a[0] === accentKey()) || ACCENTS[0])[1])) + chev) +
       row('widgets', 'grid', tr('Widgets'), chev, '', 'Seguir jugando, juego del día y en juego'),
       '«Según el juego» cambia los colores de la app a los de la carátula del juego que tengas en marcha. La ficha de cada juego toma siempre los de su carátula.') +
-    sec(tr('Apoyar'), row('support', 'heartF', `${tr('Apoyar')} RaspiGames`, chev), 'RaspiGames es gratis y sin anuncios. Una propina ayuda a mantenerla y a que siga mejorando.') +
+    (canTip() ? sec(tr('Apoyar'), row('support', 'heartF', `${tr('Apoyar')} RaspiGames`, chev), 'RaspiGames es gratis y sin anuncios. Una propina ayuda a mantenerla y a que siga mejorando.') : '') +
     sec(tr('Más de RaspiHub'),
       row('raspihub:es.davidsmh.raspimusic,es.davidsmh.vinilo', 'music', 'RaspiMusic', chev, '', 'Tu música de Jellyfin, con el mismo diseño') +
       row('raspihub:es.davidsmh.raspimovie,es.davidsmh.raspimovie.home', 'film', 'RaspiMovie', chev, '', 'Tus películas y series de Jellyfin') +
       row('url:https://davidsmh.es', 'globe', 'davidsmh.es', chev, '', 'Mi web: apps, proyectos y más')) +
     sec(tr('Acerca de'),
-      row('update', 'info', tr('Buscar actualizaciones'), meta(esc(VER))) +
+      (canUpdate() ? row('update', 'info', tr('Buscar actualizaciones'), meta(esc(VER))) : row('version', 'info', tr('Versión'), meta(esc(VER)))) +
       row('tour', 'info', tr('Ver el tutorial'), chev) +
       row('privacy', 'lock', tr('Privacidad'), chev) +
       row('url:mailto:contacto@davidsmh.es', 'mail', tr('Contacto'), meta('contacto@davidsmh.es')) +

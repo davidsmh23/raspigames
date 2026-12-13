@@ -50,7 +50,7 @@ jobs:
       - name: Compilar
         run: |
           [ -s "$RUNNER_TEMP/raspigames.jks" ] && export RASPIGAMES_KEYSTORE_FILE="$RUNNER_TEMP/raspigames.jks"
-          ./gradlew --no-daemon :app:assembleNonRootRelease :app:bundleNonRootRelease
+          ./gradlew --no-daemon :app:assembleNonRootHomeRelease :app:bundleNonRootPlayRelease
         env:
           RASPIGAMES_KEYSTORE_PASSWORD: ${{ secrets.RASPIGAMES_KEYSTORE_PASSWORD }}
           RASPIGAMES_KEY_ALIAS: ${{ secrets.RASPIGAMES_KEY_ALIAS }}
@@ -60,10 +60,10 @@ jobs:
 
       - name: Nombre final y comprobación de la firma
         run: |
-          APK=$(ls app/build/outputs/apk/nonRoot/release/*.apk | head -1)
-          cp "$APK" RaspiGames.apk
-          cp "$(ls app/build/outputs/bundle/nonRootRelease/*.aab | head -1)" RaspiGames.aab   # paquete (AAB) firmado con la misma clave
-          ls -la RaspiGames.apk RaspiGames.aab
+          APK=$(ls app/build/outputs/apk/nonRootHome/release/*.apk | head -1)
+          cp "$APK" RaspiGames.apk                                                                  # variante «home» (davidsmh.es, con actualizador)
+          cp "$(ls app/build/outputs/bundle/nonRootPlayRelease/*.aab | head -1)" RaspiGames-play.aab   # variante «play» (Google Play), firmada con la misma clave
+          ls -la RaspiGames.apk RaspiGames-play.aab
           AS=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           if "$AS" verify --print-certs RaspiGames.apk > sig.txt 2>&1; then
             grep -E "certificate (DN|SHA-256)" sig.txt | head -4
@@ -72,6 +72,18 @@ jobs:
             echo "::warning::la APK no verifica (¿faltan los secretos de la clave?)"
             [ "$GITHUB_REF_TYPE" = tag ] && { echo "una versión etiquetada tiene que ir firmada"; exit 1; }
           fi
+          # el AAB de Play: misma clave; sin permiso de instalar paquetes ni actualizador
+          KT=$(command -v keytool)
+          "$KT" -printcert -jarfile RaspiGames-play.aab 2>/dev/null | grep -E "SHA256" | head -1 || echo "::warning::el AAB no lleva firma verificable"
+          n=$(unzip -p RaspiGames-play.aab base/manifest/AndroidManifest.xml | strings | grep -c REQUEST_INSTALL_PACKAGES || true)
+          echo "REQUEST_INSTALL_PACKAGES en el AAB de Play (debe ser 0): $n"
+          [ "$n" = 0 ] || { echo "::error::el AAB de Play no debe llevar REQUEST_INSTALL_PACKAGES"; exit 1; }
+          # Play exige bibliotecas nativas alineadas a 16 KB (Android 15+): se mira el alineamiento de cada segmento LOAD
+          mkdir -p "$RUNNER_TEMP/aab" && unzip -qo RaspiGames-play.aab 'base/lib/*' -d "$RUNNER_TEMP/aab" || true
+          bad=0; for so in "$RUNNER_TEMP"/aab/base/lib/arm64-v8a/*.so "$RUNNER_TEMP"/aab/base/lib/x86_64/*.so; do [ -f "$so" ] || continue
+            al=$(readelf -lW "$so" | awk '/LOAD/ {print $NF}' | sort -u | tr '\n' ' '); echo "$(basename "$so"): $al"
+            case "$al" in *0x4000*|*0x10000*) ;; *) bad=1 ;; esac; done
+          [ "$bad" = 0 ] || echo "::warning::alguna biblioteca nativa no está alineada a 16 KB (Play puede rechazar el AAB)"
 
       - uses: actions/upload-artifact@v7
         with: { name: RaspiGames, path: 'RaspiGames.*' }
@@ -79,7 +91,7 @@ jobs:
       - name: Release
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          gh release create "$GITHUB_REF_NAME" RaspiGames.apk RaspiGames.aab --title "RaspiGames ${GITHUB_REF_NAME#raspigames-v}" \
-            --notes "RaspiGames.apk = APK firmada con la clave propia de la app (es.davidsmh.raspigames) · RaspiGames.aab = paquete (AAB) con la misma firma." --latest=false \
-            || gh release upload "$GITHUB_REF_NAME" RaspiGames.apk RaspiGames.aab --clobber
+          gh release create "$GITHUB_REF_NAME" RaspiGames.apk RaspiGames-play.aab --title "RaspiGames ${GITHUB_REF_NAME#raspigames-v}" \
+            --notes "RaspiGames.apk = APK firmada con la clave propia de la app (es.davidsmh.raspigames) · RaspiGames-play.aab = paquete (AAB) para Google Play, con la misma firma (sin actualizador propio)." --latest=false \
+            || gh release upload "$GITHUB_REF_NAME" RaspiGames.apk RaspiGames-play.aab --clobber
         env: { GH_TOKEN: '${{ github.token }}' }

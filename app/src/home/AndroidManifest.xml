@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Variante «home» (APK de davidsmh.es): actualizar la APK desde la propia app (abre el instalador de Android con la APK descargada).
+         La variante de Google Play no lo lleva: Play no permite que una app se actualice por su cuenta. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+        <activity android:name="es.davidsmh.raspigames.RaspiActivity">
+            <!-- vuelta del inicio de sesión en Chrome del actualizador: raspigames://auth?code=… -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="raspigames" android:host="auth" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

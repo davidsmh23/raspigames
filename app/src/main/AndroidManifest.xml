@@ -7,8 +7,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CAPTURE_KEYBOARD" />
-    <!-- RaspiGames: actualizar la APK desde la propia app (abre el instalador de Android con la APK descargada) -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- (el permiso de instalar paquetes y la vuelta del login del actualizador van solo en la variante «home»: app/src/home/AndroidManifest.xml) -->
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA"/>
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA"/>
 
@@ -112,13 +111,6 @@
                 <category android:name="tv.ouya.intent.category.APP" />
             </intent-filter>
 
-            <!-- vuelta del inicio de sesión en Chrome del actualizador: raspigames://auth?code=… -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="raspigames" android:host="auth" />
-            </intent-filter>
         </activity>
         <activity
             android:name=".PcView"

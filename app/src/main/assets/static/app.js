@@ -331,6 +331,12 @@ let rmT = 0;
 const repaintMeta = () => { clearTimeout(rmT); rmT = setTimeout(repaint, 1500); };   // los datos nuevos repintan, pero sin parpadear
 
 let HTTP_ID = 0; const HTTP_WAIT = new Map();
+/** Tienda de Google Play (solo la variante «play»: propinas): precios y agradecimiento. Sin tienda (APK de casa), STORE queda vacío y las propinas no se ofrecen. */
+let STORE = { products: [] };
+const canTip = () => { try { return NATIVE?.canTip ? !!NATIVE.canTip() : true; } catch { return true; } };       // sin parte nativa o sin el método (navegador): se enseña
+const canUpdate = () => { try { return NATIVE?.canUpdate ? !!NATIVE.canUpdate() : true; } catch { return true; } };
+try { if (NATIVE?.storeState) STORE = JSON.parse(NATIVE.storeState()) || STORE; } catch { /* sin tienda */ }
+HANDLERS.store = d => { STORE = d || STORE; if (d && d.thanks) toast('¡Gracias por la propina!', 'heartF', 3200); };
 HANDLERS.http = d => { const f = HTTP_WAIT.get(d.id); if (f) { HTTP_WAIT.delete(d.id); f(d); } };
 /** GET a una web pública por la parte nativa (la web no puede por CORS). Nunca lanza: {status, text}. */
 function nativeGet(url, via = 'http') {

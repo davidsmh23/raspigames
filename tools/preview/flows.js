@@ -305,6 +305,19 @@
     ok(!/Actualizar datos/.test(topPage().el.textContent), 'Ajustes ya no tiene el botón de actualizar datos de los juegos');
     ok(/Código fuente/.test(topPage().el.textContent) && !!topPage().el.querySelector('[data-a^="url:https://github.com/davidsmh23/raspigames"]'), 'Ajustes → Acerca de enlaza al código fuente en GitHub');
 
+    // --- variantes: «home» (actualizador, sin propinas) y «play» (propinas con Google Play, sin actualizador)
+    const [cT, cU] = [NATIVE.canTip, NATIVE.canUpdate];
+    await nav('#/settings'); await wait(300);
+    ok(!!topPage().el.querySelector('[data-a="support"]') && !!topPage().el.querySelector('[data-a="update"]'), 'sin información de variante (navegador): se enseñan las propinas y «Buscar actualizaciones»');
+    NATIVE.canTip = () => false; NATIVE.canUpdate = () => true; refreshPage(topPage()); await wait(300);
+    ok(!topPage().el.querySelector('[data-a="support"]') && !!topPage().el.querySelector('[data-a="update"]'), 'APK de casa: actualizador sí, propinas no');
+    NATIVE.canTip = () => true; NATIVE.canUpdate = () => false; refreshPage(topPage()); await wait(300);
+    ok(!!topPage().el.querySelector('[data-a="support"]') && !topPage().el.querySelector('[data-a="update"]'), 'versión de Google Play: propinas sí, sin «Buscar actualizaciones» (Play actualiza la app)');
+    HANDLERS.store({ ready: true, thanks: true, products: [{ id: 'tip_small', price: '1,99 € (Play)' }] }); await wait(200);
+    supportSheet(); await wait(300);
+    ok(/1,99 € \(Play\)/.test(SH.textContent) && /Gracias por la propina/.test(document.body.textContent), 'propinas: precio real de Google Play y agradecimiento al recibirlas');
+    closeSheet(); await wait(400); [NATIVE.canTip, NATIVE.canUpdate] = [cT, cU]; STORE = { products: [] };
+
     // --- widgets
     await wait(2800);
     const wd = sent.filter(x => x[0] === 'widgetData'); ok(wd.length >= 1, 'la web manda datos a los widgets');

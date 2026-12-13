@@ -73,7 +73,6 @@ public class RaspiActivity extends Activity {
     static final String ORIGIN = "https://" + HOST;
     static final String EXTRA_OPEN = "open";   // hash de la web (#/game/<clave>) que mandan los widgets
     private static final java.util.regex.Pattern OPEN_OK = java.util.regex.Pattern.compile("#/[A-Za-z0-9/_.?=&%,~:()'!*-]{0,400}");
-    private static final String LOGIN_SCHEME = "raspigames";   // vuelta del inicio de sesión en Chrome (actualizador): raspigames://auth?code=…
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private FrameLayout root;
@@ -84,7 +83,6 @@ public class RaspiActivity extends Activity {
     private boolean revealed, webReady;
     private String pendingOpen;   // enlace de un widget que espera a que la web esté lista (reveal)
     private final ExecutorService net = Executors.newFixedThreadPool(3);
-    private boolean updateChecked;
     private String insetsJs = "";
     private ScriptHandler insetsScript;
     private int insT, insB, insL, insR, insIme;
@@ -124,7 +122,8 @@ public class RaspiActivity extends Activity {
         hosts.attach();
         ensureGlRenderer();
         if (b == null) { handleLogin(getIntent()); handleOpen(getIntent()); }   // la vuelta del login / un toque de widget llegó con la app cerrada
-        main.postDelayed(() -> { if (!updateChecked) { updateChecked = true; Updater.check(this, false); } }, 4000);
+        main.postDelayed(() -> Flavor.onStart(this), 4000);   // home: ¿hay versión nueva?
+        Flavor.onCreate(this);   // play: conectar con la tienda (propinas)
     }
 
     /** Moonlight elige el decodificador según el renderer GL; PcView lo averiguaba una vez y lo guardaba. */
@@ -175,14 +174,7 @@ public class RaspiActivity extends Activity {
     }
 
     /** Vuelta del inicio de sesión en Chrome (AppLogin) para actualizar desde la propia app. */
-    private void handleLogin(Intent i) {
-        Uri d = i == null ? null : i.getData();
-        if (!AppLogin.isCallback(d, LOGIN_SCHEME)) return;
-        AppLogin.finish(this, d, Updater.BASE, (ok, msg) -> {
-            if (ok) Updater.resumePending(this, true);
-            else Toast.makeText(this, msg == null ? "No se pudo iniciar sesión" : msg, Toast.LENGTH_LONG).show();
-        });
-    }
+    private void handleLogin(Intent i) { Flavor.handleLogin(this, i); }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
 
@@ -191,7 +183,7 @@ public class RaspiActivity extends Activity {
         super.onResume();
         hosts.resume();
         UiHelper.showDecoderCrashDialog(this);
-        Updater.resumePending(this, false);   // p. ej. al volver de los ajustes de «instalar apps desconocidas»
+        Flavor.onResume(this);   // home: p. ej. al volver de los ajustes de «instalar apps desconocidas»; play: repasa las propinas pendientes
         pushEvent("resume", "{}");   // la web repasa los equipos al volver de un stream
     }
 
@@ -203,6 +195,7 @@ public class RaspiActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        Flavor.onDestroy(this);
         hosts.detach();
         net.shutdownNow();
         web.destroy();
@@ -210,7 +203,7 @@ public class RaspiActivity extends Activity {
     }
 
     /** Evento hacia la web: window.RG.ev(tipo, datos). Seguro desde cualquier hilo. */
-    private void pushEvent(String type, String json) {
+    void pushEvent(String type, String json) {
         final String js = "window.RG&&window.RG.ev(" + JSONObject.quote(type) + "," + json + ")";
         main.post(() -> { if (web != null) web.evaluateJavascript(js, null); });
     }
@@ -336,15 +329,15 @@ public class RaspiActivity extends Activity {
                 catch (Exception e) { openExternal(Uri.parse("https://play.google.com/store/apps/details?id=" + first)); }
             });
         }
-        /** Propinas: RaspiGames es una APK de casa (sin Google Play), igual que las APK de casa de las otras apps: se agradece y se avisa. */
-        @JavascriptInterface public boolean canTip() { return true; }
+        /** Propinas: solo en la variante de Google Play (Billing); la APK de casa no las lleva (la web las esconde). */
+        @JavascriptInterface public boolean canTip() { return Flavor.CAN_TIP; }
         @JavascriptInterface
-        public void buy(String id) {
-            main.post(() -> Toast.makeText(RaspiActivity.this, "¡Gracias! Las propinas se hacen desde la versión de Google Play de las apps de la suite.", Toast.LENGTH_LONG).show());
-        }
+        public void buy(String id) { Flavor.buy(RaspiActivity.this, id); }
 
         // ---- actualizaciones (APK de casa) ----
-        @JavascriptInterface public void checkUpdate() { main.post(() -> Updater.check(RaspiActivity.this, true)); }
+        @JavascriptInterface public void checkUpdate() { main.post(() -> Flavor.checkUpdate(RaspiActivity.this, true)); }
+        @JavascriptInterface public boolean canUpdate() { return Flavor.HAS_UPDATER; }
+        @JavascriptInterface public String storeState() { return Flavor.storeState(); }
         @JavascriptInterface public void openUrl(String url) { main.post(() -> openExternal(Uri.parse(url))); }
         // SteamGridDB: la web nunca ve la clave, solo si hay una; las consultas las hace la parte nativa con ella
         @JavascriptInterface public boolean hasSgdbKey() { return !keyPrefs().getString("sgdb", "").isEmpty(); }
