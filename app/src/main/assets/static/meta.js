@@ -134,22 +134,62 @@
     return null;
   }
 
-  /** Imágenes de un artículo de Wikipedia con su miniatura de 1280 px: una sola petición (para buscar una captura de pantalla = imagen «promocional»). */
-  const wikiShotsUrl = (lang, title) => `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&generator=images&gimlimit=40&titles=${enc(title)}&prop=imageinfo&iiprop=${enc('url|size')}&iiurlwidth=1280`;
-  /** De esa respuesta, la mejor imagen apaisada que parezca una captura (nunca logos, iconos, banderas, SVG ni la carátula). '' si no hay. */
-  function pickShot(json) {
-    const pages = Object.values((json && json.query && json.query.pages) || {});
-    let best = '', bestScore = 0;
-    for (const p of pages) {
-      const name = String(p.title || ''), ii = p.imageinfo && p.imageinfo[0];
-      if (!ii || !/\.(jpe?g|png|webp)$/i.test(name)) continue;
-      if (/logo|icon|flag|symbol|commons|wik|question|edit|ambox|portal|cover|caratula|carátula|cartel|poster|box ?art|signature|map|crest|badge/i.test(name)) continue;
-      const w = ii.width || 0, h = ii.height || 0; if (w < 640 || !h) continue;
-      const ar = w / h; if (ar < 1.3 || ar > 2.4) continue;
-      const score = (/screenshot|gameplay|captura|screen|pantalla/i.test(name) ? 10 : 1) + Math.min(w, 1920) / 1920;
-      if (score > bestScore && ii.thumburl) { bestScore = score; best = ii.thumburl; }
+  /* ---------- imágenes de Wikipedia, EN LOTES ----------
+   Para cada juego con artículo: una captura de pantalla (imagen «promocional» de la ficha) y el logo de su título (como el de Steam). En vez de 2 peticiones
+   por juego, se piden las listas de imágenes de ~12 artículos de golpe y luego los datos de los ficheros elegidos (~25 por petición). */
+  const imgsUrl = (lang, titles) => `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&prop=images&imlimit=500&titles=${enc(titles.join('|'))}`;
+  const infoUrl = (lang, files) => `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=${enc('url|size')}&iiurlwidth=1280&titles=${enc(files.join('|'))}`;
+  const normT = x => String(x || '').toLowerCase().replace(/_/g, ' ').trim();
+  const STOPW2 = new Set(['the', 'and', 'for', 'del', 'las', 'los', 'una', 'game', 'juego', 'edition', 'remastered', 'remake', 'version']);
+  const tokens = x => normT(x).replace(/[^a-z0-9áéíóúñü ]/g, ' ').split(/\s+/).filter(t => t.length >= 3 && !STOPW2.has(t));
+  const BAD_IMG = /wikipedia|commons|wikimedia|wikiquote|wiktionary|wikibooks|wikidata|wikinews|wikiversity|question|edit-?clear|ambox|portal|flag|crystal|nuvola|folder|padlock|disambig|stub|cover|caratula|carátula|cartel|poster|box ?art|icon|signature|crest|badge/i;
+  /** De los nombres de fichero de un artículo, el que parece una captura y el que parece el logo DEL JUEGO (comparte palabras con el título; así no se confunde con el de la consola o la empresa). */
+  function pickNames(title, files) {
+    const tk = tokens(title), hits = n => tk.length ? tk.filter(t => normT(n).includes(t)).length / tk.length : 0;
+    let shot = '', shotScore = 0, logo = '', logoScore = 0;
+    for (const f of files) {
+      const name = String(f).replace(/^[^:]+:/, '');
+      if (BAD_IMG.test(name)) continue;
+      if (/logo|wordmark/i.test(name) && /\.(png|svg|webp)$/i.test(name) && hits(name) >= .5) { const sc = hits(name) + (/\.svg$/i.test(name) ? .1 : 0); if (sc > logoScore) { logoScore = sc; logo = f; } }
+      else if (/screenshot|gameplay|captura|screen|pantalla/i.test(name) && /\.(jpe?g|png|webp)$/i.test(name)) { const sc = 1 + hits(name); if (sc > shotScore) { shotScore = sc; shot = f; } }
     }
-    return best;
+    return { shot, logo };
+  }
+  /** Valida y devuelve la URL de un fichero de imageinfo: captura (apaisada, ≥640 px) o logo (≥160 px de ancho). '' si no sirve. */
+  function usable(info, kind) {
+    const ii = info && info.imageinfo && info.imageinfo[0]; if (!ii) return '';
+    const w = ii.width || 0, h = ii.height || 0; if (!h) return '';
+    if (kind === 'shot') { const ar = w / h; if (w < 640 || ar < 1.3 || ar > 2.4) return ''; } else if (w < 160) return '';
+    return ii.thumburl || ii.url || '';
+  }
+  /** items: [{key, lang, title}] → onBatch({key: {shot, logo}}) por cada lote (los que no tienen imágenes salen vacíos, para darlos por revisados). Lanza LimitError si Wikipedia no contesta. */
+  async function fetchImages(items, http, onBatch) {
+    const get = async url => {
+      let r; try { r = await http(url); } catch { throw new LimitError('red'); }
+      if (r.status === 429 || r.status >= 500 || r.status === 0) throw new LimitError('http ' + r.status);
+      if (r.status !== 200) return null;
+      try { return JSON.parse(r.text); } catch { return null; }
+    };
+    for (const lang of [...new Set(items.map(i => i.lang))]) {
+      const mine = items.filter(i => i.lang === lang);
+      for (let i = 0; i < mine.length; i += 12) {
+        const chunk = mine.slice(i, i + 12), out = {};
+        chunk.forEach(c => { out[c.key] = {}; });
+        const j1 = await get(imgsUrl(lang, chunk.map(c => c.title)));
+        const pages = Object.values((j1 && j1.query && j1.query.pages) || {}), byTitle = new Map();
+        for (const pg of pages) byTitle.set(normT(pg.title), (pg.images || []).map(x => x.title));
+        for (const n of (j1 && j1.query && j1.query.normalized) || []) if (byTitle.has(normT(n.to))) byTitle.set(normT(n.from), byTitle.get(normT(n.to)));
+        const want = [];   // [key, 'shot'|'logo', fichero]
+        for (const c of chunk) { const files = byTitle.get(normT(c.title)); if (!files) continue; const pk = pickNames(c.title, files); if (pk.shot) want.push([c.key, 'shot', pk.shot]); if (pk.logo) want.push([c.key, 'logo', pk.logo]); }
+        for (let k = 0; k < want.length; k += 40) {
+          const part = want.slice(k, k + 40), j2 = await get(infoUrl(lang, [...new Set(part.map(w => w[2]))]));
+          const info = new Map(Object.values((j2 && j2.query && j2.query.pages) || {}).map(pg => [normT(pg.title), pg]));
+          for (const n of (j2 && j2.query && j2.query.normalized) || []) if (info.has(normT(n.to))) info.set(normT(n.from), info.get(normT(n.to)));
+          for (const [key, kind, file] of part) { const u = usable(info.get(normT(file)), kind); if (u) out[key][kind] = u; }
+        }
+        onBatch(out);
+      }
+    }
   }
 
   /** El servicio no pudo contestar (límite de peticiones, sin red): hay que reintentar más tarde, NO dar el juego por «no encontrado». */
@@ -172,15 +212,11 @@
     }
     for (const lang of ['es', 'en']) {
       const m = pickWiki(await get(wikiUrl(lang, title, pid === 'pc' || pid === 'windows' ? '' : plat.name)), title, lang);
-      if (m) {
-        // imagen promocional para la ficha: una captura del artículo (si existe; un fallo aquí no pierde el resto de datos)
-        try { const shot = m.wt ? pickShot(await get(wikiShotsUrl(lang, m.wt))) : ''; if (shot) { m.hero2 = shot; m.shots = [{ t: shot, f: shot }]; } } catch { /* sin captura */ }
-        return m;
-      }
+      if (m) { m.wl = lang; m.needImg = 1; return m; }   // sus imágenes (captura y logo) se piden después, en lotes (fetchImages)
     }
     return null;
   }
 
-  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, wikiShotsUrl, pickShot, pickWiki, parseWiki, lookup, LimitError, GENRES };
+  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, imgsUrl, infoUrl, pickNames, usable, fetchImages, pickWiki, parseWiki, lookup, LimitError, GENRES };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RGMeta;
 })(typeof window !== 'undefined' ? window : globalThis);

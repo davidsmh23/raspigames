@@ -42,7 +42,7 @@ function vGame(key, _b, view) {
   const sim = similarTo(g, 12);
   view.innerHTML = `<div class="d-wrap" style="--ga:${c[0]};--gb:${c[1]}">
     <section class="m-hero g-hero d-hero${promo ? '' : ' nocap'}"><div class="m-hero-bg">${bg}</div><div class="m-hero-sh"></div><div class="m-hero-fill"></div>
-      <div class="m-hero-in">${m?.logo ? `<img class="m-logo e-in" style="--d:1" src="${esc(m.logo)}" alt="${esc(g.name)}">` : ''}<h1 class="e-title m-ft g-title d-title"><span class="e-grad">${words(g.name)}</span></h1>
+      <div class="m-hero-in">${m?.logo ? `<img class="m-logo e-in" style="--d:1" src="${esc(m.logo)}"${m.logoCk ? ' data-ck="1" crossorigin="anonymous"' : ''} alt="${esc(g.name)}">` : ''}<h1 class="e-title m-ft g-title d-title"><span class="e-grad">${words(g.name)}</span></h1>
         ${g.sub ? `<p class="d-sub">${esc(g.sub)}</p>` : ''}${metaLine ? `<p class="d-meta">${esc(metaLine)}</p>` : ''}
         <div class="d-tags">${running ? '<span class="d-tag run"><i class="run-dot"></i>En juego</span>' : ''}${tags}</div></div></section>
     <div class="d-play"><button class="pill solid" data-a="play">${I('play')}${running ? 'Volver al juego' : 'Jugar'}</button></div>

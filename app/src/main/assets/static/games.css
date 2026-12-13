@@ -215,6 +215,7 @@ html, body, #app { background: var(--bg); }
 .m-hero .m-ft .e-grad { filter: drop-shadow(0 6px 22px rgba(0, 0, 0, .5)); }
 .m-logo { display: none; max-width: 78%; max-height: 120px; object-fit: contain; object-position: left bottom; margin: 6px 0 12px; filter: drop-shadow(0 6px 22px rgba(0, 0, 0, .65)); }
 .m-logo.ok { display: block; }
+.m-logo.inv { filter: brightness(0) invert(1) drop-shadow(0 6px 22px rgba(0, 0, 0, .65)); }   /* logo oscuro de Wikipedia → silueta blanca */
 .m-logo.ok + .g-title { display: none; }   /* el logo del juego sustituye al título cuando carga */
 .m-hero .e-eyebrow { display: block; line-height: 1.35; }
 .m-greet .e-hero-in { padding-bottom: 14px; }

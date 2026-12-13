@@ -342,8 +342,21 @@ function nativeGet(url) {
     } else res({ status: 0, text: 'sin parte nativa' });
   });
 }
+/** Los logos de Wikipedia suelen ser oscuros (pensados para fondo blanco): si lo es, se muestra como silueta blanca para que se lea sobre la portada. */
+function logoCheck(img) {
+  const im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => {
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 40, 40);
+      const d = x.getImageData(0, 0, 40, 40).data; let sum = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 100) { sum += (d[i] * .2126 + d[i + 1] * .7152 + d[i + 2] * .0722) / 255; n++; }
+      if (n > 20 && sum / n < .5) img.classList.add('inv');
+    } catch { /* sin permiso para leer la imagen: se deja como está */ }
+  };
+  im.src = img.src;
+}
 const HOST_LAST = {};
-let WIKI_GAP = 700;   // ms entre peticiones a Wikipedia; sube solo si responde 429
+let WIKI_GAP = 350;   // ms entre peticiones a Wikipedia; sube solo si responde 429
 /** Espacia las peticiones por servidor (Steam aguanta más; Wikipedia pide ir despacio y responde 429 si no). Servidores distintos van en paralelo. */
 /* window.__RG_FAST solo lo pone el entorno de pruebas (tools/preview/mock.js) */
 async function politeGet(url) {
@@ -355,8 +368,41 @@ async function politeGet(url) {
   return r;
 }
 const ENR = { queue: [], on: false, pausedUntil: 0 };
-const META_VER = 2;   // 2 = póster vertical de Steam y captura de Wikipedia: los datos de versiones anteriores se renuevan solos (sin borrar lo que hay mientras)
-const wantMeta = g => { const m = META[g.key]; if (!m) return true; if (!m.none && (m.v || 1) < META_VER) return true; const age = (Date.now() - (m.t || 0)) / 864e5; return m.none ? age > META_NONE_DAYS : age > META_OK_DAYS; };
+const META_VER = 2;   // 2 = póster vertical de Steam, captura y logo de Wikipedia (los datos antiguos se mejoran solos: upgradeMeta + imgPass)
+const wantMeta = g => { const m = META[g.key]; if (!m) return true; const age = (Date.now() - (m.t || 0)) / 864e5; return m.none ? age > META_NONE_DAYS : age > META_OK_DAYS; };
+/** Mejora los datos de versiones anteriores SIN red: los de Steam sacan su póster del propio ID; los de Wikipedia se marcan para pedir sus imágenes en lotes (imgPass). */
+function upgradeMeta() {
+  let ch = false;
+  for (const m of Object.values(META)) {
+    if (!m || m.none || (m.v || 1) >= META_VER) continue;
+    ch = true;
+    if (m.src === 'Steam') { const id = (String(m.url).match(/\/app\/(\d+)/) || [])[1]; if (id) m.poster = `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_600x900.jpg`; m.v = META_VER; }
+    else if (/^Wikipedia/.test(m.src || '')) { const u = String(m.url).match(/^https:\/\/(\w+)\.wikipedia\.org\/wiki\/([^?#]+)/); if (u) { m.wl = u[1]; try { m.wt = decodeURIComponent(u[2]).replace(/_/g, ' '); } catch { m.v = META_VER; } m.needImg = 1; } else m.v = META_VER; }
+    else m.v = META_VER;
+  }
+  if (ch) saveMeta();
+}
+/** Captura y logo de los juegos con artículo de Wikipedia, en lotes (~12 juegos por petición). Lo que se está viendo, primero. */
+let imgBusy = false;
+async function imgPass() {
+  if (imgBusy || !NATIVE?.http) return;
+  imgBusy = true;
+  try {
+    const hot = new Set(typeof L.recentGames === 'function' ? L.recentGames(LIB, USER, 12).map(g => g.key) : []);
+    const pend = Object.entries(META).filter(([, m]) => m && !m.none && m.needImg && m.wt && m.wl).map(([key, m]) => ({ key, lang: m.wl, title: m.wt })).sort((a, b) => hot.has(b.key) - hot.has(a.key));
+    if (pend.length) await RGMeta.fetchImages(pend, politeGet, map => {
+      for (const k in map) {
+        const m = META[k], r = map[k]; if (!m) continue;
+        if (r.shot) { m.hero2 = r.shot; if (!(m.shots || []).length) m.shots = [{ t: r.shot, f: r.shot }]; }
+        if (r.logo && !m.logo) { m.logo = r.logo; m.logoCk = 1; }   // logo de Wikipedia: se comprueba si es oscuro (logoCheck)
+        delete m.needImg; m.v = META_VER;
+      }
+      saveMeta(); repaintMeta();
+    });
+  } catch (e) {
+    if (e instanceof RGMeta.LimitError) { ENR.pausedUntil = Date.now() + 45000; setTimeout(imgPass, 46000); } else console.error(e);
+  } finally { imgBusy = false; }
+}
 /** Pone juegos en la cola de datos (front = con prioridad, p. ej. el que se está viendo). */
 function enrich(list, front) {
   const add = list.filter(g => g && wantMeta(g) && !['apps', 'minecraft'].includes(g.platform));
@@ -367,7 +413,7 @@ function enrich(list, front) {
 /** Tres búsquedas a la vez (los juegos de PC van a Steam y los de consola a Wikipedia, cada servidor con su ritmo). */
 async function runEnrich() {
   if (ENR.on || !NATIVE?.http) return;
-  ENR.on = true; let sinceRepaint = 0;
+  ENR.on = true; let sinceRepaint = 0, sinceImg = 0;
   const worker = async () => {
     while (ENR.queue.length) {
       const wait = ENR.pausedUntil - Date.now(); if (wait > 0) await sleep(wait);
@@ -379,6 +425,7 @@ async function runEnrich() {
         else META[g.key] = { none: 1, t: Date.now() };
         saveMeta();
         if (m || ++sinceRepaint >= 8) { sinceRepaint = 0; repaintMeta(); }
+        if (m && m.needImg && ++sinceImg >= 12) { sinceImg = 0; imgPass(); }   // las imágenes de Wikipedia salen por el camino, en lotes
       } catch (e) {
         if (e instanceof RGMeta.LimitError) { ENR.queue.unshift(g); ENR.pausedUntil = Date.now() + 45000; }   // límite o sin red: no es «no encontrado»; se reintenta
         else { console.error(e); META[g.key] = { none: 1, t: Date.now() }; }
@@ -387,6 +434,7 @@ async function runEnrich() {
   };
   await Promise.all([worker(), worker(), worker()]);
   ENR.on = false;
+  imgPass();
   if (ENR.queue.length) runEnrich();   // algo entró justo al acabar
 }
 let schedT = 0;
@@ -395,6 +443,7 @@ function scheduleMeta() {
   clearTimeout(schedT);
   schedT = setTimeout(() => {
     if (!NATIVE?.http || !LIB.size) return;
+    upgradeMeta(); imgPass();
     const gs = games();
     enrich([...gs].reverse(), false);
     const first = [typeof dailyPick === 'function' ? dailyPick() : null, ...gs.filter(isRunning), ...L.recentGames(LIB, USER, 12), ...gs.filter(g => USER.isFav(g.key))].filter(Boolean);
@@ -877,7 +926,7 @@ function wire() {
     if (t.dataset.alt && !t.dataset.tried) { t.dataset.tried = '1'; t.src = t.dataset.alt; return; }   // imagen alternativa (p. ej. captura si no hay portada panorámica)
     t.classList.add('bad');
   }, true);
-  document.addEventListener('load', e => { const t = e.target; if (t && t.classList && t.classList.contains('m-logo')) t.classList.add('ok'); }, true);   // el logo del juego sustituye al título
+  document.addEventListener('load', e => { const t = e.target; if (t && t.classList && t.classList.contains('m-logo')) { t.classList.add('ok'); if (t.dataset.ck) logoCheck(t); } }, true);   // el logo del juego sustituye al título
   window.__openLink = h => { try { if (typeof h === 'string' && h.startsWith('#/') && h.length < 400) go(h); } catch { /* */ } };   // los widgets abren una ficha por aquí
   document.addEventListener('touchstart', () => {}, { passive: true });
   document.addEventListener('dragstart', e => e.preventDefault());
