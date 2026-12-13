@@ -26,3 +26,8 @@ Los logos de `app/src/main/assets/static/logos/` son los de las propias marcas y
 los de Nintendo, PlayStation, Sega, Atari y Steam proceden de [Simple Icons](https://simpleicons.org) (CC0, recoloreados con el color de marca) y
 los de N64, Game Boy (Advance), NES, SNES, Mega Drive, Windows y Minecraft, de Wikimedia Commons. Las marcas pertenecen a sus titulares;
 RaspiGames no está afiliada a ellos. Las imágenes y textos de cada juego (Steam, Wikipedia) son de sus autores y se muestran sin guardarse fuera del móvil.
+
+## Imágenes de SteamGridDB (opcional)
+Si cada persona pone su propia clave gratuita de [SteamGridDB](https://www.steamgriddb.com) en Ajustes, la app pide a SteamGridDB el póster vertical y el logo de
+cada juego. Las imágenes son de sus autores y de SteamGridDB (se muestran con su crédito en la ficha) y no se guardan fuera del móvil. La clave se guarda solo en el
+móvil (fuera de las copias de seguridad) y la app no depende de ningún servidor propio para esto.

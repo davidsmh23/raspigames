@@ -346,6 +346,15 @@ public class RaspiActivity extends Activity {
         // ---- actualizaciones (APK de casa) ----
         @JavascriptInterface public void checkUpdate() { main.post(() -> Updater.check(RaspiActivity.this, true)); }
         @JavascriptInterface public void openUrl(String url) { main.post(() -> openExternal(Uri.parse(url))); }
+        // SteamGridDB: la web nunca ve la clave, solo si hay una; las consultas las hace la parte nativa con ella
+        @JavascriptInterface public boolean hasSgdbKey() { return !keyPrefs().getString("sgdb", "").isEmpty(); }
+        @JavascriptInterface public boolean setSgdbKey(String k) {
+            k = k == null ? "" : k.trim();
+            if (k.isEmpty()) { keyPrefs().edit().remove("sgdb").apply(); return true; }
+            if (!k.matches("[A-Za-z0-9]{16,64}")) return false;
+            keyPrefs().edit().putString("sgdb", k).apply(); return true;
+        }
+        @JavascriptInterface public void sgdb(int id, String path) { fetchSgdb(id, path); }
     }
 
     // ------------------------------------------------------------------ ajustes de streaming (lista blanca)
@@ -388,7 +397,7 @@ public class RaspiActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ peticiones a webs públicas (datos de los juegos)
-    private static final Set<String> HTTP_HOSTS = new HashSet<>(Arrays.asList("store.steampowered.com", "es.wikipedia.org", "en.wikipedia.org", "davidsmh.es"));
+    private static final Set<String> HTTP_HOSTS = new HashSet<>(Arrays.asList("store.steampowered.com", "es.wikipedia.org", "en.wikipedia.org"));
 
     private void fetchPublic(final int id, final String url) {
         net.execute(() -> {
@@ -396,7 +405,6 @@ public class RaspiActivity extends Activity {
             try {
                 Uri u = Uri.parse(url);
                 if (!"https".equals(u.getScheme()) || u.getHost() == null || !HTTP_HOSTS.contains(u.getHost())) throw new IllegalArgumentException("host");
-                if ("davidsmh.es".equals(u.getHost()) && !"/app/sgdb".equals(u.getPath())) throw new IllegalArgumentException("ruta");   // de davidsmh.es solo las imágenes de juegos (SteamGridDB)
                 HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
                 h.setConnectTimeout(10000); h.setReadTimeout(15000);
                 h.setRequestProperty("User-Agent", "RaspiGames/" + version() + " (Android; app personal)");   // sin datos personales
@@ -409,6 +417,40 @@ public class RaspiActivity extends Activity {
                     while ((n = in.read(buf)) > 0 && bo.size() < 2_000_000) bo.write(buf, 0, n);
                     in.close();
                     text = bo.toString("UTF-8");
+                }
+            } catch (Exception e) { status = 0; text = String.valueOf(e.getMessage()); }
+            pushEvent("http", "{\"id\":" + id + ",\"status\":" + status + ",\"text\":" + JSONObject.quote(text) + "}");
+        });
+    }
+
+    // ------------------------------------------------------------------ SteamGridDB: clave PROPIA de cada usuario (Ajustes), guardada solo en este móvil
+    private static final String SGDB_BASE = "https://www.steamgriddb.com/api/v2";
+    private static final java.util.regex.Pattern SGDB_PATH = java.util.regex.Pattern.compile(
+            "^/(games/steam/\\d{1,9}|search/autocomplete/[^/?#]{1,160}|(grids|logos|heroes)/game/\\d{1,9})(\\?[A-Za-z0-9=&_.,%-]{0,200})?$");
+    private SharedPreferences keyPrefs() { return getSharedPreferences("raspigames_keys", MODE_PRIVATE); }   // fuera de las copias de seguridad (backup_rules excluye las preferencias)
+
+    private void fetchSgdb(final int id, final String path) {
+        net.execute(() -> {
+            int status = 0; String text = "";
+            try {
+                String key = keyPrefs().getString("sgdb", "");
+                if (key.isEmpty()) { status = 401; text = "sin-clave"; }
+                else if (path == null || !SGDB_PATH.matcher(path).matches()) throw new IllegalArgumentException("ruta");   // solo las consultas que hace la app
+                else {
+                    HttpURLConnection h = (HttpURLConnection) new URL(SGDB_BASE + path).openConnection();
+                    h.setConnectTimeout(10000); h.setReadTimeout(15000);
+                    h.setRequestProperty("Authorization", "Bearer " + key);
+                    h.setRequestProperty("User-Agent", "RaspiGames/" + version() + " (Android; app personal)");
+                    h.setRequestProperty("Accept", "application/json");
+                    status = h.getResponseCode();
+                    InputStream in = status >= 400 ? h.getErrorStream() : h.getInputStream();
+                    if (in != null) {
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        byte[] buf = new byte[16384]; int n;
+                        while ((n = in.read(buf)) > 0 && bo.size() < 2_000_000) bo.write(buf, 0, n);
+                        in.close();
+                        text = bo.toString("UTF-8");
+                    }
                 }
             } catch (Exception e) { status = 0; text = String.valueOf(e.getMessage()); }
             pushEvent("http", "{\"id\":" + id + ",\"status\":" + status + ",\"text\":" + JSONObject.quote(text) + "}");

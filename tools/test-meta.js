@@ -71,9 +71,24 @@ ok(sm.hero.includes('library_hero.jpg') && sm.logo.includes('/logo.png') && sm.h
   ok(calls.length <= 16, `30 juegos en ${calls.length} peticiones (antes, 120 con búsquedas por juego)`);
   let le = null; try { await M.fetchImages(many, async () => ({ status: 429, text: '' }), () => {}); } catch (e) { le = e; }
   ok(le instanceof M.LimitError, 'fetchImages: 429 → LimitError (se reintenta)');
-  ok(M.sgdbUrl('Mario Kart 7', '') === 'https://davidsmh.es/app/sgdb?q=Mario%20Kart%207' && M.sgdbUrl('Hades', '1145360').endsWith('&steam=1145360'), 'sgdbUrl: una consulta por juego (con el ID de Steam si lo hay)');
-  const sg = M.parseSgdb({ ok: 1, id: 5, poster: 'https://cdn2.steamgriddb.com/grid/a.png', nl: 'https://cdn2.steamgriddb.com/grid/b.png', logo: 'https://evil.example/x.png', hero: '' });
-  ok(sg && sg.nl.includes('steamgriddb.com') && sg.logo === '' && M.parseSgdb({ ok: 0 }) === null && M.parseSgdb({ ok: 1, poster: 'http://evil/x' }) === null, 'parseSgdb: solo acepta URLs https de SteamGridDB');
+  // SteamGridDB con clave propia: búsqueda (o ID de Steam) → póster sin título, póster, logo
+  const sgCalls = [], sgData = {
+    '/search/autocomplete/Mario%20Kart%207': [{ id: 7, name: 'Mario Kart 8' }, { id: 5, name: 'Mario Kart 7' }],
+    '/grids/game/5?dimensions=600x900&styles=no_logo&nsfw=false&humor=false&types=static': [{ url: 'https://cdn2.steamgriddb.com/grid/nl.png' }],
+    '/grids/game/5?dimensions=600x900&nsfw=false&humor=false&types=static': [{ url: 'https://cdn2.steamgriddb.com/grid/p.png' }, { url: 'https://evil.example/x.png' }],
+    '/logos/game/5?nsfw=false&humor=false&types=static': [{ url: 'https://cdn2.steamgriddb.com/logo/b.png', style: 'black' }, { url: 'https://cdn2.steamgriddb.com/logo/o.png', style: 'official' }, { url: 'https://cdn2.steamgriddb.com/logo/w.png', style: 'white' }],
+    '/games/steam/1145360': { id: 5 } };
+  const sgGet = async p => { sgCalls.push(p); return p in sgData ? { status: 200, text: JSON.stringify({ success: true, data: sgData[p] }) } : { status: 404, text: '{}' }; };
+  const sg1 = await M.sgdbLookup('Mario Kart 7', '', sgGet);
+  ok(sg1 && sg1.id === 5 && sg1.nl.endsWith('/nl.png') && sg1.poster.endsWith('/p.png') && sg1.logo.endsWith('/w.png'), 'sgdbLookup: elige el juego correcto (no Mario Kart 8), el póster sin título y el logo blanco');
+  sgCalls.length = 0; const sg2 = await M.sgdbLookup('Hades', '1145360', sgGet);
+  ok(sg2 && sg2.id === 5 && sgCalls[0] === '/games/steam/1145360' && !sgCalls.some(c => c.includes('autocomplete')), 'con el ID de Steam no hace falta buscar por nombre');
+  ok(await M.sgdbLookup('Juego Inexistente Xyz', '', sgGet) === null, 'un juego que no está → null');
+  ok(await M.sgdbLookup('Mario Kart 7', '', async () => ({ status: 200, text: JSON.stringify({ success: true, data: [{ id: 7, name: 'Mario Kart 8' }] }) })) === null, 'una coincidencia dudosa (otra secuela) se descarta');
+  let ke = null; try { await M.sgdbLookup('Mario Kart 7', '', async () => ({ status: 401, text: '' })); } catch (e) { ke = e; }
+  ok(ke instanceof M.KeyError, 'clave rechazada (401) → KeyError');
+  ke = null; try { await M.sgdbLookup('Mario Kart 7', '', async () => ({ status: 429, text: '' })); } catch (e) { ke = e; }
+  ok(ke instanceof M.LimitError, 'límite (429) → LimitError (se reintenta)');
   urls.length = 0; ok(await M.lookup({ name: 'Desktop', platform: 'apps' }, fake({})) === null && urls.length === 0, 'las apps y Minecraft no se buscan');
   urls.length = 0; ok(await M.lookup({ name: 'BMC4', platform: 'minecraft' }, fake({})) === null && urls.length === 0, '(Minecraft tampoco)');
   // 429 / sin red: NO es «no encontrado»: lanza LimitError para reintentar más tarde

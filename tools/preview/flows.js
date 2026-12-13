@@ -266,11 +266,26 @@
     await nav('#/game/' + encodeURIComponent(mk)); await wait(500);
     ok(!!$('.d-hero .m-hero-bg img.hf.land', topPage().el) && !$('.d-hero .m-hero-bg img.hp', topPage().el), 'juego con solo una captura: se ve entera (sin ampliar) sobre su copia desenfocada');
     if (keepArt) ART[mk] = keepArt;
-    // SteamGridDB (vía el servidor): sin clave (503) no se insiste; con ella, póster SIN título de fondo + logo encima
-    ART = {}; store.set('artWait', 0); window.__SGDB_503 = true; await artPass();
-    ok(Object.keys(ART).length === 0 && store.get('artWait', 0) > Date.now(), 'servidor sin clave (503): no se guarda nada y no se insiste durante horas');
-    window.__SGDB_503 = false; store.set('artWait', 0); await artPass();
-    ok(ART[mk] && ART[mk].nl === 'https://cdn2.steamgriddb.com/grid/nl.png' && ART[mk].logo.includes('/logo/') && ART['tetris · game boy'].none === 1, 'SteamGridDB: se guarda el póster sin título y el logo; los que no están, como «no encontrado»');
+    // SteamGridDB con la clave PROPIA del usuario (Ajustes, lo primero): sin clave no se consulta nada; con ella, póster SIN título de fondo + logo encima
+    ART = {}; store.set('sgdbBad', 0); window.__SGDB_KEY = false;
+    const nSg0 = sent.filter(x => x[0] === 'sgdb').length; await artPass();
+    ok(sent.filter(x => x[0] === 'sgdb').length === nSg0 && Object.keys(ART).length === 0, 'sin clave: no se consulta SteamGridDB y la app funciona igual');
+    await nav('#/settings'); await wait(300);
+    const stx = topPage().el.textContent;
+    ok(stx.indexOf('Clave de SteamGridDB') > 0 && stx.indexOf('Clave de SteamGridDB') < stx.indexOf('Streaming') && /Sin clave/.test(stx), 'Ajustes: «Clave de SteamGridDB» es lo primero (sin clave)');
+    topPage().el.querySelector('[data-a="sgdb"]').click(); await wait(500);
+    const sf = $('#sg-form', SH); ok(!!sf && sf.k.type === 'password', 'la hoja de la clave pide pegarla (campo oculto)');
+    sf.k.value = 'abc'; sf.dispatchEvent(new Event('submit', { cancelable: true })); await wait(200);
+    ok(/no parece válida/.test($('#sg-err', SH).textContent) && !window.__SGDB_KEY, 'una clave con formato raro se rechaza sin guardarla');
+    sf.k.value = 'invalidinvalidinvalid1'; sf.dispatchEvent(new Event('submit', { cancelable: true })); await wait(400);
+    ok(/no acepta/.test($('#sg-err', SH).textContent) && !window.__SGDB_KEY, 'SteamGridDB rechaza la clave (401): no se queda guardada');
+    sf.k.value = 'validvalidvalidvalid1'; sf.dispatchEvent(new Event('submit', { cancelable: true })); await wait(1500);
+    ok(!!window.__SGDB_KEY && SW.hidden && /Configurada/.test(topPage().el.textContent), 'clave válida: se guarda, la hoja se cierra y Ajustes dice «Configurada»');
+    ok(!sent.some(x => x[0] === 'http' && /steamgriddb/.test(x[1])) && sent.some(x => x[0] === 'sgdb'), 'las consultas a SteamGridDB las hace la parte nativa (la web solo pega la clave una vez y nunca la lee de vuelta)');
+    ok(ART[mk] && ART[mk].nl === 'https://cdn2.steamgriddb.com/grid/nl.png' && ART[mk].logo === 'https://cdn2.steamgriddb.com/logo/l.png' && ART['tetris · game boy'].none === 1, 'SteamGridDB: se guarda el póster sin título y el logo (el blanco, no el negro); los que no están, como «no encontrado»');
+    const bad = ART; ART = {}; window.__SGDB_KEY = 'invalidinvalidinvalid1'; await artPass();
+    ok(store.get('sgdbBad', 0) === 1 && Object.keys(ART).length === 0, 'si SteamGridDB deja de aceptar la clave: se avisa y se deja de insistir');
+    store.set('sgdbBad', 0); window.__SGDB_KEY = 'validvalidvalidvalid1'; ART = bad;
     ok(/steamgriddb\.com\/grid\/p\.png/.test(cover(LIB.get(mk))), 'tarjeta de un juego sin Steam: el póster vertical de SteamGridDB');
     await nav('#/home'); await wait(200); await nav('#/game/' + encodeURIComponent(mk)); repaint(); await wait(700);
     const pg5 = topPage().el, lg5 = $('.d-hero .m-logo', pg5);

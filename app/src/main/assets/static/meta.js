@@ -216,15 +216,37 @@
     }
   }
 
-  /* ---------- SteamGridDB (a través de davidsmh.es/app/sgdb: la clave vive en el servidor) ---------- */
-  const SGDB_BASE = 'https://davidsmh.es/app/sgdb';
-  const sgdbUrl = (title, steamId) => `${SGDB_BASE}?q=${enc(String(title).slice(0, 120))}${steamId ? `&steam=${steamId}` : ''}`;
-  /** Respuesta del servidor → {id, poster, nl, logo, hero} (solo URLs https de SteamGridDB) o null. */
-  function parseSgdb(json) {
-    if (!json || !json.ok) return null;
-    const u = x => (typeof x === 'string' && /^https:\/\/[a-z0-9.-]*steamgriddb\.com\//i.test(x) ? x : '');
-    const r = { id: json.id | 0, poster: u(json.poster), nl: u(json.nl), logo: u(json.logo), hero: u(json.hero) };
-    return r.poster || r.nl || r.logo || r.hero ? r : null;
+  /* ---------- SteamGridDB (https://www.steamgriddb.com): póster vertical SIN título, logo y panorámica ----------
+   Con la clave PROPIA de cada usuario (Ajustes → Clave de SteamGridDB). La parte nativa hace las consultas con la clave guardada en el móvil. */
+  class KeyError extends Error { }   // SteamGridDB no acepta la clave (401/403)
+  const firstUrl = (list, ok = () => true) => { const x = Array.isArray(list) ? list.find(i => i && /^https:\/\/[a-z0-9.-]*steamgriddb\.com\//i.test(i.url || '') && ok(i)) : null; return x ? x.url : ''; };
+  /** Busca un juego en SteamGridDB. get(path) → Promise<{status, text}> (consulta a /api/v2…). Devuelve {id, poster, nl, logo, hero} o null si no está.
+      Lanza LimitError (límite / sin red: reintentar más tarde) o KeyError (clave no válida). */
+  async function sgdbLookup(title, steamId, get) {
+    const call = async path => {
+      let r; try { r = await get(path); } catch { throw new LimitError('red'); }
+      if (r.status === 401 || r.status === 403) throw new KeyError('clave');
+      if (r.status === 404) return null;
+      if (r.status === 429 || r.status >= 500 || r.status === 0) throw new LimitError('http ' + r.status);
+      if (r.status !== 200) return null;
+      try { const j = JSON.parse(r.text); return j && j.success !== false ? (j.data ?? null) : null; } catch { return null; }
+    };
+    const t = String(title).trim(); let id = 0;
+    if (steamId) { const g = await call(`/games/steam/${steamId}`); if (g && g.id) id = g.id; }
+    if (!id) {
+      for (const term of new Set([t, t.split(/\s[-–:]\s/)[0]])) {
+        if (!term) continue;
+        const list = await call(`/search/autocomplete/${enc(term)}`);
+        const best = (Array.isArray(list) ? list : []).map(x => [sim(t, x.name || ''), x]).sort((x, y) => y[0] - x[0])[0];
+        if (best && best[0] >= .6) { id = best[1].id; break; }
+      }
+    }
+    if (!id) return null;
+    const common = 'nsfw=false&humor=false&types=static';
+    const [nl, any, logos] = await Promise.all([call(`/grids/game/${id}?dimensions=600x900&styles=no_logo&${common}`), call(`/grids/game/${id}?dimensions=600x900&${common}`), call(`/logos/game/${id}?${common}`)]);
+    const logoBy = st => firstUrl(logos, x => x.style === st);
+    const r = { id, poster: firstUrl(any) || firstUrl(nl), nl: firstUrl(nl), logo: logoBy('white') || logoBy('official') || logoBy('custom') || firstUrl(logos, x => x.style !== 'black'), hero: '' };
+    return r.poster || r.nl || r.logo ? r : null;
   }
 
   /** El servicio no pudo contestar (límite de peticiones, sin red): hay que reintentar más tarde, NO dar el juego por «no encontrado». */
@@ -252,6 +274,6 @@
     return null;
   }
 
-  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, imgsUrl, infoUrl, candidates, choose, fetchImages, sgdbUrl, parseSgdb, pickWiki, parseWiki, lookup, LimitError, GENRES };
+  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, imgsUrl, infoUrl, candidates, choose, fetchImages, sgdbLookup, KeyError, pickWiki, parseWiki, lookup, LimitError, GENRES };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RGMeta;
 })(typeof window !== 'undefined' ? window : globalThis);

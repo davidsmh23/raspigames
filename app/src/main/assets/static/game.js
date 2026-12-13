@@ -50,11 +50,11 @@ function vGame(key, _b, view) {
     <section class="d-sec"><h3>Datos</h3><div class="d-facts">${facts}</div></section>
     ${shots}
     ${sim.length >= 3 ? `<section class="d-sec"><h3>Más como este</h3></section><div class="hscroll g">${sim.map(gameCard).join('')}</div>` : ''}
-    ${m ? `<p class="d-src">Datos de ${m.url ? `<a href="${esc(m.url)}" data-ext>${esc(m.src)}</a>` : esc(m.src)}. Las imágenes y textos son de sus autores.</p>` : ''}
+    ${m ? `<p class="d-src">Datos de ${m.url ? `<a href="${esc(m.url)}" data-ext>${esc(m.src)}</a>` : esc(m.src)}. Las imágenes y textos son de sus autores.${artOf(g) ? ' Póster y logo de <a href="https://www.steamgriddb.com" data-ext>SteamGridDB</a>.' : ''}</p>` : artOf(g) ? `<p class="d-src">Póster y logo de <a href="https://www.steamgriddb.com" data-ext>SteamGridDB</a>.</p>` : ''}
     <div style="height:30px"></div></div>`;
   tintGame(view, g);
   const open = u => NATIVE ? NATIVE.openUrl(u) : window.open(u, '_blank', 'noopener');
-  view.querySelector('[data-ext]')?.addEventListener('click', e => { e.preventDefault(); open(e.currentTarget.getAttribute('href')); });
+  view.querySelectorAll('[data-ext]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); open(e.currentTarget.getAttribute('href')); }));
   wireActions(view, {
     play: () => play(g),
     fav: () => { const on = USER.toggleFav(g.key); toast(on ? 'Añadido a favoritos' : 'Quitado de favoritos', 'heart'); repaint(); },

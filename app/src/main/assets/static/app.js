@@ -333,16 +333,18 @@ const repaintMeta = () => { clearTimeout(rmT); rmT = setTimeout(repaint, 1500); 
 let HTTP_ID = 0; const HTTP_WAIT = new Map();
 HANDLERS.http = d => { const f = HTTP_WAIT.get(d.id); if (f) { HTTP_WAIT.delete(d.id); f(d); } };
 /** GET a una web pública por la parte nativa (la web no puede por CORS). Nunca lanza: {status, text}. */
-function nativeGet(url) {
+function nativeGet(url, via = 'http') {
   return new Promise(res => {
-    if (NATIVE?.http) {
-      const id = ++HTTP_ID, t = setTimeout(() => { HTTP_WAIT.delete(id); res({ status: 0, text: 'timeout' }); }, 25000);
-      HTTP_WAIT.set(id, d => { clearTimeout(t); res({ status: d.status, text: d.text }); });
-      NATIVE.http(id, url);
+    if (NATIVE?.[via]) {
+      const id = ++HTTP_ID, tm = setTimeout(() => { HTTP_WAIT.delete(id); res({ status: 0, text: 'timeout' }); }, 25000);
+      HTTP_WAIT.set(id, d => { clearTimeout(tm); res({ status: d.status, text: d.text }); });
+      NATIVE[via](id, url);
     } else res({ status: 0, text: 'sin parte nativa' });
   });
 }
-/** Los logos de Wikipedia suelen ser oscuros (pensados para fondo blanco): si lo es, se muestra como silueta blanca para que se lea sobre la portada. */
+/** Consulta a la API de SteamGridDB con la clave del usuario: la añade la parte nativa, la web nunca la ve. */
+const sgdbGet = path => nativeGet(path, 'sgdb');
+const hasSgdbKey = () => { try { return !!NATIVE?.hasSgdbKey?.(); } catch { return false; } };
 /** Logo del título de un juego → {src, ck}: el oficial de Steam; si no, el de SteamGridDB; si no, el de Wikipedia/Commons (ck = hay que comprobar si es oscuro). */
 function logoOf(g) {
   const m = metaOf(g), a = artOf(g);
@@ -391,7 +393,8 @@ function upgradeMeta() {
   if (ch) saveMeta();
 }
 /** Captura y logo de los juegos con artículo de Wikipedia, en lotes (~12 juegos por petición). Lo que se está viendo, primero. */
-/* ---- imágenes de SteamGridDB (póster vertical SIN título, logo y panorámica), vía davidsmh.es/app/sgdb. Una consulta por juego; sin clave en el servidor, se ignora. ---- */
+/* ---- imágenes de SteamGridDB (póster vertical SIN título, logo y panorámica) con la clave PROPIA del usuario (Ajustes → Clave de SteamGridDB).
+   Sin clave no se hace nada y la app funciona igual (Steam y Wikipedia). Una vez por juego; se renueva cada 30 días. ---- */
 let ART = store.get('art', null) || {};
 const ART_OK_DAYS = 30, ART_NONE_DAYS = 3;
 let artSaveT = 0;
@@ -399,7 +402,7 @@ const saveArt = () => { clearTimeout(artSaveT); artSaveT = setTimeout(() => stor
 const artOf = g => { const a = g && ART[g.key]; return a && !a.none ? a : null; };
 let artBusy = false;
 async function artPass() {
-  if (artBusy || !NATIVE?.http || (store.get('artWait', 0) || 0) > Date.now()) return;
+  if (artBusy || !NATIVE?.sgdb || !hasSgdbKey() || store.get('sgdbBad', 0)) return;
   const now = Date.now();
   const hot = new Set(typeof L.recentGames === 'function' ? L.recentGames(LIB, USER, 12).map(g => g.key) : []);
   const todo = games().filter(g => playable(g)).filter(g => { const a = ART[g.key]; if (!a) return true; const age = (now - (a.t || 0)) / 864e5; return a.none ? age > ART_NONE_DAYS : age > ART_OK_DAYS; })
@@ -411,13 +414,18 @@ async function artPass() {
     const worker = async () => {
       while (todo.length && !stop) {
         const g = todo.shift(), m = META[g.key], steam = m && m.src === 'Steam' ? (String(m.url).match(/\/app\/(\d+)/) || [])[1] : '';
-        await sleep(window.__RG_FAST ? 5 : 120);
-        const r = await nativeGet(RGMeta.sgdbUrl(g.name, steam));
-        if (r.status === 200) { let j = null; try { j = JSON.parse(r.text); } catch { /* */ } const a = RGMeta.parseSgdb(j); ART[g.key] = a ? { ...a, t: Date.now() } : { none: 1, t: Date.now() }; if (a) got++; }
-        else if (r.status === 404) ART[g.key] = { none: 1, t: Date.now() };
-        else if (r.status === 503) { stop = true; store.set('artWait', Date.now() + 6 * 3600e3); }   // el servidor aún no tiene la clave: no insistir en 6 h
-        else { stop = true; setTimeout(artPass, 60000); }   // límite, servidor caído o sin red: más tarde
-        saveArt(); if (r.status === 200 && ++since >= 8) { since = 0; repaintMeta(); }
+        await sleep(window.__RG_FAST ? 5 : 150);
+        try {
+          const a = await RGMeta.sgdbLookup(g.name, steam, sgdbGet);
+          ART[g.key] = a ? { ...a, t: Date.now() } : { none: 1, t: Date.now() };
+          if (a) got++;
+        } catch (e) {
+          todo.unshift(g); stop = true;
+          if (e instanceof RGMeta.KeyError) { store.set('sgdbBad', 1); toast('SteamGridDB no acepta tu clave. Revísala en Ajustes.', 'alert', 4200); }
+          else if (e instanceof RGMeta.LimitError) setTimeout(artPass, 60000);   // límite o sin red: más tarde
+          else console.error(e);
+        }
+        saveArt(); if (++since >= 6) { since = 0; if (got) repaintMeta(); }
       }
     };
     await Promise.all([worker(), worker(), worker()]);

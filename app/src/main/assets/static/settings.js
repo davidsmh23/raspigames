@@ -15,6 +15,33 @@ const choose = (title, opts, cur, cb) => openSheet(`<div class="sgroup"><div cla
 
 /* ================================================================ cuenta (el botón de arriba a la derecha) */
 const REPO_URL = 'https://github.com/davidsmh23/raspigames';   // el código fuente (GPLv3) es público
+/** Hoja de la clave de SteamGridDB: se pega, se comprueba contra SteamGridDB y se guarda SOLO en este móvil. */
+function sgdbSheet() {
+  const has = hasSgdbKey();
+  openSheet(`<div class="sgroup"><form class="s-form" id="sg-form"><h3>Clave de SteamGridDB</h3>
+    <p>Es gratis. Entra en steamgriddb.com, abre tu perfil → Preferencias → API y copia tu clave. Se guarda solo en este móvil y solo se envía a steamgriddb.com para pedir las imágenes.</p>
+    <label class="cn-field">${I('lock')}<input name="k" type="password" placeholder="${has ? 'Ya hay una clave guardada; pega otra para cambiarla' : 'Pega aquí tu clave'}" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <div class="s-err" id="sg-err" role="status"></div><button class="cn-btn" type="submit">Guardar y comprobar</button></form>
+    ${item('open', 'globe', 'Abrir steamgriddb.com')}${has ? item('clear', 'trash', 'Quitar la clave') : ''}</div>${cancelGroup()}`, a => {
+    if (a === 'open') return openUrl('https://www.steamgriddb.com/profile/preferences/api');
+    if (a === 'clear') { NATIVE.setSgdbKey(''); store.set('sgdbBad', 0); closeSheet(); toast('Clave quitada', 'check'); if (topPage()?.hash === '#/settings') refreshPage(topPage()); }
+  });
+  const f = $('#sg-form'), btn = f.querySelector('.cn-btn'), err = $('#sg-err');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const k = f.k.value.trim(); if (!k) { err.textContent = 'Pega tu clave de SteamGridDB.'; return; }
+    if (!NATIVE.setSgdbKey(k)) { err.textContent = 'Esa clave no parece válida (solo letras y números).'; return; }
+    btn.classList.add('busy'); btn.textContent = 'Comprobando…'; err.textContent = '';
+    const r = await sgdbGet('/search/autocomplete/zelda');
+    btn.classList.remove('busy'); btn.textContent = 'Guardar y comprobar';
+    if (r.status === 401 || r.status === 403) { NATIVE.setSgdbKey(''); err.textContent = 'SteamGridDB no acepta esa clave. Cópiala de nuevo, completa y sin espacios.'; return; }
+    store.set('sgdbBad', 0);
+    if (r.status !== 200) toast('Clave guardada (ahora no he podido comprobarla)', 'check', 3200); else toast('Clave válida. Descargando imágenes…', 'check', 3200);
+    closeSheet(); artPass();
+    if (topPage()?.hash === '#/settings') refreshPage(topPage());
+  });
+  setTimeout(() => f.k.focus(), 380);
+}
 function accountSheet() {
   const n = HOSTS.size, g = games().length;
   openSheet(`<div class="sgroup"><div class="s-head"><span class="avatar" style="width:44px;height:44px">${I('gear')}</span><div class="r-text"><div class="r-title">RaspiGames</div><div class="r-sub">${esc(n ? `${plural(n, 'equipo', 'equipos')} · ${plural(g, 'juego', 'juegos')}` : 'Sin equipos todavía')}</div></div></div>` +
@@ -48,6 +75,7 @@ function privacySheet() {
     <p><b>RaspiGames no recoge datos tuyos.</b> No tiene cuentas, ni anuncios, ni analíticas, ni servidor propio.</p>
     <p>Tus equipos, colecciones, favoritos y ajustes se guardan solo en este móvil. El vídeo, el sonido y los mandos van directamente entre tu móvil y tu equipo (Sunshine o Wolf).</p>
     <p>Para mostrar la descripción y los datos de cada juego, la app consulta Steam y Wikipedia enviando únicamente el título del juego.</p>
+    <p>Si pones tu clave de SteamGridDB (opcional), la app consulta steamgriddb.com con el título de cada juego para traer su póster y su logo. La clave se guarda solo en este móvil.</p>
     <p>La comprobación de actualizaciones habla con davidsmh.es, y solo con la sesión de su propietario.</p></div>
     <div class="alert-btns one"><button data-a="cancel">Cerrar</button></div></div>`, null, { alert: true });
 }
@@ -137,6 +165,8 @@ function vSettings(_a, _b, view) {
   setHeader(view, tr('Ajustes'));
   const nh = USER.hidden.length, no = Object.keys(USER.ov).length;
   view.innerHTML = lt(tr('Ajustes')) +
+    (NATIVE?.sgdb ? sec(tr('Imágenes de los juegos'), row('sgdb', 'palette', tr('Clave de SteamGridDB'), meta(esc(hasSgdbKey() ? (store.get('sgdbBad', 0) ? 'No válida' : 'Configurada') : 'Sin clave')) + chev),
+      'Con tu clave (gratis) cada juego tiene su póster vertical sin título y su logo, también los de Nintendo, Switch o VTech. Cada persona usa la suya.') : '') +
     sec(tr('Streaming'), row('stream', 'screen', tr('Streaming'), meta(esc(streamSummary())) + chev),
       'Son los ajustes del motor de streaming. Si el juego va a tirones, baja la resolución o el bitrate; con Wi-Fi 5 GHz o cable, súbelos.') +
     sec(tr('Biblioteca'),
@@ -163,7 +193,7 @@ function vSettings(_a, _b, view) {
       'RaspiGames es software libre (GPLv3): su código está en GitHub, con el aviso de licencias. Usa el motor de streaming de Moonlight y funciona con servidores Sunshine y Wolf. No está afiliada a NVIDIA, Moonlight ni Sunshine.') +
     '<div style="height:28px"></div>';
   wireActions(view, {
-    accent: () => accentSheet(), widgets: () => go('#/widgets'),
+    accent: () => accentSheet(), widgets: () => go('#/widgets'), sgdb: () => sgdbSheet(),
     stream: () => go('#/streaming'), hosts: () => go('#/hosts'), support: () => supportSheet(), privacy: () => privacySheet(), update: () => NATIVE?.checkUpdate(), tour: () => { haptic(); tour(true); },
     unhide: () => { if (!USER.hidden.length) return toast('No hay juegos ocultos', 'eye'); USER.unhideAll(); toast('Juegos mostrados', 'eye'); repaint(); },
     resetplat: () => { if (!no) return toast('No hay correcciones', 'refresh'); USER.ov = {}; USER.save(); rebuild(); toast('Consolas automáticas de nuevo', 'refresh'); repaint(); },

@@ -38,10 +38,6 @@
       const id = u.searchParams.get('appids'), e = Object.values(STEAM).find(x => String(x[0]) === id); if (!e) return { status: 200, text: JSON.stringify({ [id]: { success: false } }) };
       return { status: 200, text: JSON.stringify({ [id]: { success: true, data: { type: 'game', name: e[1], short_description: e[6], genres: e[3].split(',').map(g => ({ description: g })), developers: [e[4]], publishers: [e[4]], release_date: { date: '12 ago 2020' }.date && { date: `1 ene ${e[2]}` }, metacritic: { score: e[5] }, header_image: '/__shot/1.png', screenshots: [1, 2, 3, 4].map(n => ({ path_thumbnail: `/__shot/${n}.png`, path_full: `/__shot/${n}.png` })) } } }) };
     }
-    if (u.host === 'davidsmh.es' && u.pathname === '/app/sgdb') {   // SteamGridDB (vía el servidor): solo Mario Kart 7 está; window.__SGDB_503 simula «el servidor aún no tiene la clave»
-      if (window.__SGDB_503) return { status: 503, text: '{"error":"sin-clave"}' };
-      return /mario kart 7/i.test(u.searchParams.get('q') || '') ? { status: 200, text: JSON.stringify({ ok: 1, id: 5, name: 'Mario Kart 7', poster: 'https://cdn2.steamgriddb.com/grid/p.png', nl: 'https://cdn2.steamgriddb.com/grid/nl.png', logo: 'https://cdn2.steamgriddb.com/logo/l.png', hero: '' }) } : { status: 404, text: '{"error":"no-encontrado"}' };
-    }
     if (/wikipedia\.org$/.test(u.host) && u.pathname.endsWith('api.php')) { const t = nrm(u.searchParams.get('gsrsearch')).replace(/ videojuego.*| video game.*/, ''); const k = Object.keys(WIKI).find(k => t.includes(k)); return { status: 200, text: JSON.stringify({ query: { pages: k ? { 1: { index: 1, title: WIKI[k][0], description: WIKI[k][1], extract: WIKI[k][2], fullurl: 'https://es.wikipedia.org/wiki/x' } } : {} } }) }; }
     return { status: 404, text: '{}' };
   };
@@ -58,6 +54,19 @@
     streamPrefs: () => JSON.stringify(prefs), setStreamPref(k, v) { sent.push(['pref', k, v]); if (!(k in prefs)) return false; prefs[k] = typeof prefs[k] === 'boolean' ? v === 'true' : typeof prefs[k] === 'number' ? +v : v; return true; },
     defaultBitrate: (r, f) => ({ '1280x720': 10000, '1920x1080': 20000, '2560x1440': 40000, '3840x2160': 80000 }[r] || 10000) * (+f > 60 ? 1.5 : 1),
     http(id, url) { sent.push(['http', url]); const r = reply(url); setTimeout(() => window.RG.ev('http', { id, status: r.status, text: r.text }), 15); },
+    // SteamGridDB con la clave del usuario (window.__SGDB_KEY): solo Mario Kart 7 está; una clave que empiece por «invalid» se rechaza (401)
+    hasSgdbKey: () => !!window.__SGDB_KEY,
+    setSgdbKey(k) { sent.push(['setSgdbKey', k ? '***' : '']); if (!k) { window.__SGDB_KEY = false; return true; } if (!/^[A-Za-z0-9]{16,64}$/.test(k)) return false; window.__SGDB_KEY = k; return true; },
+    sgdb(id, path) {
+      sent.push(['sgdb', path]); const key = window.__SGDB_KEY; let st = 200, data = [];
+      if (!key || /^invalid/.test(key)) st = 401;
+      else if (/^\/search\/autocomplete\/Mario%20Kart%207/.test(path)) data = [{ id: 7, name: 'Mario Kart 8' }, { id: 5, name: 'Mario Kart 7' }];
+      else if (/^\/search\/autocomplete\/zelda/.test(path)) data = [{ id: 1, name: 'Zelda' }];
+      else if (/^\/grids\/game\/5\?.*styles=no_logo/.test(path)) data = [{ url: 'https://cdn2.steamgriddb.com/grid/nl.png', style: 'no_logo' }];
+      else if (/^\/grids\/game\/5\?/.test(path)) data = [{ url: 'https://cdn2.steamgriddb.com/grid/p.png', style: 'alternate' }];
+      else if (/^\/logos\/game\/5\?/.test(path)) data = [{ url: 'https://cdn2.steamgriddb.com/logo/black.png', style: 'black' }, { url: 'https://cdn2.steamgriddb.com/logo/l.png', style: 'white' }];
+      setTimeout(() => window.RG.ev('http', { id, status: st, text: JSON.stringify({ success: st === 200, data }) }), 15);
+    },
     widgetsSupported: () => true, pinWidget(k) { sent.push(['pinWidget', k]); return true; }, setWidgetData(j) { sent.push(['widgetData', j]); },
     openApp(p) { sent.push(['openApp', p]); }, buy(i) { sent.push(['buy', i]); },
     checkUpdate() { sent.push(['checkUpdate']); }, openUrl(u) { sent.push(['openUrl', u]); },
