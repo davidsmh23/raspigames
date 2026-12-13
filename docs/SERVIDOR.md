@@ -1,33 +1,44 @@
-# Servir RaspiGames desde tu servidor (como RaspiMovie)
+# Servir RaspiGames desde davidsmh.es
 
-La APK se compila en GitHub Actions y queda en una Release **privada** de `davidsmh23/raspigames`. Para que el móvil la
-descargue y **se actualice desde dentro de la app** (igual que RaspiMovie) hay que añadir RaspiGames al servidor de la
-suite (`~/docker/vinilo`, imagen `ghcr.io/davidsmh23/raspimusic`) y al script que trae las APK.
+Igual que la app de davidsmh.es: `web-react` sirve la APK **solo al administrador** (a cualquier otro le responde 404, sin pistas)
+y la app se actualiza desde dentro, con el login de Pocket ID en Chrome (PKCE) y verificando que la APK nueva esté firmada con la misma clave.
 
-**Aún no aplicado.** Son dos cambios pequeños, ya probados sobre copias (`py_compile` y `bash -n`):
+| Ruta en davidsmh.es | Qué es |
+|---|---|
+| `/app/raspigames.json` | `{"version": "0.1.1"}` (solo admin) |
+| `/app/RaspiGames.apk` | la APK (solo admin) |
+| `/app/handoff?app=raspigames&c=…` | login de la app: vuelve con `raspigames://auth?code=…` (paquete fijado `es.davidsmh.raspigames`) |
+| `/app/redeem` | el mismo de siempre |
 
-| Parche | Dónde | Qué hace |
-|---|---|---|
-| [`servidor/main.py.patch`](servidor/main.py.patch) | repo `raspi-apps`, `apps/raspimusic/server/app/main.py` | `/app/raspigames.json` (público, solo la versión), `/app/RaspiGames.apk` (tras Pocket ID) y `app=raspigames` en el `handoff` (login en Chrome, paquete fijado `es.davidsmh.raspigames`) |
-| [`servidor/raspimusic_apk_sync.sh.patch`](servidor/raspimusic_apk_sync.sh.patch) | `~/scripts/raspimusic_apk_sync.sh` (cron, cada 15 min) | trae la última Release `raspigames-v*` de `davidsmh23/raspigames` a `vinilo/data/apk/raspigames/` |
+Los ficheros los deja `raspigames_apk_sync.sh` en `~/docker/react/modelo-moderno/data/apk/raspigames/` (el contenedor
+`react_frontend_v2` monta `data/` como `/app/data/`, así que no hay que tocar el compose).
 
-## Aplicar
+## Estado: **pendiente de aplicar** (la APK ya está compilada para esto desde la 0.1.1)
+
+Probado sobre copias, sin tocar producción:
+- `app-apk.mjs` con un stub de `auth-oidc.mjs`: 14 comprobaciones de regresión de DavidSMH (idénticas antes y después) + 13 nuevas de RaspiGames
+  (acceso solo admin, handoff, canje PKCE, `?app=__proto__` o desconocida → app por defecto, sin fichero → 404).
+- `raspigames_apk_sync.sh` en un directorio temporal: descarga, es idempotente, no deja residuos y no falla si GitHub no responde.
+
+### 1) Servidor (repo `web-react`, rama `diseno-v2`) — [`servidor/app-apk.mjs.patch`](servidor/app-apk.mjs.patch)
 
 ```bash
-# 1) servidor: commit en raspi-apps → su CI construye la imagen → Watchtower la despliega (06:45) o `docker compose pull vinilo && docker compose up -d vinilo`
-cd ~/docker/raspi-apps && patch -p1 < ~/docker/raspigames/docs/servidor/main.py.patch
-git add -A && git commit -m "Servidor: rutas y handoff de RaspiGames" && git push
-
-# 2) script de sincronización
-cd ~ && patch -p1 --dry-run < ~/docker/raspigames/docs/servidor/raspimusic_apk_sync.sh.patch && patch -p1 < ~/docker/raspigames/docs/servidor/raspimusic_apk_sync.sh.patch
-~/scripts/raspimusic_apk_sync.sh      # primera pasada a mano
+cd ~/docker/react-v2 && patch -p1 --dry-run < ~/docker/raspigames/docs/servidor/app-apk.mjs.patch && patch -p1 < ~/docker/raspigames/docs/servidor/app-apk.mjs.patch
+git add modelo-moderno/app-apk.mjs && git commit -m "app-apk: servir RaspiGames (handoff ?app=raspigames, /app/raspigames.json y /app/RaspiGames.apk, solo admin)" && git push
+# GitHub Actions compila la imagen (imagen-web.yml) y el contenedor se actualiza (Watchtower o `docker compose pull react_frontend_v2 && docker compose up -d react_frontend_v2`)
 ```
 
-Comprobación: `curl -s https://raspimusic.davidsmh.es/app/raspigames.json` → `{"url":"/app/RaspiGames.apk","version":"0.1.0"}`.
-La APK está tras Pocket ID: la primera vez la app abre Chrome para iniciar sesión y vuelve sola (`AppLogin`).
+### 2) Sincronización — [`servidor/raspigames_apk_sync.sh`](servidor/raspigames_apk_sync.sh)
 
-## Notas
-- El script ya tratará a RaspiGames sin AAB (no va a Google Play): el parche protege el caso `aab=""` (con la cadena vacía,
-  `[ -s "$tmp/" ]` sería verdadero porque es un directorio).
-- Un fallo al traer RaspiGames no afecta a RaspiMusic ni a RaspiMovie (`|| true`).
-- Opcional: añadir RaspiGames al mapa del admin-panel (`admin-panel/app/services.yaml`, junto a RaspiMovie).
+```bash
+install -m 755 ~/docker/raspigames/docs/servidor/raspigames_apk_sync.sh ~/scripts/raspigames_apk_sync.sh
+( crontab -l; echo '3-59/15 * * * * /home/cuphead/scripts/raspigames_apk_sync.sh >> /home/cuphead/scripts/logs/raspigames_apk_sync.log 2>&1' ) | crontab -
+~/scripts/raspigames_apk_sync.sh   # primera pasada a mano
+```
+
+### Comprobar
+Con sesión de administrador en davidsmh.es (Chrome): `https://davidsmh.es/app/raspigames.json` y `https://davidsmh.es/app/RaspiGames.apk`.
+Sin sesión debe dar 404. En la app: Ajustes → «Buscar actualizaciones».
+
+## Opcional
+Añadir RaspiGames al mapa del admin-panel (`admin-panel/app/services.yaml`, en `apk:` de la entrada de davidsmh.es).

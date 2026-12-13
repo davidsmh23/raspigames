@@ -1,0 +1,64 @@
+--- a/modelo-moderno/app-apk.mjs	2026-12-13 15:59:47.654022829 +0100
++++ b/modelo-moderno/app-apk.mjs	2026-12-13 15:59:47.675770562 +0100
+@@ -18,6 +18,12 @@
+ const APP_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+ const codes = new Map(); // code -> { challenge, user, expiresAt }
+ 
++// Otras apps privadas servidas desde aquí con la MISMA sesión de administrador (parámetro ?app= del handoff). Cada una tiene su carpeta
++// dentro de APK_DIR y la deja ~/scripts/<app>_apk_sync.sh. DavidSMH (arriba) sigue como app por defecto, sin cambios.
++const EXTRA_APPS = {
++  raspigames: { scheme: "raspigames", pkg: "es.davidsmh.raspigames", label: "RaspiGames", dir: "raspigames", apk: "RaspiGames.apk", json: "raspigames.json" },
++};
++
+ const b64url = (buf) => Buffer.from(buf).toString("base64url");
+ 
+ function prune() {
+@@ -64,9 +70,10 @@
+   prune();
+   const code = b64url(crypto.randomBytes(24));
+   codes.set(code, { challenge: c, user, expiresAt: Date.now() + CODE_TTL_MS });
+-  const intent = `intent://auth?code=${code}#Intent;scheme=${SCHEME};package=${PACKAGE};end`;
++  const extra = Object.hasOwn(EXTRA_APPS, url.searchParams.get("app") ?? "") ? EXTRA_APPS[url.searchParams.get("app")] : null;
++  const intent = `intent://auth?code=${code}#Intent;scheme=${extra?.scheme ?? SCHEME};package=${extra?.pkg ?? PACKAGE};end`;
+   send(res, 200, page("Volviendo a la app…", "Si no se abre sola, pulsa el botón.",
+-    `<meta http-equiv="refresh" content="0;url=${intent}">`, `<a class="b" href="${intent}">Abrir davidsmh</a>`), "text/html; charset=utf-8");
++    `<meta http-equiv="refresh" content="0;url=${intent}">`, `<a class="b" href="${intent}">Abrir ${extra?.label ?? "davidsmh"}</a>`), "text/html; charset=utf-8");
+ }
+ 
+ // POST /app/redeem {code, verifier}: comprueba el PKCE y entrega la cookie de sesión
+@@ -88,20 +95,20 @@
+   });
+ }
+ 
+-async function latest(req, res) {
++async function latest(req, res, file = path.join(APK_DIR, "latest.json")) {
+   if (!adminUser(req)) return notFound(res);
+-  try { send(res, 200, await fs.readFile(path.join(APK_DIR, "latest.json"), "utf-8")); }
++  try { send(res, 200, await fs.readFile(file, "utf-8")); }
+   catch { notFound(res); }
+ }
+ 
+-async function apk(req, res) {
++async function apk(req, res, file = path.join(APK_DIR, APK_NAME), name = APK_NAME) {
+   if (!adminUser(req)) return notFound(res);
+   let data;
+-  try { data = await fs.readFile(path.join(APK_DIR, APK_NAME)); } catch { return notFound(res); }
++  try { data = await fs.readFile(file); } catch { return notFound(res); }
+   res.writeHead(200, {
+     "Content-Type": "application/vnd.android.package-archive",
+     "Content-Length": data.length,
+-    "Content-Disposition": `attachment; filename="${APK_NAME}"`,
++    "Content-Disposition": `attachment; filename="${name}"`,
+     "Cache-Control": "private, no-store",
+     "X-Robots-Tag": "noindex",
+   });
+@@ -114,5 +121,9 @@
+   if (req.method === "POST" && p === "/app/redeem") { await redeem(req, res); return true; }
+   if (req.method === "GET" && p === "/app/latest.json") { await latest(req, res); return true; }
+   if (req.method === "GET" && p === `/app/${APK_NAME}`) { await apk(req, res); return true; }
++  for (const a of Object.values(EXTRA_APPS)) {
++    if (req.method === "GET" && p === `/app/${a.json}`) { await latest(req, res, path.join(APK_DIR, a.dir, "latest.json")); return true; }
++    if (req.method === "GET" && p === `/app/${a.apk}`) { await apk(req, res, path.join(APK_DIR, a.dir, a.apk), a.apk); return true; }
++  }
+   return false;
+ }
