@@ -1,0 +1,62 @@
+--- a/scripts/raspimusic_apk_sync.sh	2026-12-13 15:41:40.180933560 +0100
++++ b/scripts/raspimusic_apk_sync.sh	2026-12-13 15:41:55.504371380 +0100
+@@ -11,39 +11,39 @@
+ REPO=davidsmh23/raspi-apps
+ DIR=/home/cuphead/docker/vinilo/data/apk
+ STATE=/home/cuphead/docker/admin-panel/hostdata/raspimusic.json
+-mkdir -p "$DIR" "$DIR/raspimovie"
++mkdir -p "$DIR" "$DIR/raspimovie" "$DIR/raspigames"
+ 
+ # última Release (no borrador) cuyo tag empieza por $1 → "tag publishedAt"
+-ultima() {
+-  gh release list --repo "$REPO" --exclude-drafts -L 50 --json tagName,publishedAt \
++ultima() {   # $1 prefijo del tag, $2 repo (por defecto $REPO)
++  gh release list --repo "${2:-$REPO}" --exclude-drafts -L 50 --json tagName,publishedAt \
+     -q "[.[] | select(.tagName | startswith(\"$1\"))] | sort_by(.publishedAt) | last | select(. != null) | .tagName + \" \" + .publishedAt" 2>/dev/null
+ }
+ version_de() { python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['version'])" "$1" 2>/dev/null || true; }
+ 
+ # $1 prefijo del tag, $2 carpeta destino, $3 asset obligatorio (.apk), $4 asset opcional (.aab)
+ traer() {
+-  local pre=$1 dst=$2 apk=$3 aab=$4 t p v cur tmp
+-  read -r t p < <(ultima "$pre") || true
++  local pre=$1 dst=$2 apk=$3 aab=$4 repo=${5:-$REPO} t p v cur tmp
++  read -r t p < <(ultima "$pre" "$repo") || true
+   [ -n "${t:-}" ] || return 2
+   v=${t#"$pre"}; cur=$(version_de "$dst/latest.json")
+   LAST_TAG=$t; LAST_PUB=$p
+   if [ "$v" = "$cur" ] && [ -s "$dst/$apk" ]; then
+     # el AAB puede subirse a la Release algo después que la APK: si falta, se reintenta
+-    if [ ! -s "$dst/$aab" ] || [ "$(cat "$dst/aab.version" 2>/dev/null)" != "$v" ]; then
++    if [ -n "$aab" ] && { [ ! -s "$dst/$aab" ] || [ "$(cat "$dst/aab.version" 2>/dev/null)" != "$v" ]; }; then
+       tmp=$(mktemp -d "$dst/.dl.XXXX")
+-      gh release download "$t" --repo "$REPO" --pattern "$aab" --dir "$tmp" >/dev/null 2>&1 && [ -s "$tmp/$aab" ] \
++      gh release download "$t" --repo "$repo" --pattern "$aab" --dir "$tmp" >/dev/null 2>&1 && [ -s "$tmp/$aab" ] \
+         && mv -f "$tmp/$aab" "$dst/$aab" && printf '%s' "$v" > "$dst/aab.version" && echo "$aab $v descargado"
+       rm -rf "$tmp"
+     fi
+     return 0
+   fi
+   tmp=$(mktemp -d "$dst/.dl.XXXX")
+-  if ! gh release download "$t" --repo "$REPO" --pattern "$apk" --dir "$tmp" >/dev/null 2>&1 || [ ! -s "$tmp/$apk" ]; then
++  if ! gh release download "$t" --repo "$repo" --pattern "$apk" --dir "$tmp" >/dev/null 2>&1 || [ ! -s "$tmp/$apk" ]; then
+     rm -rf "$tmp"; echo "No se pudo descargar $apk de $t" >&2; return 1
+   fi
+-  gh release download "$t" --repo "$REPO" --pattern "$aab" --dir "$tmp" >/dev/null 2>&1 || true
++  [ -n "$aab" ] && gh release download "$t" --repo "$repo" --pattern "$aab" --dir "$tmp" >/dev/null 2>&1 || true   # $aab vacío = esa app no tiene AAB
+   mv -f "$tmp/$apk" "$dst/$apk"
+-  [ -s "$tmp/$aab" ] && mv -f "$tmp/$aab" "$dst/$aab" && printf '%s' "$v" > "$dst/aab.version"
++  [ -n "$aab" ] && [ -s "$tmp/$aab" ] && mv -f "$tmp/$aab" "$dst/$aab" && printf '%s' "$v" > "$dst/aab.version"
+   rm -rf "$tmp"
+   printf '{"version": "%s"}\n' "$v" > "$dst/latest.json.tmp" && mv -f "$dst/latest.json.tmp" "$dst/latest.json"
+   echo "$apk $v descargada"
+@@ -72,6 +72,9 @@
+ LAST_TAG=""; LAST_PUB=""; MOVIE_ST=ok
+ traer raspimovie-v "$DIR/raspimovie" RaspiMovie.apk RaspiMovie.aab; [ $? -eq 1 ] && MOVIE_ST=error
+ MOVIE_TAG=$LAST_TAG; MOVIE_PUB=$LAST_PUB
++# RaspiGames: repo propio (davidsmh23/raspigames, privado), sin AAB (no va a Google Play). Un fallo aquí no afecta a las otras dos apps.
++LAST_TAG=""; LAST_PUB=""
++traer raspigames-v "$DIR/raspigames" RaspiGames.apk "" davidsmh23/raspigames || true
+ case $rc in
+   0) estado ok "Al día" ;;
+   2) estado ok "Aún sin versiones de RaspiMusic en raspi-apps (se sigue sirviendo $(version_de "$DIR/latest.json"))" ;;

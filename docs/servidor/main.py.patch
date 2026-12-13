@@ -1,0 +1,50 @@
+--- a/apps/raspimusic/server/app/main.py	2026-12-13 15:41:40.179877479 +0100
++++ b/apps/raspimusic/server/app/main.py	2026-12-13 15:41:40.199068622 +0100
+@@ -31,7 +31,7 @@
+ TAPEDECK_SECRET = os.environ.get("TAPEDECK_PROXY_SECRET", "")
+ 
+ ID_RE = re.compile(r"^[0-9a-f]{32}$")
+-_PUBLIC = {"/healthz", "/sw.js", "/favicon.ico", "/manifest.webmanifest", "/app/redeem", "/app/latest.json", "/app/raspimovie.json"}   # latest.json: solo la versión (la APK de casa mira si hay actualización sin sesión)
++_PUBLIC = {"/healthz", "/sw.js", "/favicon.ico", "/manifest.webmanifest", "/app/redeem", "/app/latest.json", "/app/raspimovie.json", "/app/raspigames.json"}   # latest.json: solo la versión (la APK de casa mira si hay actualización sin sesión)
+ 
+ 
+ def err(msg, code):
+@@ -463,7 +463,8 @@
+ APP_MAX_AGE = int(os.environ.get("APP_SESSION_MAX_AGE", str(30 * 86400)))
+ # apps de la suite que pueden iniciar sesión así: clave (parámetro app=) → (esquema, paquete fijado, nombre). El paquete va fijado en el intent:
+ # otra app no puede capturar el código. RaspiMovie (APK de casa) lo usa para actualizarse desde dentro de la app (2026-12-13).
+-APP_INTENTS = {"vinilo": ("vinilo", "es.davidsmh.vinilo", "RaspiMusic"), "raspimovie": ("raspimovie", "es.davidsmh.raspimovie.home", "RaspiMovie")}
++APP_INTENTS = {"vinilo": ("vinilo", "es.davidsmh.vinilo", "RaspiMusic"), "raspimovie": ("raspimovie", "es.davidsmh.raspimovie.home", "RaspiMovie"),
++               "raspigames": ("raspigames", "es.davidsmh.raspigames", "RaspiGames")}
+ APP_INTENT = "intent://auth?code={code}#Intent;scheme={scheme};package={pkg};end"
+ _handoffs: dict[str, tuple] = {}
+ _hlock = threading.Lock()
+@@ -581,3 +582,28 @@
+     r = send_file(path, mimetype=_MOVIE[name], as_attachment=True, download_name=name, max_age=0)
+     r.headers["Cache-Control"] = "no-store"
+     return r
++
++
++# RaspiGames (cliente de streaming de juegos, repo privado propio davidsmh23/raspigames, derivado de Moonlight): raspimusic_apk_sync.sh deja
++# su última APK en /data/apk/raspigames/. Igual que RaspiMovie: el JSON de versión es público y la APK va tras Pocket ID.
++@app.get("/app/raspigames.json")
++def app_games_latest():
++    try:
++        with open(os.path.join(APK_DIR, "raspigames", "latest.json")) as f:
++            info = json.load(f)
++    except (OSError, ValueError):
++        return err("todavía no hay ninguna versión", 404)
++    r = jsonify(version=str(info.get("version", "")), url="/app/RaspiGames.apk")
++    r.headers["Cache-Control"] = "no-store"
++    return r
++
++
++@app.get("/app/RaspiGames.apk")
++def app_games_apk():
++    path = os.path.join(APK_DIR, "raspigames", "RaspiGames.apk")
++    if not os.path.isfile(path):
++        return err("todavía no hay ninguna versión", 404)
++    from flask import send_file
++    r = send_file(path, mimetype="application/vnd.android.package-archive", as_attachment=True, download_name="RaspiGames.apk", max_age=0)
++    r.headers["Cache-Control"] = "no-store"
++    return r
