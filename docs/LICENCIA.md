@@ -37,6 +37,16 @@ moverlo. Si algún día la repartes, el código de RaspiGames (con el de Moonlig
 Moonlight dentro de `raspi-apps` mezclaría código GPL con el núcleo de RaspiMusic y RaspiMovie, que hoy no lo es: conviene que sigan en repos separados
 (como ahora, que solo comparten CSS y recursos de `core/web`). Por eso **no he migrado nada**.
 
+## ¿APK pública desde mi servidor, sin las funciones Pro y con el código privado? (2026-12-13)
+- **Sí se puede repartir.** La GPL obliga a dar el código fuente *de lo que repartes*. Si la APK pública no lleva el código Pro, ese código puede seguir
+  privado. El repo puede seguir siendo privado, pero junto a la descarga de la APK hay que ofrecer el `.zip` del código fuente de **esa** APK
+  (GPLv3 §6: si se reparte desde un servidor, el fuente se ofrece desde el mismo sitio). Lo de Moonlight sin tocar puede apuntar a su repo público.
+- **El Pro no puede ir cerrado dentro de la misma app.** Una APK con Pro que se entregue (a compradores) también lleva derecho al fuente, y el comprador puede compartirlo.
+- **Pro que sí puede ser tuyo:** (1) *servicio de tu servidor* (sincronizar colecciones, copia de seguridad, datos en caché, estadísticas): es otro programa
+  que se comunica por red, y la app gratuita solo llama a tu API; (2) *candado de licencia* en la app gratuita validado por tu servidor: legal, pero el
+  candado es visible y se puede quitar en una copia propia; (3) una *segunda app* sin código de Moonlight.
+- Las funciones puramente visuales (paletas, iconos, widgets) van dentro de la app y son GPL: solo se pueden proteger con el candado (2).
+
 ## Riesgos con el Pro
 Ver `docs/PLAN_PRO.md` §6: Pro dentro de la app es GPLv3 igualmente (cobrar es legal, pero el comprador puede recibir y modificar el código), y Google Play
 Billing es una librería propietaria (zona gris con GPLv3; F-Droid ya la rechaza). Marcas: «Moonlight», «Sunshine», «GameStream» no se pueden usar para
