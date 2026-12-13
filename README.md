@@ -7,6 +7,14 @@ ordena los juegos en **colecciones por consola**.
 > Derivado de [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) · GPLv3 · ver [NOTICE.md](NOTICE.md).
 > Software libre bajo **GPLv3** (derivado de Moonlight): el código es público, la app es gratuita, sin anuncios ni funciones de pago (solo propinas voluntarias). Ver `NOTICE.md` y `docs/LICENCIA.md`.
 
+
+## Variantes de compilación
+Dos «sabores» (`app/build.gradle`, dimensión `store`), mismo `applicationId` (`es.davidsmh.raspigames`):
+- **home** → `RaspiGames.apk`: la APK de davidsmh.es, con actualizador propio (login en Chrome, descarga e instala; permiso `REQUEST_INSTALL_PACKAGES`). Sin propinas.
+- **play** → `RaspiGames-play.aab`: para Google Play. Sin actualizador ni permiso de instalar paquetes (Play actualiza la app); con propinas por Google Play Billing.
+Las dos salen firmadas con la misma clave en cada Release (`raspigames-vX.Y.Z`). Código específico de cada una: `app/src/home` y `app/src/play` (clase `Flavor`).
+Local: `./gradlew :app:assembleNonRootHomeRelease` · `./gradlew :app:bundleNonRootPlayRelease`.
+
 ## Qué hace
 
 - **Equipos por IP**: se añaden escribiendo la IP (o el nombre); puede haber **varios a la vez**. Estado en línea/apagado,
