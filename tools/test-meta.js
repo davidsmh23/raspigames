@@ -52,20 +52,23 @@ ok(sm.hero.includes('library_hero.jpg') && sm.logo.includes('/logo.png') && sm.h
   // un juego de consola con artículo: la búsqueda marca que faltan sus imágenes (se piden después, en lotes)
   urls.length = 0; const tm = await M.lookup({ name: 'Tetris', platform: 'gb' }, fake({ 'generator=search': { status: 200, text: JSON.stringify({ query: { pages: { 1: { index: 1, title: 'Tetris', description: 'videojuego de 1984', extract: 'Tetris es un videojuego de puzle.', fullurl: 'https://es.wikipedia.org/wiki/Tetris' } } } }) } }));
   ok(tm && tm.needImg === 1 && tm.wl === 'es' && tm.wt === 'Tetris' && urls.every(u => !/prop=images|imageinfo/.test(u)), 'lookup: una sola petición por juego (las imágenes van aparte, en lotes)');
-  // elección de ficheros: captura y logo DEL JUEGO (no de la consola ni de la empresa); nunca carátulas, banderas ni iconos
-  const files = ['File:Tetris cover.jpg', 'File:Flag of Russia.svg', 'File:Nintendo Switch logo.svg', 'File:Tetris logo.png', 'File:Tetris gameplay screenshot.png', 'File:Commons-logo.svg', 'File:Otro juego screenshot.jpg'];
-  const pn = M.pickNames('Tetris', files);
-  ok(pn.logo === 'File:Tetris logo.png' && pn.shot === 'File:Tetris gameplay screenshot.png', 'imágenes: elige el logo del juego y una captura; descarta carátula, bandera, logo de consola y de Commons');
-  ok(M.pickNames('Super Mario Odyssey', ['File:Nintendo Switch logo.svg', 'File:Mario cover.jpg']).logo === '', 'un logo que no es del juego no vale');
-  ok(M.usable({ imageinfo: [{ width: 1280, height: 720, thumburl: 'u' }] }, 'shot') === 'u' && M.usable({ imageinfo: [{ width: 600, height: 900, thumburl: 'c' }] }, 'shot') === '' && M.usable({ imageinfo: [{ width: 120, height: 40, url: 'x' }] }, 'logo') === '' && M.usable({ imageinfo: [{ width: 800, height: 200, url: 'l' }] }, 'logo') === 'l', 'validación: capturas apaisadas ≥640 px; logos ≥160 px');
-  // fetchImages: lotes de 12 juegos → 1 petición de listas + 1 de datos por lote (no 2 por juego)
+  // Zelda: el logo es un SVG de Commons con el nombre del juego (sin la palabra «logo») y las capturas son ficheros LOCALES de en.wikipedia
+  const zel = 'The Legend of Zelda: Breath of the Wild';
+  const zfiles = ['Archivo:Commons-logo.svg', 'Archivo:The Legend of Zelda Breath of the Wild.svg', 'Archivo:E3 - 2016 (27647046866).jpg', 'Archivo:Star full.svg', 'Archivo:BoTW HyruleMap.svg', 'Archivo:The Legend of Zelda - Breath of the Wild - Mipha cosplay.jpg'];
+  ok(M.candidates(zel, zfiles).includes('Archivo:The Legend of Zelda Breath of the Wild.svg') && !M.candidates(zel, zfiles).includes('Archivo:Commons-logo.svg') && !M.candidates(zel, zfiles).includes('Archivo:Star full.svg'), 'candidatos: incluye el SVG con el nombre del juego; fuera Commons, estrellas, etc.');
+  const info = (name, repo, w, h) => ({ name, repo, w, h, url: 'u:' + name });
+  const ch = M.choose(zel, [info('Archivo:The Legend of Zelda Breath of the Wild.svg', 'shared', 800, 300), info('File:Breath of the Wild paraglide.jpg', 'local', 1280, 720), info('File:E3 - 2016 (27647046866).jpg', 'shared', 1600, 1000), info('File:The Legend of Zelda Breath of the Wild.jpg', 'local', 600, 800), info('File:Masked man.svg', 'shared', 300, 300)]);
+  ok(ch.logo === 'u:Archivo:The Legend of Zelda Breath of the Wild.svg' && ch.shot === 'u:File:Breath of the Wild paraglide.jpg', 'Zelda: logo = el SVG del juego; captura = fichero local apaisado (no la foto del E3 ni la carátula)');
+  ok(M.choose('Tetris', [info('File:Nintendo Switch logo.svg', 'shared', 800, 300)]).logo === '', 'un logo que no es del juego no vale');
+  ok(M.choose('Tetris', [info('File:Tetris cover.jpg', 'local', 800, 1000), info('File:Tetris gameplay screenshot.png', 'shared', 1280, 720)]).shot === 'u:File:Tetris gameplay screenshot.png', 'una captura con «screenshot» en el nombre vale aunque sea de Commons; la carátula (vertical) nunca');
+  // fetchImages: lotes de 12 juegos; mira también la Wikipedia inglesa (por los enlaces de idioma)
   const calls = [], many = Array.from({ length: 30 }, (_, i) => ({ key: 'k' + i, lang: 'es', title: 'Juego' + i }));
-  const fakeImg = async u => { calls.push(u); const dec = decodeURIComponent(u);
-    if (/prop=images/.test(dec)) { const ts = dec.match(/titles=(.*)$/)[1].split('|'); return { status: 200, text: JSON.stringify({ query: { pages: Object.fromEntries(ts.map((t, i) => [i + 1, { title: t, images: [{ title: `File:${t} screenshot.jpg` }, { title: `File:${t} logo.png` }] }])) } }) }; }
-    const fs = dec.match(/titles=(.*?)$/)[1].split('|'); return { status: 200, text: JSON.stringify({ query: { pages: Object.fromEntries(fs.map((f, i) => [i + 1, { title: f, imageinfo: [{ width: /logo/.test(f) ? 800 : 1280, height: /logo/.test(f) ? 200 : 720, thumburl: 'https://up/' + f.replace(/ /g, '_') }] }])) } }) }; };
+  const fakeImg = async u => { calls.push(u); const dec = decodeURIComponent(u), lang = dec.match(/\/\/(\w+)\.wikipedia/)[1];
+    if (/prop=images/.test(dec)) { const ts = dec.match(/titles=(.*)$/)[1].split('|'); return { status: 200, text: JSON.stringify({ query: { pages: Object.fromEntries(ts.map((t, i) => [i + 1, { title: t, images: lang === 'es' ? [{ title: `Archivo:${t}.svg` }] : [{ title: `File:${t} screenshot.jpg` }], langlinks: lang === 'es' ? [{ lang: 'en', '*': 'Game' + t.replace(/\D/g, '') }] : undefined }])) } }) }; }
+    const fs = dec.match(/titles=(.*?)$/)[1].split('|'); return { status: 200, text: JSON.stringify({ query: { pages: Object.fromEntries(fs.map((f, i) => [i + 1, { title: f, imagerepository: 'local', imageinfo: [{ width: /svg/.test(f) ? 800 : 1280, height: /svg/.test(f) ? 200 : 720, thumburl: 'https://up/' + f.replace(/ /g, '_') }] }])) } }) }; };
   const got = {}; await M.fetchImages(many, fakeImg, map => Object.assign(got, map));
-  ok(Object.keys(got).length === 30 && got.k7.shot === 'https://up/File:Juego7_screenshot.jpg' && got.k7.logo === 'https://up/File:Juego7_logo.png', 'fetchImages devuelve captura y logo de cada juego');
-  ok(calls.length <= 3 * 2 + 3, `30 juegos en ${calls.length} peticiones (antes, 60)`);
+  ok(Object.keys(got).length === 30 && got.k7.logo === 'https://up/Archivo:Juego7.svg' && got.k7.shot === 'https://up/File:Game7_screenshot.jpg', 'fetchImages: logo (es, Commons) + captura (en, local) de cada juego');
+  ok(calls.length <= 16, `30 juegos en ${calls.length} peticiones (antes, 120 con búsquedas por juego)`);
   let le = null; try { await M.fetchImages(many, async () => ({ status: 429, text: '' }), () => {}); } catch (e) { le = e; }
   ok(le instanceof M.LimitError, 'fetchImages: 429 → LimitError (se reintenta)');
   urls.length = 0; ok(await M.lookup({ name: 'Desktop', platform: 'apps' }, fake({})) === null && urls.length === 0, 'las apps y Minecraft no se buscan');

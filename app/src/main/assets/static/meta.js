@@ -135,34 +135,44 @@
   }
 
   /* ---------- imágenes de Wikipedia, EN LOTES ----------
-   Para cada juego con artículo: una captura de pantalla (imagen «promocional» de la ficha) y el logo de su título (como el de Steam). En vez de 2 peticiones
-   por juego, se piden las listas de imágenes de ~12 artículos de golpe y luego los datos de los ficheros elegidos (~25 por petición). */
-  const imgsUrl = (lang, titles) => `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&prop=images&imlimit=500&titles=${enc(titles.join('|'))}`;
+   Para cada juego con artículo: una captura de pantalla (imagen «promocional» de la ficha) y el logo de su título (como el de Steam). Se mira el artículo
+   en español y también el inglés (allí están las capturas, que son ficheros locales; el logo suele ser un SVG de Commons). En vez de 2 peticiones por juego,
+   se piden las listas de imágenes de ~12 artículos de golpe y luego los datos de los ficheros candidatos (~40 por petición). */
+  const imgsUrl = (lang, titles) => `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&prop=${enc('images|langlinks')}&imlimit=500&lllang=en&lllimit=50&titles=${enc(titles.join('|'))}`;
   const infoUrl = (lang, files) => `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=${enc('url|size')}&iiurlwidth=1280&titles=${enc(files.join('|'))}`;
   const normT = x => String(x || '').toLowerCase().replace(/_/g, ' ').trim();
   const STOPW2 = new Set(['the', 'and', 'for', 'del', 'las', 'los', 'una', 'game', 'juego', 'edition', 'remastered', 'remake', 'version']);
   const tokens = x => normT(x).replace(/[^a-z0-9áéíóúñü ]/g, ' ').split(/\s+/).filter(t => t.length >= 3 && !STOPW2.has(t));
-  const BAD_IMG = /wikipedia|commons|wikimedia|wikiquote|wiktionary|wikibooks|wikidata|wikinews|wikiversity|question|edit-?clear|ambox|portal|flag|crystal|nuvola|folder|padlock|disambig|stub|cover|caratula|carátula|cartel|poster|box ?art|icon|signature|crest|badge/i;
-  /** De los nombres de fichero de un artículo, el que parece una captura y el que parece el logo DEL JUEGO (comparte palabras con el título; así no se confunde con el de la consola o la empresa). */
-  function pickNames(title, files) {
-    const tk = tokens(title), hits = n => tk.length ? tk.filter(t => normT(n).includes(t)).length / tk.length : 0;
-    let shot = '', shotScore = 0, logo = '', logoScore = 0;
+  const BAD_IMG = /wikipedia|commons|wikimedia|wikiquote|wiktionary|wikibooks|wikidata|wikinews|wikiversity|question|edit-?clear|ambox|portal|flag|crystal|nuvola|folder|padlock|disambig|stub|cover|caratula|carátula|cartel|poster|box ?art|icon|signature|crest|badge|symbol|star (full|half|empty)|artículo|article|pending|protection|noun-|oojs|wpvg/i;
+  const BAD_SHOT = /e3|cosplay|panorama|conference|premiere|headshot|portrait|retrato|map|mapa|logo|miyamoto|aonuma|interview|event|award|trophy/i;
+  const fileName = f => String(f).replace(/^[^:]+:/, '');
+  const hitsOf = (tk, n) => tk.length ? tk.filter(t => normT(n).includes(t)).length / tk.length : 0;
+  /** De la lista de ficheros de un artículo, los que merece la pena consultar (nombre parecido al título, «screenshot», «logo»…); como mucho 10. */
+  function candidates(title, files) {
+    const tk = tokens(title), out = [];
     for (const f of files) {
-      const name = String(f).replace(/^[^:]+:/, '');
-      if (BAD_IMG.test(name)) continue;
-      if (/logo|wordmark/i.test(name) && /\.(png|svg|webp)$/i.test(name) && hits(name) >= .5) { const sc = hits(name) + (/\.svg$/i.test(name) ? .1 : 0); if (sc > logoScore) { logoScore = sc; logo = f; } }
-      else if (/screenshot|gameplay|captura|screen|pantalla/i.test(name) && /\.(jpe?g|png|webp)$/i.test(name)) { const sc = 1 + hits(name); if (sc > shotScore) { shotScore = sc; shot = f; } }
+      const n = fileName(f);
+      if (BAD_IMG.test(n) || !/\.(jpe?g|png|svg|webp)$/i.test(n)) continue;
+      const sc = hitsOf(tk, n) + (/screenshot|gameplay|captura|screen|pantalla|logo|wordmark/i.test(n) ? 1 : 0) + (/\.svg$/i.test(n) ? .2 : 0);
+      out.push([sc, f]);
+    }
+    return out.sort((x, y) => y[0] - x[0]).slice(0, 10).map(x => x[1]);
+  }
+  /** infos: [{name, repo, w, h, url}] de los candidatos de UN juego → {shot, logo} (URL o ''). */
+  function choose(title, infos) {
+    const tk = tokens(title); let shot = '', shotS = 0, logo = '', logoS = 0;
+    for (const i of infos) {
+      const n = fileName(i.name), h = hitsOf(tk, n), isSvg = /\.svg$/i.test(n), hasLogo = /logo|wordmark/i.test(n);
+      if (!i.url || !i.w || !i.h) continue;
+      // logo: SVG/PNG/WebP cuyo nombre se parece al título (así no se confunde con el de la consola o la empresa); el SVG con el nombre del juego suele ser su logo
+      if (/\.(svg|png|webp)$/i.test(n) && i.w >= 160 && h >= .6 && (hasLogo || isSvg) && !/screenshot|gameplay|captura/i.test(n)) { const sc = h + (hasLogo ? .5 : 0) + (isSvg ? .2 : 0); if (sc > logoS) { logoS = sc; logo = i.url; } continue; }
+      // captura: apaisada y grande; la etiqueta del nombre o ser un fichero LOCAL (las capturas de juegos son de uso legítimo, locales en en.wikipedia) la delata
+      const ar = i.w / i.h, kw = /screenshot|gameplay|captura|screen|pantalla/i.test(n);
+      if (/\.(jpe?g|png|webp)$/i.test(n) && i.w >= 640 && ar >= 1.3 && ar <= 2.4 && !BAD_SHOT.test(n) && (kw || i.repo === 'local')) { const sc = (kw ? 10 : 0) + (i.repo === 'local' ? 5 : 0) + h + Math.min(i.w, 1920) / 1920; if (sc > shotS) { shotS = sc; shot = i.url; } }
     }
     return { shot, logo };
   }
-  /** Valida y devuelve la URL de un fichero de imageinfo: captura (apaisada, ≥640 px) o logo (≥160 px de ancho). '' si no sirve. */
-  function usable(info, kind) {
-    const ii = info && info.imageinfo && info.imageinfo[0]; if (!ii) return '';
-    const w = ii.width || 0, h = ii.height || 0; if (!h) return '';
-    if (kind === 'shot') { const ar = w / h; if (w < 640 || ar < 1.3 || ar > 2.4) return ''; } else if (w < 160) return '';
-    return ii.thumburl || ii.url || '';
-  }
-  /** items: [{key, lang, title}] → onBatch({key: {shot, logo}}) por cada lote (los que no tienen imágenes salen vacíos, para darlos por revisados). Lanza LimitError si Wikipedia no contesta. */
+  /** items: [{key, lang, title}] → onBatch({key: {shot, logo}}) por cada lote (acumulado por juego). Lanza LimitError si Wikipedia no contesta. */
   async function fetchImages(items, http, onBatch) {
     const get = async url => {
       let r; try { r = await http(url); } catch { throw new LimitError('red'); }
@@ -170,23 +180,37 @@
       if (r.status !== 200) return null;
       try { return JSON.parse(r.text); } catch { return null; }
     };
-    for (const lang of [...new Set(items.map(i => i.lang))]) {
-      const mine = items.filter(i => i.lang === lang);
+    const acc = {}, work = { es: [], en: [] }, seen = new Set();
+    for (const it of items) { acc[it.key] = {}; if (!work[it.lang]) work[it.lang] = []; work[it.lang].push({ ...it, game: it.title }); seen.add(it.lang + '|' + it.key); }
+    for (const lang of Object.keys(work)) {
+      const mine = work[lang];   // (la lista de «en» puede crecer mientras se procesa «es»: llegan los títulos ingleses)
       for (let i = 0; i < mine.length; i += 12) {
-        const chunk = mine.slice(i, i + 12), out = {};
-        chunk.forEach(c => { out[c.key] = {}; });
-        const j1 = await get(imgsUrl(lang, chunk.map(c => c.title)));
+        const chunk = mine.slice(i, i + 12), j1 = await get(imgsUrl(lang, chunk.map(c => c.title)));
         const pages = Object.values((j1 && j1.query && j1.query.pages) || {}), byTitle = new Map();
-        for (const pg of pages) byTitle.set(normT(pg.title), (pg.images || []).map(x => x.title));
+        for (const pg of pages) byTitle.set(normT(pg.title), pg);
         for (const n of (j1 && j1.query && j1.query.normalized) || []) if (byTitle.has(normT(n.to))) byTitle.set(normT(n.from), byTitle.get(normT(n.to)));
-        const want = [];   // [key, 'shot'|'logo', fichero]
-        for (const c of chunk) { const files = byTitle.get(normT(c.title)); if (!files) continue; const pk = pickNames(c.title, files); if (pk.shot) want.push([c.key, 'shot', pk.shot]); if (pk.logo) want.push([c.key, 'logo', pk.logo]); }
-        for (let k = 0; k < want.length; k += 40) {
-          const part = want.slice(k, k + 40), j2 = await get(infoUrl(lang, [...new Set(part.map(w => w[2]))]));
-          const info = new Map(Object.values((j2 && j2.query && j2.query.pages) || {}).map(pg => [normT(pg.title), pg]));
-          for (const n of (j2 && j2.query && j2.query.normalized) || []) if (info.has(normT(n.to))) info.set(normT(n.from), info.get(normT(n.to)));
-          for (const [key, kind, file] of part) { const u = usable(info.get(normT(file)), kind); if (u) out[key][kind] = u; }
+        const per = [];   // [item, ficheros candidatos]
+        for (const c of chunk) {
+          const pg = byTitle.get(normT(c.title)); if (!pg) continue;
+          const en = pg.langlinks && pg.langlinks[0] && (pg.langlinks[0]['*'] || pg.langlinks[0].title);
+          if (lang !== 'en' && en && !seen.has('en|' + c.key)) { seen.add('en|' + c.key); work.en.push({ key: c.key, lang: 'en', title: en, game: c.game }); }
+          per.push([c, candidates(c.game, (pg.images || []).map(x => x.title))]);
         }
+        const all = [...new Set(per.flatMap(x => x[1]))], info = new Map();
+        for (let k = 0; k < all.length; k += 40) {
+          const j2 = await get(infoUrl(lang, all.slice(k, k + 40)));
+          const m2 = new Map(Object.values((j2 && j2.query && j2.query.pages) || {}).map(pg => [normT(pg.title), pg]));
+          for (const n of (j2 && j2.query && j2.query.normalized) || []) if (m2.has(normT(n.to))) m2.set(normT(n.from), m2.get(normT(n.to)));
+          for (const f of all.slice(k, k + 40)) { const pg = m2.get(normT(f)), ii = pg && pg.imageinfo && pg.imageinfo[0]; if (ii) info.set(f, { name: f, repo: pg.imagerepository || '', w: ii.width, h: ii.height, url: ii.thumburl || ii.url }); }
+        }
+        const out = {};
+        for (const [c, files] of per) {
+          const r = choose(c.game, files.map(f => info.get(f)).filter(Boolean)), a = acc[c.key];
+          if (r.shot && !a.shot) a.shot = r.shot;   // la primera captura buena gana (la inglesa llega la última: solo rellena huecos)
+          if (r.logo && !a.logo) a.logo = r.logo;
+          out[c.key] = a;
+        }
+        for (const c of chunk) if (!out[c.key]) out[c.key] = acc[c.key];
         onBatch(out);
       }
     }
@@ -217,6 +241,6 @@
     return null;
   }
 
-  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, imgsUrl, infoUrl, pickNames, usable, fetchImages, pickWiki, parseWiki, lookup, LimitError, GENRES };
+  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, imgsUrl, infoUrl, candidates, choose, fetchImages, pickWiki, parseWiki, lookup, LimitError, GENRES };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RGMeta;
 })(typeof window !== 'undefined' ? window : globalThis);

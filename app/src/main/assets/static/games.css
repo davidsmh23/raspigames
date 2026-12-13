@@ -198,10 +198,13 @@ html, body, #app { background: var(--bg); }
 .m-hero-bg img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); animation: m-ken 22s ease-in-out infinite alternate; }
 .m-hero-bg img.bad { display: none; }
 .m-hero-bg, .m-hero-sh { -webkit-mask-image: linear-gradient(#000 0, #000 calc(100% - 190px), rgba(0, 0, 0, .55) calc(100% - 100px), transparent 100%); mask-image: linear-gradient(#000 0, #000 calc(100% - 190px), rgba(0, 0, 0, .55) calc(100% - 100px), transparent 100%); }
-/* sin imagen panorámica: la carátula entera arriba y una copia desenfocada rellenando el resto */
-.g-hero.nocap .m-hero-bg img { animation: none; transform: none; }
-.g-hero.nocap .m-hero-bg img.hb { position: absolute; left: -8%; top: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(26px) saturate(1.35) brightness(.82); }
-.g-hero.nocap .m-hero-bg img.hf { position: absolute; left: 0; top: 0; width: 100%; height: auto; min-height: 58%; object-fit: cover; object-position: 50% 0; -webkit-mask-image: linear-gradient(#000 40%, transparent 100%); mask-image: linear-gradient(#000 40%, transparent 100%); }
+/* fondo para móvil en vertical: imagen apaisada ENTERA arriba y su copia desenfocada detrás (sin ampliarla), o la carátula; y el póster vertical de Steam encima */
+.m-hero-bg img.hb, .m-hero-bg img.hf, .m-hero-bg img.hp { animation: none; transform: none; }
+.m-hero-bg img.hb { position: absolute; left: -8%; top: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(26px) saturate(1.35) brightness(.82); }
+.m-hero-bg img.hf { position: absolute; left: 0; top: 0; width: 100%; height: auto; min-height: 58%; object-fit: cover; object-position: 50% 0; -webkit-mask-image: linear-gradient(#000 40%, transparent 100%); mask-image: linear-gradient(#000 40%, transparent 100%); }
+.m-hero-bg img.hf.land { min-height: 42%; }
+.m-hero-bg img.hp { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.m-hero.poster .m-logo, .m-hero.poster .g-title { display: none; }   /* el póster ya lleva el logo del juego */
 @keyframes m-ken { to { transform: scale(1.18) translate(-2%, -1%); } }
 .m-hero-sh { position: absolute; inset: 0 0 -2px; z-index: -1; background:
   linear-gradient(180deg, rgba(7, 10, 18, .5) 0%, rgba(7, 10, 18, .18) 22%, transparent 42%, rgba(7, 10, 18, .6) 74%, rgba(7, 10, 18, .6) 100%),

@@ -118,11 +118,10 @@ function vHome(_a, _b, view) {
   let hero;
   if (daily) {
     const m = metaOf(daily), pl = L.platformOf(daily.platform), c = pl.c, pal = TINTS.get(daily.key) || platPalette(daily);
-    const promo = m?.hero || m?.hero2 || '';
-    const img = promo ? `<img src="${esc(promo)}" ${m.hero && m.hero2 ? `data-alt="${esc(m.hero2)}" ` : ''}alt="">` : heroCover(daily);
+    const hm = heroMedia(daily);
     const meta = [m?.year, (m?.genres || []).slice(0, 2).join(', '), esc(pl.name), m?.rating ? `<span class="star">★ ${(m.rating / 10).toFixed(1)}</span>` : ''].filter(Boolean);
     const tv = RGTint.vars(pal), accent = ['--tint', '--e-tint2', '--e-warm', '--e-soft', '--tint-soft', '--e-glow', '--m1', '--m2', '--m3', '--e-grad', '--e-btn'].map(k => `${k}:${tv[k]}`).join(';');
-    hero = `<section class="m-hero g-hero${promo ? '' : ' nocap'}" data-sec="hero" data-k="${esc(daily.key)}" style="--ga:${c[0]};--gb:${c[1]};${accent}"><div class="m-hero-bg">${img}</div><div class="m-hero-sh"></div>
+    hero = `<section class="m-hero g-hero${hm.cls}" data-sec="hero" data-k="${esc(daily.key)}" style="--ga:${c[0]};--gb:${c[1]};${accent}"><div class="m-hero-bg">${hm.html}</div><div class="m-hero-sh"></div>
       <div class="m-hero-fill"></div>
       <div class="m-hero-in"><span class="e-eyebrow e-in" style="--d:0">Juego del día</span>
       ${m?.logo ? `<img class="m-logo e-in" style="--d:2" src="${esc(m.logo)}"${m.logoCk ? ' data-ck="1" crossorigin="anonymous"' : ''} alt="${esc(daily.name)}">` : ''}<h2 class="e-title m-ft g-title"><span class="e-grad">${words(daily.name)}</span></h2>

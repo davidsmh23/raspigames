@@ -368,7 +368,7 @@ async function politeGet(url) {
   return r;
 }
 const ENR = { queue: [], on: false, pausedUntil: 0 };
-const META_VER = 2;   // 2 = póster vertical de Steam, captura y logo de Wikipedia (los datos antiguos se mejoran solos: upgradeMeta + imgPass)
+const META_VER = 3;   // 3 = póster vertical de Steam; captura y logo de Wikipedia (es+en) (los datos antiguos se mejoran solos: upgradeMeta + imgPass)
 const wantMeta = g => { const m = META[g.key]; if (!m) return true; const age = (Date.now() - (m.t || 0)) / 864e5; return m.none ? age > META_NONE_DAYS : age > META_OK_DAYS; };
 /** Mejora los datos de versiones anteriores SIN red: los de Steam sacan su póster del propio ID; los de Wikipedia se marcan para pedir sus imágenes en lotes (imgPass). */
 function upgradeMeta() {
@@ -394,11 +394,12 @@ async function imgPass() {
       for (const k in map) {
         const m = META[k], r = map[k]; if (!m) continue;
         if (r.shot) { m.hero2 = r.shot; if (!(m.shots || []).length) m.shots = [{ t: r.shot, f: r.shot }]; }
-        if (r.logo && !m.logo) { m.logo = r.logo; m.logoCk = 1; }   // logo de Wikipedia: se comprueba si es oscuro (logoCheck)
-        delete m.needImg; m.v = META_VER;
+        if (r.logo && m.src !== 'Steam') { m.logo = r.logo; m.logoCk = 1; }   // logo de Wikipedia/Commons: se comprueba si es oscuro (logoCheck)
       }
       saveMeta(); repaintMeta();
     });
+    for (const it of pend) { const m = META[it.key]; if (m) { delete m.needImg; m.v = META_VER; } }   // revisado (con o sin imágenes)
+    if (pend.length) { saveMeta(); repaintMeta(); }
   } catch (e) {
     if (e instanceof RGMeta.LimitError) { ENR.pausedUntil = Date.now() + 45000; setTimeout(imgPass, 46000); } else console.error(e);
   } finally { imgBusy = false; }
@@ -728,6 +729,18 @@ function cover(g, plain) {
   const { u, alt } = coverSrc(g); if (!u) return '';
   return plain ? `<img class="cv" src="${u}"${alt} alt="" loading="lazy" decoding="async">` : `<img class="cv-bg" src="${u}"${alt} alt="" loading="lazy" decoding="async"><img class="cv" src="${u}"${alt} alt="" loading="lazy" decoding="async">`;
 }
+/** Fondo de la portada de un juego (Inicio y ficha), pensado para móvil en VERTICAL. Capas, de abajo arriba:
+    - respaldo: la imagen apaisada (panorámica de Steam o captura de Wikipedia) entera arriba y su copia desenfocada detrás, o la carátula del equipo;
+    - encima, si es de Steam: su póster vertical oficial a pantalla completa (ya lleva el logo del juego: al cargar, se quita el título duplicado, ver .poster).
+    Devuelve {html, cls}: cls = ' nocap' si solo hay la carátula del equipo. */
+function heroMedia(g) {
+  const m = metaOf(g), land = (m && (m.hero || m.hero2)) || '', c = coverSrc(g);
+  let html = '';
+  if (land) html = `<img class="hb" src="${esc(land)}" alt="" decoding="async"><img class="hf land" src="${esc(land)}"${m.hero && m.hero2 && m.hero2 !== m.hero ? ` data-alt="${esc(m.hero2)}"` : ''} alt="" decoding="async">`;
+  else html = heroCover(g);
+  if (m && m.poster) html += `<img class="hp" src="${esc(m.poster.replace('library_600x900', 'library_600x900_2x'))}" data-alt="${esc(m.poster)}" alt="" decoding="async">`;
+  return { html, cls: land ? '' : ' nocap' };
+}
 /** Fondo de la portada (Inicio y ficha) cuando el juego no tiene imagen panorámica: su carátula sin recortar, a todo el ancho y desde arriba del todo,
     sobre una copia suya desenfocada que rellena el resto (así valen carátulas cuadradas, apaisadas o altas, sin franjas negras). */
 function heroCover(g) {
@@ -926,7 +939,7 @@ function wire() {
     if (t.dataset.alt && !t.dataset.tried) { t.dataset.tried = '1'; t.src = t.dataset.alt; return; }   // imagen alternativa (p. ej. captura si no hay portada panorámica)
     t.classList.add('bad');
   }, true);
-  document.addEventListener('load', e => { const t = e.target; if (t && t.classList && t.classList.contains('m-logo')) { t.classList.add('ok'); if (t.dataset.ck) logoCheck(t); } }, true);   // el logo del juego sustituye al título
+  document.addEventListener('load', e => { const t = e.target; if (t && t.classList && t.classList.contains('m-logo')) { t.classList.add('ok'); if (t.dataset.ck) logoCheck(t); } else if (t && t.classList && t.classList.contains('hp')) { t.classList.add('ok'); t.closest('.m-hero')?.classList.add('poster'); } }, true);   // el logo del juego sustituye al título; el póster ya lleva el suyo
   window.__openLink = h => { try { if (typeof h === 'string' && h.startsWith('#/') && h.length < 400) go(h); } catch { /* */ } };   // los widgets abren una ficha por aquí
   document.addEventListener('touchstart', () => {}, { passive: true });
   document.addEventListener('dragstart', e => e.preventDefault());

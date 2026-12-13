@@ -258,11 +258,17 @@
     await nav('#/game/' + encodeURIComponent(mk)); await wait(500);
     const pg7 = topPage().el;
     ok(/\/__cover\/shot\/mk7/.test($('.d-hero .m-hero-bg img', pg7)?.getAttribute('src') || '') && !$('.d-hero.nocap', pg7), 'juego sin panorámica pero con captura: la ficha usa esa imagen promocional (no la carátula)');
+    // fondo de la portada para móvil en vertical: póster de Steam a pantalla completa; captura entera (sin ampliar) para el resto
+    await nav('#/game/hades'); await wait(500);
+    const hpi = $('.d-hero .m-hero-bg img.hp', topPage().el);
+    ok(!!hpi && /library_600x900_2x\.jpg$/.test(hpi.getAttribute('src')) && /library_600x900\.jpg$/.test(hpi.dataset.alt) && !!$('.d-hero .m-hero-bg img.hb', topPage().el), 'juego de Steam: el fondo es su póster VERTICAL (2x, con el 1x de respaldo) sobre la panorámica de respaldo');
+    await nav('#/game/' + encodeURIComponent(mk)); await wait(500);
+    ok(!!$('.d-hero .m-hero-bg img.hf.land', topPage().el) && !$('.d-hero .m-hero-bg img.hp', topPage().el), 'juego con solo una captura: se ve entera (sin ampliar) sobre su copia desenfocada');
     // datos de versiones anteriores: los de Steam se mejoran al instante y sin red; los de Wikipedia quedan marcados para pedir sus imágenes en lotes
     META.zs = { src: 'Steam', url: 'https://store.steampowered.com/app/1145360/', desc: 'x', v: 1, t: Date.now() };
     META.zw = { src: 'Wikipedia', url: 'https://es.wikipedia.org/wiki/Super_Mario_Odyssey', desc: 'x', v: 1, t: Date.now() };
     const nHttp = sent.filter(x => x[0] === 'http').length; upgradeMeta();
-    ok(META.zs.poster === 'https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/library_600x900.jpg' && META.zs.v === 2 && sent.filter(x => x[0] === 'http').length === nHttp, 'Steam: el póster vertical se deduce del ID, sin ninguna petición');
+    ok(META.zs.poster === 'https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/library_600x900.jpg' && META.zs.v === 3 && sent.filter(x => x[0] === 'http').length === nHttp, 'Steam: el póster vertical se deduce del ID, sin ninguna petición');
     ok(META.zw.needImg === 1 && META.zw.wl === 'es' && META.zw.wt === 'Super Mario Odyssey' && META.zw.v === 1, 'Wikipedia: queda marcado con su idioma y título para pedir las imágenes en lote');
     delete META.zs; delete META.zw;
 
