@@ -144,8 +144,8 @@ public class RaspiActivity extends Activity {
     private void handleLogin(Intent i) {
         Uri d = i == null ? null : i.getData();
         if (!AppLogin.isCallback(d, LOGIN_SCHEME)) return;
-        AppLogin.finish(this, d, Updater.BASES[0], (ok, msg) -> {
-            if (ok) Updater.resumePending(this);
+        AppLogin.finish(this, d, Updater.BASE, (ok, msg) -> {
+            if (ok) Updater.resumePending(this, true);
             else Toast.makeText(this, msg == null ? "No se pudo iniciar sesión" : msg, Toast.LENGTH_LONG).show();
         });
     }
@@ -157,7 +157,7 @@ public class RaspiActivity extends Activity {
         super.onResume();
         hosts.resume();
         UiHelper.showDecoderCrashDialog(this);
-        Updater.resumePending(this);
+        Updater.resumePending(this, false);   // p. ej. al volver de los ajustes de «instalar apps desconocidas»
         pushEvent("resume", "{}");   // la web repasa los equipos al volver de un stream
     }
 

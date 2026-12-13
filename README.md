@@ -28,7 +28,7 @@ app/src/main/java/es/davidsmh/raspigames/
   RaspiActivity.java   WebView (https://appassets.androidplatform.net), bordes del sistema, puente JS «RaspiNative»
   Hosts.java           envoltorio de ComputerManagerService: equipos, emparejar, apps, lanzar, cerrar, Wake-on-LAN
   Covers.java          carátulas de los juegos para el WebView (/__cover/<uuid>/<appId>), con caché
-  Updater.java         actualización desde tu servidor (igual que RaspiMovie)   AppLogin.java  login de Pocket ID en Chrome
+  Updater.java         actualización desde davidsmh.es (como la app de davidsmh.es)   AppLogin.java  login de Pocket ID en Chrome
 app/src/main/assets/                              interfaz web: index.html + static/{style,escena}.css (base común de la suite),
                                                   games.css, lib.js (biblioteca/colecciones, sin DOM), app.js
 tools/test-lib.js      pruebas de la clasificación y las colecciones (Node)
@@ -53,12 +53,13 @@ git tag raspigames-v0.1.0 && git push origin raspigames-v0.1.0     # → Release
   La clave vive también en `~/.raspigames-release.jks` (+ `.pass`) en la Pi: **sin ella no se puede actualizar una APK ya instalada. Haz copia.**
 - Comprobar la interfaz en local: `tools/test-lib.js`, `tools/test-flows.sh`, `tools/preview/shot.sh '#/home' salida.png`.
 
-## Actualizaciones desde el servidor
+## Actualizaciones desde davidsmh.es
 
-`Updater` pregunta a `https://raspimusic.davidsmh.es/app/raspigames.json` (solo la versión; público) y descarga
-`/app/RaspiGames.apk` (tras Pocket ID, con el login en Chrome de `AppLogin`), igual que RaspiMovie. Para que funcione hay que
-añadir RaspiGames al servidor (rutas `/app/raspigames.json` y `/app/RaspiGames.apk`, el `handoff` con `app=raspigames` y el
-script `~/scripts/raspimusic_apk_sync.sh`). Ver `docs/SERVIDOR.md`.
+Como la app de davidsmh.es: `web-react` sirve `/app/raspigames.json` (versión) y `/app/RaspiGames.apk` **solo al administrador**
+(a cualquiera le responde 404). `Updater` comprueba al abrir (en silencio si no hay sesión) y desde Ajustes → «Buscar
+actualizaciones»; sin sesión abre el login de Pocket ID en Chrome (`AppLogin`, con PKCE) y sigue sola. Antes de instalar verifica que la
+APK esté firmada con la misma clave. El script `~/scripts/raspigames_apk_sync.sh` (cron) deja la última Release en
+`react/modelo-moderno/data/apk/raspigames/`. Lo que falta en el servidor y cómo aplicarlo: [docs/SERVIDOR.md](docs/SERVIDOR.md).
 
 ## Traer novedades de Moonlight
 

@@ -7,6 +7,10 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -16,134 +20,139 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.Locale;
+import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Scanner;
+import java.util.Set;
 
 /**
- * Actualización de la APK de casa DESDE LA PROPIA APP (como RaspiMusic): /app/raspigames.json es público (solo dice la versión) y la
- * APK va tras Pocket ID. Sin sesión, la app abre el inicio de sesión en una pestaña de Chrome (AppLogin: passkeys, PKCE) y al volver
- * descarga la APK con DownloadManager (con la cookie de esa sesión) y abre el instalador de Android. Ya no se sale a Chrome a bajar el
- * paquete. La sesión (30 días) queda en el WebView de RaspiGames; al caducar, se vuelve a pedir en el momento de actualizar.
+ * Actualización de la APK de casa DESDE LA PROPIA APP, igual que la app de davidsmh.es: la web (web-react) sirve
+ * /app/raspigames.json (la versión) y /app/RaspiGames.apk SOLO al administrador (para cualquier otro, 404 sin pistas).
+ * ~/scripts/raspigames_apk_sync.sh deja la APK de la última Release del repo privado en data/apk/raspigames/.
+ *
+ * Sin sesión, «Buscar actualizaciones» abre el inicio de sesión en una pestaña de Chrome (AppLogin: passkeys, PKCE) y al volver
+ * sigue sola. La descarga se verifica antes de instalar: tiene que estar firmada con la misma clave que la app instalada.
+ * La comprobación automática al abrir no molesta: sin sesión, no hace nada.
  */
 final class Updater {
     private Updater() { }
-    // Nombre nuevo del servidor y, de respaldo, el anterior (el servidor atiende los dos; el antiguo está apagado desde 2026-12-12).
-    static final String[] BASES = {"https://raspimusic.davidsmh.es", "https://vinilo.davidsmh.es"};
+    static final String BASE = "https://davidsmh.es";
+    private static final String API = BASE + "/app/raspigames.json";
+    private static final String APK = BASE + "/app/RaspiGames.apk";
+    private static final String UPDATE_FILE = "RaspiGames-update.apk";
     private static final String PREFS = "updater";
+    private static final String PENDING = "pending";   // qué hacer al volver del login o de los ajustes de instalación: "check" | "download"
 
-    private static String t(String es, String en) { return "es".equals(Locale.getDefault().getLanguage()) ? es : en; }
-    private static String current(Activity a) {
-        try { return a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName; } catch (Exception e) { return "0"; }
+    private static String current(Context c) {
+        try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception e) { return "0"; }
     }
+    private static void toast(Activity a, String msg, int len) { a.runOnUiThread(() -> Toast.makeText(a, msg, len).show()); }
+    private static boolean hasSession() { String ck = CookieManager.getInstance().getCookie(BASE); return ck != null && !ck.isEmpty(); }
 
-    /** manual = desde Ajustes: avisar también si ya está al día o si no se pudo comprobar. */
-    static void check(Activity a, boolean manual) {
+    /** manual = desde Ajustes: avisa de todo (y pide iniciar sesión si hace falta). Automático: silencioso. */
+    static void check(Activity a, boolean manual) { check(a, manual, false); }
+
+    private static void check(Activity a, boolean manual, boolean afterLogin) {
         new Thread(() -> {
-            try {
-                String body = null, base = null;
-                Exception last = null;
-                for (String b : BASES) {
-                    try {
-                        HttpURLConnection c = (HttpURLConnection) new URL(b + "/app/raspigames.json").openConnection();
-                        c.setInstanceFollowRedirects(false);
-                        c.setConnectTimeout(8000); c.setReadTimeout(8000);
-                        c.setRequestProperty("User-Agent", "RaspiGames/" + current(a) + " (Android)");
-                        if (c.getResponseCode() != 200) throw new IllegalStateException("HTTP " + c.getResponseCode());
+            int code = -1;
+            String body = null;
+            if (hasSession()) {
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(API).openConnection();
+                    c.setInstanceFollowRedirects(false);   // 302 a Pocket ID = sesión caducada
+                    c.setConnectTimeout(8000); c.setReadTimeout(8000);
+                    c.setRequestProperty("Cookie", CookieManager.getInstance().getCookie(BASE));
+                    c.setRequestProperty("User-Agent", "RaspiGames/" + current(a) + " (Android)");
+                    code = c.getResponseCode();
+                    if (code == 200) {
                         try (InputStream in = c.getInputStream(); Scanner s = new Scanner(in, "UTF-8").useDelimiter("\\A")) { body = s.hasNext() ? s.next() : ""; }
-                        base = b;
-                        break;
-                    } catch (Exception e) { last = e; }
-                }
-                if (body == null) throw last != null ? last : new IllegalStateException("sin respuesta");
-                final String fBase = base;
-                final String remote = new JSONObject(body).getString("version"), cur = current(a);
-                if (!isNewer(remote, cur)) {
-                    if (manual) a.runOnUiThread(() -> Toast.makeText(a, t("RaspiGames está al día (", "RaspiGames is up to date (") + cur + ")", Toast.LENGTH_SHORT).show());
-                    return;
-                }
-                a.runOnUiThread(() -> {
-                    if (a.isFinishing()) return;
-                    new AlertDialog.Builder(a)
-                            .setTitle(t("Actualización disponible", "Update available"))
-                            .setMessage(t("Hay una versión nueva de RaspiGames (", "There's a new version of RaspiGames (") + remote + t("). ¿Descargarla e instalarla ahora?", "). Download and install it now?"))
-                            .setNegativeButton(t("Más tarde", "Later"), null)
-                            .setPositiveButton(t("Actualizar", "Update"), (d, w) -> download(a, fBase))
-                            .show();
-                });
-            } catch (Exception e) {
-                if (manual) a.runOnUiThread(() -> Toast.makeText(a, t("No se pudo comprobar si hay versión nueva", "Couldn't check for a new version"), Toast.LENGTH_SHORT).show());
+                    }
+                    c.disconnect();
+                } catch (Exception e) { code = -1; }   // sin red
             }
+            if (code == 200) {
+                try {
+                    final String remote = new JSONObject(body).getString("version"), cur = current(a);
+                    if (!isNewer(remote, cur)) { if (manual) toast(a, "RaspiGames está al día (" + cur + ")", Toast.LENGTH_SHORT); return; }
+                    a.runOnUiThread(() -> prompt(a, remote));
+                } catch (Exception e) { if (manual) toast(a, "No se pudo leer la versión del servidor", Toast.LENGTH_SHORT); }
+                return;
+            }
+            if (!manual) return;   // al abrir la app: sin sesión o sin red, no molestar
+            if (code == -1 && hasSession()) { toast(a, "No se pudo comprobar si hay versión nueva (¿sin conexión?)", Toast.LENGTH_SHORT); return; }
+            // sin sesión (o caducada, o no es el administrador: el servidor responde 404 a cualquier otro)
+            if (afterLogin) { toast(a, "Esta cuenta no puede descargar RaspiGames: solo su propietario.", Toast.LENGTH_LONG); return; }
+            login(a, "check");
         }).start();
     }
 
-    /** ¿La sesión de Pocket ID guardada sirve? Un HEAD a la APK: 200 = sí; una redirección al inicio de sesión = no (caducó o no hay). */
-    private static boolean sessionWorks(String base) {
-        try {
-            HttpURLConnection c = (HttpURLConnection) new URL(base + "/app/RaspiGames.apk").openConnection();
-            c.setRequestMethod("HEAD");
-            c.setInstanceFollowRedirects(false);
-            c.setConnectTimeout(8000); c.setReadTimeout(8000);
-            String ck = CookieManager.getInstance().getCookie(base);
-            if (ck != null) c.setRequestProperty("Cookie", ck);
-            int code = c.getResponseCode();
-            c.disconnect();
-            return code == 200;
-        } catch (Exception e) { return false; }
+    private static void login(Activity a, String then) {
+        a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(PENDING, then).apply();
+        a.runOnUiThread(() -> {
+            Toast.makeText(a, "Inicia sesión en la pestaña que se abre; al volver, RaspiGames sigue sola", Toast.LENGTH_LONG).show();
+            AppLogin.start(a, BASE);
+        });
     }
 
-    /** Pulsó «Actualizar»: con sesión, se descarga aquí; sin ella, primero el inicio de sesión en Chrome y al volver se sigue solo. */
-    static void download(Activity a, String base) {
-        Toast.makeText(a, t("Preparando la descarga…", "Getting the download ready…"), Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
-            final boolean ok = sessionWorks(base);
-            a.runOnUiThread(() -> {
-                if (!ok) {
-                    a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("pending", base).apply();
-                    Toast.makeText(a, t("Inicia sesión en la pestaña que se abre; al volver, RaspiGames se descarga sola", "Sign in on the tab that opens; when you're back, RaspiGames downloads itself"), Toast.LENGTH_LONG).show();
-                    AppLogin.start(a, base);
-                    return;
-                }
-                if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
-                    a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("pending", base).apply();
-                    Toast.makeText(a, t("Permite instalar apps desde RaspiGames y vuelve atrás: seguirá sola", "Allow installing apps from RaspiGames and come back: it will carry on"), Toast.LENGTH_LONG).show();
-                    a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
-                    return;
-                }
-                enqueue(a, base);
-            });
-        }).start();
+    /** Al volver a la app (tras iniciar sesión o dar el permiso de instalar), seguir con lo que había pendiente. */
+    static void resumePending(Activity a, boolean afterLogin) {
+        SharedPreferences sp = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String p = sp.getString(PENDING, null);
+        if (p == null) return;
+        // onResume llega ANTES de que el login termine de canjear la cookie: ahí solo se reanuda la descarga (volver de los ajustes
+        // de «instalar apps desconocidas»); «check» sigue únicamente cuando el login ha acabado (afterLogin), si no, abriría el login en bucle
+        if (!afterLogin && !"download".equals(p)) return;
+        sp.edit().remove(PENDING).apply();
+        if ("download".equals(p)) download(a); else check(a, true, afterLogin);
     }
 
-    /** Al volver a la app (tras iniciar sesión o dar el permiso de instalar), seguir con la descarga pendiente. */
-    static void resumePending(Activity a) {
-        String base = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("pending", null);
-        if (base == null) return;
-        a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("pending").apply();
-        download(a, base);
+    private static void prompt(Activity a, String remote) {
+        if (a.isFinishing()) return;
+        new AlertDialog.Builder(a)
+                .setTitle("Actualización disponible")
+                .setMessage("Hay una versión nueva de RaspiGames (" + remote + "). ¿Descargarla e instalarla ahora?")
+                .setNegativeButton("Más tarde", null)
+                .setPositiveButton("Actualizar", (d, w) -> download(a))
+                .show();
     }
 
-    private static void enqueue(Activity a, String base) {
+    private static void download(Activity a) {
+        if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
+            a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(PENDING, "download").apply();
+            Toast.makeText(a, "Permite instalar apps desde RaspiGames y vuelve atrás: seguirá sola", Toast.LENGTH_LONG).show();
+            a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
+            return;
+        }
+        final File dest = new File(a.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), UPDATE_FILE);
+        dest.delete();   // que no quede una descarga vieja con el mismo nombre
         DownloadManager dm = (DownloadManager) a.getSystemService(Context.DOWNLOAD_SERVICE);
-        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(base + "/app/RaspiGames.apk"))
+        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(APK))
+                .addRequestHeader("Cookie", String.valueOf(CookieManager.getInstance().getCookie(BASE)))
                 .addRequestHeader("User-Agent", "RaspiGames/" + current(a) + " (Android)")
-                .addRequestHeader("Cookie", String.valueOf(CookieManager.getInstance().getCookie(base)))
                 .setTitle("RaspiGames")
                 .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalFilesDir(a, Environment.DIRECTORY_DOWNLOADS, "RaspiGames-update.apk");
+                .setDestinationInExternalFilesDir(a, Environment.DIRECTORY_DOWNLOADS, UPDATE_FILE);
         final long id = dm.enqueue(r);
-        Toast.makeText(a, t("Descargando la actualización…", "Downloading the update…"), Toast.LENGTH_SHORT).show();
+        Toast.makeText(a, "Descargando la actualización…", Toast.LENGTH_SHORT).show();
         BroadcastReceiver rc = new BroadcastReceiver() {
             @Override public void onReceive(Context ctx, Intent i) {
                 if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return;
                 ctx.getApplicationContext().unregisterReceiver(this);
                 Uri u = dm.getUriForDownloadedFile(id);
                 String mime = dm.getMimeTypeForDownloadedFile(id);
-                if (u == null || mime == null || !mime.contains("android.package-archive")) {   // si la sesión no valía, llega una página en vez de la APK
-                    Toast.makeText(ctx, t("La descarga falló: vuelve a pulsar Actualizar", "The download failed: tap Update again"), Toast.LENGTH_LONG).show();
+                if (u == null || mime == null || !mime.contains("android.package-archive")) {   // sin sesión válida el servidor responde otra cosa (404)
+                    Toast.makeText(ctx, "La descarga falló (¿sesión caducada?): usa Ajustes → Buscar actualizaciones", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (!sameSigner(ctx, dest)) {
+                    Toast.makeText(ctx, "La APK descargada no está firmada con la clave de RaspiGames; instalación cancelada", Toast.LENGTH_LONG).show();
+                    dest.delete();
                     return;
                 }
                 ctx.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive")
@@ -155,6 +164,25 @@ final class Updater {
         else a.getApplicationContext().registerReceiver(rc, f);
     }
 
+    /** ¿La APK descargada está firmada con el mismo certificado que la app instalada? (Android también lo exige al actualizar; así el aviso es claro.) */
+    private static boolean sameSigner(Context ctx, File apk) {
+        if (Build.VERSION.SDK_INT < 28) return true;   // la API de firmantes múltiples empieza en 28; el instalador de Android sigue comprobándolo
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            PackageInfo mine = pm.getPackageInfo(ctx.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+            PackageInfo theirs = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
+            if (theirs == null || theirs.signingInfo == null || mine.signingInfo == null) return false;
+            return sha(mine.signingInfo.getApkContentsSigners()).equals(sha(theirs.signingInfo.getApkContentsSigners()));
+        } catch (Exception e) { return false; }
+    }
+
+    private static Set<String> sha(Signature[] sigs) throws Exception {
+        Set<String> out = new HashSet<>();
+        for (Signature s : sigs) out.add(Arrays.toString(MessageDigest.getInstance("SHA-256").digest(s.toByteArray())));
+        return out;
+    }
+
+    /** Compara «v1.2.3» con «1.2.3» numéricamente. */
     static boolean isNewer(String remote, String local) {
         int[] r = parse(remote), l = parse(local);
         for (int i = 0; i < Math.max(r.length, l.length); i++) {
