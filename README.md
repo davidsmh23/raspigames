@@ -1,35 +1,67 @@
-# Moonlight Android
+# RaspiGames
 
-[![CI](https://github.com/moonlight-stream/moonlight-android/actions/workflows/ci.yml/badge.svg)](https://github.com/moonlight-stream/moonlight-android/actions/workflows/ci.yml)
-[![Translation Status](https://hosted.weblate.org/widgets/moonlight/-/moonlight-android/svg-badge.svg)](https://hosted.weblate.org/projects/moonlight/moonlight-android/)
+Cliente de streaming de juegos de la suite Raspi (RaspiMusic, RaspiMovie…). **Motor de Moonlight** (protocolo
+GameStream: funciona con servidores **Sunshine** y **Wolf**) con la interfaz «Escena» de la suite y una biblioteca que
+ordena los juegos en **colecciones por consola**.
 
-[Moonlight for Android](https://moonlight-stream.org) is an open source client for NVIDIA GameStream and [Sunshine](https://github.com/LizardByte/Sunshine).
+> Derivado de [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) · GPLv3 · ver [NOTICE.md](NOTICE.md).
+> Repositorio **privado**; la APK es de uso propio. Si se comparte con otras personas, hay que publicar el código.
 
-Moonlight for Android will allow you to stream your full collection of games from your Windows PC to your Android device,
-whether in your own home or over the internet.
+## Qué hace
 
-Moonlight also has a [PC client](https://github.com/moonlight-stream/moonlight-qt) and [iOS/tvOS client](https://github.com/moonlight-stream/moonlight-ios).
+- **Equipos por IP**: se añaden escribiendo la IP (o el nombre); puede haber **varios a la vez**. Estado en línea/apagado,
+  emparejamiento con PIN, **Wake-on-LAN** y cerrar el juego en marcha.
+- **Biblioteca unida**: los juegos de todos los equipos en un solo sitio (un juego que está en dos equipos sale una vez).
+- **Colecciones**
+  - **Automáticas por consola**, deducidas del título: el catálogo de Wolf ya añade la consola (`Zelda · Switch`,
+    `Sonic · Mega Drive`…); sin marca → «PC»; Minecraft y apps del escritorio se reconocen por palabras clave.
+  - **Propias**: crear, renombrar, borrar y elegir juegos. **Favoritos**, «Seguir jugando» y ocultar juegos.
+  - **Correcciones manuales** de consola que la sincronización nunca pisa.
+- **Streaming**: el de Moonlight sin tocar (HEVC/H.264/AV1, HDR, mandos, teclado/ratón, PiP…). Sus ajustes siguen en
+  Ajustes → «Ajustes de streaming»; la interfaz clásica de Moonlight queda accesible como salida de emergencia.
 
-You can follow development on our [Discord server](https://moonlight-stream.org/discord) and help translate Moonlight into your language on [Weblate](https://hosted.weblate.org/projects/moonlight/moonlight-android/).
+## Cómo está hecha
 
-## Downloads
-* [Google Play Store](https://play.google.com/store/apps/details?id=com.limelight)
-* [Amazon App Store](https://www.amazon.com/gp/product/B00JK4MFN2)
-* [F-Droid](https://f-droid.org/packages/com.limelight)
-* [APK](https://github.com/moonlight-stream/moonlight-android/releases)
+```
+app/src/main/java/com/limelight/…                 Moonlight (sin tocar, salvo build/manifest)
+app/src/main/java/es/davidsmh/raspigames/
+  RaspiActivity.java   WebView (https://appassets.androidplatform.net), bordes del sistema, puente JS «RaspiNative»
+  Hosts.java           envoltorio de ComputerManagerService: equipos, emparejar, apps, lanzar, cerrar, Wake-on-LAN
+  Covers.java          carátulas de los juegos para el WebView (/__cover/<uuid>/<appId>), con caché
+  Updater.java         actualización desde tu servidor (igual que RaspiMovie)   AppLogin.java  login de Pocket ID en Chrome
+app/src/main/assets/                              interfaz web: index.html + static/{style,escena}.css (base común de la suite),
+                                                  games.css, lib.js (biblioteca/colecciones, sin DOM), app.js
+tools/test-lib.js      pruebas de la clasificación y las colecciones (Node)
+tools/test-flows.sh    pruebas de los flujos de la interfaz en Chromium contra un puente nativo simulado
+tools/preview/         servidor + puente simulado para ver la interfaz en un navegador (shot.sh hace capturas)
+```
 
-## Building
-* Install Android Studio and the Android NDK
-* Run ‘git submodule update --init --recursive’ from within moonlight-android/
-* In moonlight-android/, create a file called ‘local.properties’. Add an ‘ndk.dir=’ property to the local.properties file and set it equal to your NDK directory.
-* Build the APK using Android Studio or gradle (prebuilt native dependencies are downloaded automatically by Gradle during the build)
+La web habla con la parte nativa por `window.RaspiNative.*` y recibe eventos en `window.RG.ev(tipo, datos)`.
+Los cambios sobre Moonlight se limitan a: `app/build.gradle` (applicationId `es.davidsmh.raspigames`, firma, versión),
+`AndroidManifest.xml` (lanzador → `RaspiActivity`), recursos propios y `proguard-rules.pro`.
 
-## Authors
+## Compilar y publicar
 
-* [Cameron Gutman](https://github.com/cgutman)  
-* [Diego Waxemberg](https://github.com/dwaxemberg)  
-* [Aaron Neyer](https://github.com/Aaronneyer)  
-* [Andrew Hennessy](https://github.com/yetanothername)
+Se compila **solo en GitHub Actions** (la Pi no tiene SDK de Android).
 
-Moonlight is the work of students at [Case Western](http://case.edu) and was
-started as a project at [MHacks](http://mhacks.org).
+```
+git tag raspigames-v0.1.0 && git push origin raspigames-v0.1.0     # → Release con RaspiGames.apk firmada
+```
+
+- `versionName` = el tag sin prefijo; `versionCode` = nº de ejecución del workflow (siempre crece).
+- Secretos del repo: `RASPIGAMES_KEYSTORE_B64`, `RASPIGAMES_KEYSTORE_PASSWORD`, `RASPIGAMES_KEY_ALIAS`, `RASPIGAMES_KEY_PASSWORD`.
+  La clave vive también en `~/.raspigames-release.jks` (+ `.pass`) en la Pi: **sin ella no se puede actualizar una APK ya instalada. Haz copia.**
+- Comprobar la interfaz en local: `tools/test-lib.js`, `tools/test-flows.sh`, `tools/preview/shot.sh '#/home' salida.png`.
+
+## Actualizaciones desde el servidor
+
+`Updater` pregunta a `https://raspimusic.davidsmh.es/app/raspigames.json` (solo la versión; público) y descarga
+`/app/RaspiGames.apk` (tras Pocket ID, con el login en Chrome de `AppLogin`), igual que RaspiMovie. Para que funcione hay que
+añadir RaspiGames al servidor (rutas `/app/raspigames.json` y `/app/RaspiGames.apk`, el `handoff` con `app=raspigames` y el
+script `~/scripts/raspimusic_apk_sync.sh`). Ver `docs/SERVIDOR.md`.
+
+## Traer novedades de Moonlight
+
+```
+git fetch upstream && git merge upstream/master        # el remoto upstream no admite push (está desactivado a propósito)
+```

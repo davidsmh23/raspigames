@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es" data-theme="dark" data-ui="escena">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>RaspiGames</title>
+  <meta name="description" content="Tus juegos en streaming, ordenados por consola.">
+  <meta name="theme-color" content="#070a12">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- base común de la suite Raspi (style.css + escena.css, iguales que en RaspiMusic/RaspiMovie) + lo propio de RaspiGames -->
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/escena.css">
+  <link rel="stylesheet" href="/static/games.css">
+  <script src="/static/boot.js"></script>
+</head>
+<body>
+  <div id="app">
+    <aside class="rail" aria-label="Secciones">
+      <div class="brand"><img src="/static/icons/icon.svg" alt=""><span>RaspiGames</span></div>
+      <nav class="rail-nav" id="rail-nav"></nav>
+    </aside>
+    <main class="stack" id="stack"><div class="shade" id="shade"></div></main>
+    <div class="app-dim" aria-hidden="true"></div>
+  </div>
+
+  <div class="dock" id="dock">
+    <div class="dock-row">
+      <nav id="tabs" class="tabbar" aria-label="Secciones"><span class="tab-ind" id="tab-ind"></span></nav>
+      <a class="search-orb glass" id="search-orb" href="#/search" aria-label="Buscar"></a>
+    </div>
+  </div>
+
+  <div id="sheet-wrap" class="sheet-wrap" hidden><div class="scrim" id="scrim"></div><div id="sheet" class="sheet" role="dialog" aria-modal="true"></div></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/lib.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

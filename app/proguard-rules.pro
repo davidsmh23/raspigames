@@ -26,3 +26,9 @@
 # jMDNS
 -dontwarn javax.jmdns.impl.DNSCache
 -dontwarn org.slf4j.**
+
+# RaspiGames: la interfaz web llama a estos métodos por reflexión (WebView → @JavascriptInterface); R8 no debe quitarlos ni renombrarlos
+-keepclassmembers class es.davidsmh.raspigames.** {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepattributes JavascriptInterface
