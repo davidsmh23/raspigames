@@ -38,8 +38,7 @@
       const id = u.searchParams.get('appids'), e = Object.values(STEAM).find(x => String(x[0]) === id); if (!e) return { status: 200, text: JSON.stringify({ [id]: { success: false } }) };
       return { status: 200, text: JSON.stringify({ [id]: { success: true, data: { type: 'game', name: e[1], short_description: e[6], genres: e[3].split(',').map(g => ({ description: g })), developers: [e[4]], publishers: [e[4]], release_date: { date: '12 ago 2020' }.date && { date: `1 ene ${e[2]}` }, metacritic: { score: e[5] }, header_image: '/__shot/1.png', screenshots: [1, 2, 3, 4].map(n => ({ path_thumbnail: `/__shot/${n}.png`, path_full: `/__shot/${n}.png` })) } } }) };
     }
-    if (/wikipedia\.org$/.test(u.host) && u.pathname.endsWith('api.php')) { const t = nrm(u.searchParams.get('srsearch')).replace(/ videojuego.*| video game.*/, ''); const k = Object.keys(WIKI).find(k => t.includes(k)); return { status: 200, text: JSON.stringify({ query: { search: k ? [{ title: WIKI[k][0] }] : [] } }) }; }
-    if (/wikipedia\.org$/.test(u.host) && u.pathname.includes('/page/summary/')) { const t = decodeURIComponent(u.pathname.split('/').pop()).replace(/_/g, ' '); const e = Object.values(WIKI).find(x => x[0] === t); return e ? { status: 200, text: JSON.stringify({ title: e[0], description: e[1], extract: e[2] }) } : { status: 404, text: '{}' }; }
+    if (/wikipedia\.org$/.test(u.host) && u.pathname.endsWith('api.php')) { const t = nrm(u.searchParams.get('gsrsearch')).replace(/ videojuego.*| video game.*/, ''); const k = Object.keys(WIKI).find(k => t.includes(k)); return { status: 200, text: JSON.stringify({ query: { pages: k ? { 1: { index: 1, title: WIKI[k][0], description: WIKI[k][1], extract: WIKI[k][2], fullurl: 'https://es.wikipedia.org/wiki/x' } } : {} } }) }; }
     return { status: 404, text: '{}' };
   };
   let prefs = { list_resolution: '1920x1080', list_fps: '60', video_format: 'auto', list_audio_config: '2', frame_pacing: 'latency', seekbar_bitrate_kbps: 25000, checkbox_enable_hdr: false, checkbox_stretch_video: false, checkbox_enable_perf_overlay: false, checkbox_show_onscreen_controls: false, checkbox_multi_controller: true, checkbox_vibrate_fallback: false, checkbox_enable_pip: false, checkbox_unlock_fps: false, checkbox_enable_sops: true, checkbox_host_audio: false, checkbox_touchscreen_trackpad: false, checkbox_flip_face_buttons: false };
@@ -55,6 +54,7 @@
     streamPrefs: () => JSON.stringify(prefs), setStreamPref(k, v) { sent.push(['pref', k, v]); if (!(k in prefs)) return false; prefs[k] = typeof prefs[k] === 'boolean' ? v === 'true' : typeof prefs[k] === 'number' ? +v : v; return true; },
     defaultBitrate: (r, f) => ({ '1280x720': 10000, '1920x1080': 20000, '2560x1440': 40000, '3840x2160': 80000 }[r] || 10000) * (+f > 60 ? 1.5 : 1),
     http(id, url) { sent.push(['http', url]); const r = reply(url); setTimeout(() => window.RG.ev('http', { id, status: r.status, text: r.text }), 15); },
+    widgetsSupported: () => true, pinWidget(k) { sent.push(['pinWidget', k]); return true; }, setWidgetData(j) { sent.push(['widgetData', j]); },
     openApp(p) { sent.push(['openApp', p]); }, buy(i) { sent.push(['buy', i]); },
     checkUpdate() { sent.push(['checkUpdate']); }, openUrl(u) { sent.push(['openUrl', u]); },
   };

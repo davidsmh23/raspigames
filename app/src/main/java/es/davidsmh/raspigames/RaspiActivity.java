@@ -71,6 +71,8 @@ import javax.microedition.khronos.opengles.GL10;
 public class RaspiActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
+    static final String EXTRA_OPEN = "open";   // hash de la web (#/game/<clave>) que mandan los widgets
+    private static final java.util.regex.Pattern OPEN_OK = java.util.regex.Pattern.compile("#/[A-Za-z0-9/_.?=&%,~:()'!*-]{0,400}");
     private static final String LOGIN_SCHEME = "raspigames";   // vuelta del inicio de sesión en Chrome (actualizador): raspigames://auth?code=…
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -79,7 +81,8 @@ public class RaspiActivity extends Activity {
     private ProgressBar spinner;
     private WebViewAssetLoader assets;
     private Hosts hosts;
-    private boolean revealed;
+    private boolean revealed, webReady;
+    private String pendingOpen;   // enlace de un widget que espera a que la web esté lista (reveal)
     private final ExecutorService net = Executors.newFixedThreadPool(3);
     private boolean updateChecked;
     private String insetsJs = "";
@@ -120,7 +123,7 @@ public class RaspiActivity extends Activity {
 
         hosts.attach();
         ensureGlRenderer();
-        if (b == null) handleLogin(getIntent());   // la vuelta del login llegó con la app cerrada
+        if (b == null) { handleLogin(getIntent()); handleOpen(getIntent()); }   // la vuelta del login / un toque de widget llegó con la app cerrada
         main.postDelayed(() -> { if (!updateChecked) { updateChecked = true; Updater.check(this, false); } }, 4000);
     }
 
@@ -151,6 +154,24 @@ public class RaspiActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         handleLogin(i);
+        handleOpen(i);
+    }
+
+    /** Toque de un widget: «open» = hash de la web. Se quita del intent (una recreación no lo repite) y se ejecuta cuando la web ya está lista. */
+    private void handleOpen(Intent i) {
+        if (i == null) return;
+        String o = i.getStringExtra(EXTRA_OPEN);
+        if (o == null) return;
+        i.removeExtra(EXTRA_OPEN);
+        if (o.length() <= 420 && OPEN_OK.matcher(o).matches()) pendingOpen = o;   // el intent puede venir de otra app: solo rutas normales de la web
+        runPendingOpen();
+    }
+
+    private void runPendingOpen() {
+        if (!webReady || pendingOpen == null || web == null) return;
+        String js = "window.__openLink&&window.__openLink(" + JSONObject.quote(pendingOpen) + ")";
+        pendingOpen = null;
+        web.evaluateJavascript(js, null);
     }
 
     /** Vuelta del inicio de sesión en Chrome (AppLogin) para actualizar desde la propia app. */
@@ -262,7 +283,7 @@ public class RaspiActivity extends Activity {
         }
 
         @JavascriptInterface public String version() { return RaspiActivity.this.version(); }
-        @JavascriptInterface public void reveal() { main.post(RaspiActivity.this::revealWeb); }
+        @JavascriptInterface public void reveal() { main.post(() -> { revealWeb(); webReady = true; runPendingOpen(); }); }   // reveal() también lanza lo pendiente de un widget
 
         // ---- equipos y juegos (Moonlight) ----
         /** Equipos conocidos ahora mismo (JSON). Los cambios llegan por RG.ev('hosts', …). */
@@ -290,6 +311,12 @@ public class RaspiActivity extends Activity {
         // ---- datos de los juegos: peticiones a un conjunto cerrado de webs públicas (la web no puede por CORS) ----
         /** Resultado en window.RG.ev('http', {id, status, text}). Solo https y solo los hosts de HTTP_HOSTS. */
         @JavascriptInterface public void http(int id, String url) { fetchPublic(id, url); }
+
+        // ---- widgets (lógica en Widgets.java; datos que manda la web: ver widgets.js) ----
+        @JavascriptInterface public boolean widgetsSupported() { return Widgets.supported(RaspiActivity.this); }
+        /** kind = continue | daily | running. true = el lanzador ha aceptado la petición (el usuario aún tiene que confirmar). */
+        @JavascriptInterface public boolean pinWidget(String kind) { return Widgets.pin(RaspiActivity.this, kind); }
+        @JavascriptInterface public void setWidgetData(String json) { Widgets.setData(RaspiActivity.this, json); }
 
         // ---- suite Raspi ----
         /** Abre otra app de la suite (el primer paquete instalado) o, si ninguna lo está, su ficha de Google Play. */

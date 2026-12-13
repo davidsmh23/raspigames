@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gw_continue_label">Seguir jugando</string>
+    <string name="gw_daily_label">Juego del día</string>
+    <string name="gw_running_label">En juego</string>
+    <string name="gw_continue_desc">Tus últimos juegos con su carátula; toca uno para abrir su ficha.</string>
+    <string name="gw_daily_desc">El juego que te proponemos hoy.</string>
+    <string name="gw_running_desc">Lo que se está ejecutando ahora en tu equipo; toca para volver.</string>
+</resources>

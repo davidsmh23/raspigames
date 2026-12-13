@@ -1,0 +1,5 @@
+<!-- puntito de la cabecera (el código lo tiñe con el acento del tema) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/gw_accent" />
+    <size android:width="6dp" android:height="6dp" />
+</shape>

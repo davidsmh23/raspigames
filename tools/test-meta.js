@@ -25,13 +25,19 @@ ok(M.pickSteam(search, 'Hades').id === 2, 'Steam: elige Hades y no Hades II ni l
 ok(M.pickSteam({ items: [{ id: 9, name: 'Otra cosa', type: 'app' }] }, 'Hades') === null, 'Steam: sin parecido, nada');
 const det = { 2: { success: true, data: { type: 'game', short_description: 'Desc <b>x</b>', genres: [{ description: 'Acción' }], developers: ['SG'], publishers: ['SG'], release_date: { date: '17 sep 2020' }, metacritic: { score: 93 }, header_image: 'h.jpg', screenshots: [{ path_thumbnail: 't1', path_full: 'f1' }] } } };
 const sm = M.parseSteam(det, 2);
-ok(sm.desc === 'Desc x' && sm.year === 2020 && sm.rating === 93 && sm.hero === 'f1' && sm.shots.length === 1 && sm.src === 'Steam', 'Steam: parseo completo');
+ok(sm.desc === 'Desc x' && sm.year === 2020 && sm.rating === 93 && sm.shots.length === 1 && sm.src === 'Steam', 'Steam: parseo completo');
 ok(M.parseSteam({ 2: { success: false } }, 2) === null && M.parseSteam({ 2: { success: true, data: { type: 'dlc' } } }, 2) === null, 'Steam: DLC o fallo → null');
-// Wikipedia
-const w = M.parseWiki({ description: 'videojuego de 2017', extract: 'Mario es un videojuego de plataformas desarrollado y publicado por Nintendo para Switch.', originalimage: { source: 'img.png' } }, 'es');
-ok(w.year === 2017 && w.dev === 'Nintendo' && w.pub === 'Nintendo' && w.genres.includes('Plataformas') && w.art === 'img.png', 'Wikipedia: año, desarrollador, género e imagen');
+// Wikipedia (una sola petición: búsqueda + extracto + imagen)
+const page = { index: 1, title: 'Super Mario Odyssey', description: 'videojuego de 2017', extract: 'Mario es un videojuego de plataformas desarrollado y publicado por Nintendo para Switch.', original: { source: 'img.png' }, fullurl: 'https://es.wikipedia.org/wiki/SMO' };
+const w = M.parseWiki(page, 'es');
+ok(w.year === 2017 && w.dev === 'Nintendo' && w.pub === 'Nintendo' && w.genres.includes('Plataformas') && w.art === 'img.png' && w.url.includes('wikipedia'), 'Wikipedia: año, desarrollador, género, imagen y enlace');
 ok(M.parseWiki({ description: 'ciudad de España', extract: 'Una ciudad.' }, 'es') === null, 'Wikipedia: una página que no es un juego se descarta');
-ok(M.wikiCandidates({ query: { search: [{ title: 'Pokémon Rubí, Zafiro y Esmeralda' }, { title: 'Otra cosa' }] } }, 'Pokémon Esmeralda')[0] === 'Pokémon Rubí, Zafiro y Esmeralda', 'Wikipedia: candidato parecido');
+const wj = { query: { pages: { 7: { index: 2, title: 'Mario Kart 8', description: 'videojuego de 2014', extract: 'Es un videojuego de carreras.' }, 3: { ...page, index: 1 } } } };
+ok(M.pickWiki(wj, 'Super Mario Odyssey', 'es').year === 2017, 'Wikipedia: de las páginas devueltas elige la que se parece al título');
+ok(M.pickWiki(wj, 'Pokémon Esmeralda', 'es') === null, 'Wikipedia: si ninguna se parece, null (no se inventa)');
+ok(M.pickWiki({ query: {} }, 'X', 'es') === null && M.pickWiki(null, 'X', 'es') === null, 'Wikipedia: respuesta vacía');
+ok(/generator=search/.test(M.wikiUrl('es', 'Tetris', 'Game Boy')) && !/summary/.test(M.wikiUrl('es', 'Tetris', 'Game Boy')), 'una sola URL por idioma');
+ok(sm.hero.includes('library_hero.jpg') && sm.logo.includes('/logo.png') && sm.hero2 === 'f1', 'Steam: imagen panorámica y logo oficiales, con captura de respaldo');
 
 // lookup: decide por plataforma y distingue «no encontrado» de «no pude preguntar»
 (async () => {

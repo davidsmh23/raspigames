@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widgets de RaspiGames: fondo, texto y el azul de la app (el acento real lo manda la web según el tema elegido). Prefijo gw_ para no pisar a Moonlight. -->
+<resources>
+    <color name="gw_bg">#FF070A12</color>
+    <color name="gw_accent">#FF4F8CFF</color>
+    <color name="gw_accent2">#FF8B6CFF</color>
+    <color name="gw_text">#FFF1F4FC</color>
+    <color name="gw_dim">#FF9AA3B8</color>
+    <color name="gw_line">#24FFFFFF</color>
+</resources>

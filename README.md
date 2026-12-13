@@ -15,12 +15,13 @@ ordena los juegos en **colecciones por consola**.
   (solo iconos; terminar pide pulsar dos veces), «Seguir jugando», «Para esta noche», «Sorpréndeme», joyas por descubrir, «Porque
   jugaste…», recién llegados, géneros, décadas y consolas. Las secciones se sortean por sesión y se rellenan con los datos de cada juego.
 - **Colecciones**: **automáticas por consola** (deducidas del título; el catálogo de Wolf ya añade `· Switch`, `· PS2`…; sin marca → «PC»;
-  Minecraft y apps por palabras clave) **con la ilustración de su consola**; **propias** (crear, renombrar, borrar, elegir juegos),
+  Minecraft y apps por palabras clave) **con el logo oficial de su consola**; **propias** (crear, renombrar, borrar, elegir juegos),
   favoritos, ocultar juegos y corregir la consola a mano (la sincronización nunca lo pisa).
 - **Ficha de cada juego**: toma los **colores de su portada**, con descripción, año, géneros, desarrollador, valoración y capturas.
   Los datos salen de **Steam** (PC) y **Wikipedia** (consolas) sin claves: solo se envía el título (`meta.js`, con pausas por el límite de peticiones).
 - **Streaming**: el motor de Moonlight sin tocar (HEVC/H.264/AV1, HDR, mandos, PiP…). Sus ajustes se editan en **Ajustes → Streaming**
   con la interfaz de la suite (resolución, fps, bitrate, códec, sonido, mando…).
+- **Apariencia**: 8 paletas de color y 3 **widgets** (Seguir jugando, Juego del día, En juego) como en RaspiMovie/RaspiMusic.
 - **Ajustes** como los de las otras apps (botón arriba a la derecha): Streaming, Biblioteca, Apoyar (propinas), Más de RaspiHub, Acerca de
   (actualizaciones, tutorial, privacidad, contacto).
 
@@ -32,11 +33,12 @@ app/src/main/java/es/davidsmh/raspigames/
   RaspiActivity.java   WebView (https://appassets.androidplatform.net), bordes del sistema, puente JS «RaspiNative» (equipos, ajustes de streaming, datos)
   Hosts.java           envoltorio de ComputerManagerService: equipos, emparejar, apps, lanzar, cerrar, Wake-on-LAN
   Covers.java          carátulas de los juegos para el WebView (/__cover/<uuid>/<appId>), con caché
+  Widgets.java         widgets de la pantalla de inicio (carátulas de la caché de Covers)
   Updater.java         actualización desde davidsmh.es (como la app de davidsmh.es)   AppLogin.java  login de Pocket ID en Chrome
 app/src/main/assets/                              interfaz web: index.html + static/{style,escena}.css (base común de la suite),
                                                   games.css, lib.js (biblioteca/colecciones) y meta.js (datos de los juegos): sin DOM, se prueban en Node;
-                                                  art.js (consolas), tint.js (colores de la portada), app.js (núcleo), views.js (Inicio/colecciones),
-                                                  game.js (ficha y jugar), settings.js (cuenta, ajustes, streaming, tutorial)
+                                                  art.js (logos de consola, static/logos), tint.js (colores de la portada), app.js (núcleo y repintado por diferencias), views.js (Inicio/colecciones),
+                                                  game.js (ficha y jugar), settings.js (cuenta, ajustes, paletas, streaming, tutorial), widgets.js (datos y pantalla de widgets)
 tools/test-lib.js, test-meta.js   pruebas de la clasificación, las colecciones y los datos de los juegos (Node)
 tools/test-flows.sh    pruebas de los flujos de la interfaz en Chromium contra un puente nativo simulado
 tools/preview/         servidor + puente simulado para ver la interfaz en un navegador (shot.sh hace capturas)
@@ -51,7 +53,7 @@ Los cambios sobre Moonlight se limitan a: `app/build.gradle` (applicationId `es.
 Se compila **solo en GitHub Actions** (la Pi no tiene SDK de Android).
 
 ```
-git tag raspigames-v0.1.0 && git push origin raspigames-v0.1.0     # → Release con RaspiGames.apk firmada
+git tag raspigames-vX.Y.Z && git push origin raspigames-vX.Y.Z     # → Release con RaspiGames.apk y RaspiGames.aab firmados
 ```
 
 - `versionName` = el tag sin prefijo; `versionCode` = nº de ejecución del workflow (siempre crece).

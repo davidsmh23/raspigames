@@ -4,7 +4,7 @@
   const wait = ms => new Promise(r => setTimeout(r, ms));
   // cambia de página y espera a que la cola de navegación (con sus transiciones) termine
   const nav = async h => { location.hash = h; await wait(60); await busy; await wait(120); };
-  const sent = window.__sent, calls = () => sent.filter(x => x[0] !== 'http').length, last = () => [...sent].reverse().find(x => x[0] !== 'http') || [];   // las peticiones de datos de juegos (http) llegan en cualquier momento
+  const sent = window.__sent, calls = () => sent.filter(x => x[0] !== 'http' && x[0] !== 'widgetData').length, last = () => [...sent].reverse().find(x => x[0] !== 'http' && x[0] !== 'widgetData') || [];   // las peticiones de datos de juegos (http) llegan en cualquier momento
   const U0 = '11111111-aaaa-4bbb-8ccc-000000000001', U1 = '22222222-aaaa-4bbb-8ccc-000000000002';
   try {
     await wait(700);
@@ -172,6 +172,9 @@
     ok(/¿Qué te apetece\?/.test(hp.textContent) && /Acción/.test(hp.textContent), 'sección de géneros (sale de los datos)');
     ok(/Viaje en el tiempo/.test(hp.textContent) && $$('.e-dec', hp).length >= 2, 'sección de décadas (sale de los datos)');
     ok(/Para esta noche/.test(hp.textContent) && /Por consola/.test(hp.textContent) && /Sorpréndeme/.test(hp.textContent), 'secciones: Para esta noche, Por consola, Sorpréndeme');
+    ok(!/Buenos días|Buenas tardes|Buenas noches/.test(hp.textContent), 'la portada no lleva saludo');
+    ok(!!$('.m-hero .m-ft .e-grad', hp), 'el nombre del juego va grande y de colores (e-grad)');
+    ok(/--tint:/.test($('.m-hero', hp).getAttribute('style') || ''), 'y con los colores de su portada (--tint en la portada)');
     ok(!$('.run-bar', hp), 'sin juego en marcha, no hay barra');
     HOSTS.get(U0).running = 105; repaint(); await wait(600);
     const rb = $('.run-bar', topPage().el);
@@ -189,11 +192,59 @@
     const endBtn2 = (HOSTS.get(U0).running = 105, repaint(), await wait(500), $('.run-bar .end', topPage().el)); endBtn2.click(); await wait(3900);
     ok(!endBtn2.classList.contains('armed'), 'si no se confirma, se desarma solo'); HOSTS.get(U0).running = 0;
 
+    // --- repintado sin parpadeos: los nodos se conservan (imágenes, animaciones y scroll no se reinician)
+    await nav('#/home'); await wait(400);
+    HOSTS.get(U0).running = 0; repaint(); await wait(500);   // estado limpio (sin barra «en juego»)
+    const pgH = topPage(), heroEl = $('.m-hero', pgH.el), imgEl = heroEl.querySelector('img'), card0 = pgH.el.querySelector('.g-card');
+    pgH.el.scrollTop = 350; await wait(100);
+    // aparece una barra «en juego» arriba: las demás secciones NO se sustituyen (emparejadas por clave)
+    HOSTS.get(U0).running = 105; repaint(); await wait(700);
+    ok(!!$('.run-bar', topPage().el), 'aparece la barra «en juego» al repintar');
+    ok($('.m-hero', topPage().el) === heroEl && heroEl.querySelector('img') === imgEl, 'repintar no sustituye la portada ni su imagen (no hay «refresh» completo)');
+    ok(!card0 || topPage().el.querySelector('.g-card') === card0, '… ni las tarjetas');
+    ok(Math.abs(topPage().el.scrollTop - 350) < 3, '… y el scroll no salta');
+    pgH.el.scrollTop = 0; HOSTS.get(U0).running = 0;
+
+    // --- la barra de arriba: sin título pequeño con el scroll en 0; solo al bajar
+    await nav('#/settings'); await wait(300);
+    const pS = topPage(); ok(pS.el.scrollTop === 0 && !pS.nav.classList.contains('solid') && getComputedStyle(pS.nav.querySelector('.nav-title')).opacity === '0', 'Ajustes arriba del todo: la barra no es sólida y no muestra el título');
+    pS.el.scrollTop = 160; onPageScroll(pS); await wait(100);   // (el navegador de pruebas no emite fotogramas: se llama a lo que haría el rAF del scroll)
+    ok(pS.nav.classList.contains('solid'), 'al bajar, sí aparece el título en la barra');
+    pS.el.scrollTop = 0; onPageScroll(pS); await wait(100);
+    ok(!pS.nav.classList.contains('solid'), 'al volver arriba, desaparece');
+    pS.nav.classList.add('solid'); pS._solid = true; onPageScroll(pS, true); ok(!pS.nav.classList.contains('solid'), 'aunque quedara sólida por error, con scroll 0 se corrige al recalcular');
+    ok(/Color de la app/.test(pS.el.textContent) && /Widgets/.test(pS.el.textContent), 'Ajustes tiene «Color de la app» y «Widgets»');
+
+    // --- paletas de color
+    ok(ACCENTS.length >= 8 && !document.documentElement.style.getPropertyValue('--tint'), 'hay 8 paletas y la de casa no deja variables en <html>');
+    pS.el.querySelector('[data-a="accent"]').click(); await wait(300);
+    ok(!SW.hidden && /Eléctrico/.test(SH.textContent) && /Neón/.test(SH.textContent) && /Fuego/.test(SH.textContent) && $$('.acc-dot', SH).length === 8, 'selector de color con las paletas');
+    SH.querySelector('[data-a="acc:fuego"]').click(); await wait(400);
+    ok(document.documentElement.style.getPropertyValue('--tint') === '#ff6a3d' && LS.getItem('rg:accent') === 'fuego', 'elegir «Fuego» cambia el color de toda la app y se recuerda');
+    ok(widgetsData().t1 === '#ff6a3d', 'los widgets reciben el acento elegido');
+    LS.setItem('rg:accent', 'electrico'); applyAccent(); ok(!document.documentElement.style.getPropertyValue('--tint'), 'volver a «Eléctrico» limpia las variables');
+
+    // --- widgets
+    await wait(2800);
+    const wd = sent.filter(x => x[0] === 'widgetData'); ok(wd.length >= 1, 'la web manda datos a los widgets');
+    const wj = JSON.parse(wd[wd.length - 1][1]);
+    ok(wj.continue.length >= 1 && wj.continue.every(x => /^#\/game\//.test(x.href) && /^[A-Za-z0-9-]{8,64}$/.test(x.uuid) && Number.isInteger(x.id)) && !!wj.daily && typeof wj.t1 === 'string', 'datos de widgets: seguir jugando, juego del día y acento, con enlace y carátula en caché');
+    await nav('#/widgets'); await wait(400);
+    ok($$('.wg-item', topPage().el).length === 3 && /Seguir jugando/.test(topPage().el.textContent) && /Juego del día/.test(topPage().el.textContent) && /En juego/.test(topPage().el.textContent), 'pantalla de widgets: los tres con vista previa');
+    topPage().el.querySelectorAll('[data-a="add"]')[1].click(); await wait(100); ok(last()[0] === 'pinWidget' && last()[1] === 'daily', 'añadir un widget pide colocarlo al lanzador');
+    window.__openLink('#/game/hades'); await wait(500); await busy; ok(topPage().hash === '#/game/hades', 'un toque de widget abre la ficha del juego (__openLink)');
+    window.__openLink('javascript:alert(1)'); window.__openLink('#/' + 'x'.repeat(500)); await wait(300); ok(topPage().hash === '#/game/hades', '__openLink ignora lo que no es una ruta válida');
+
+    // --- carátulas a todo el ancho
+    await nav('#/home'); await wait(300);
+    const art = $('.g-art img.cv'); const acs = art && getComputedStyle(art);
+    ok(!!art && acs.objectFit === 'fill' && !!art.closest('.g-art').querySelector('img.cv-bg') && Math.abs(parseFloat(acs.width) - art.closest('.g-art').getBoundingClientRect().width) < 1.5, 'la carátula ocupa todo el ancho de la tarjeta (con su copia atenuada detrás)');
+
     // --- colecciones con la ilustración de su consola
     await nav('#/collections'); await wait(400);
-    ok($$('.c-con svg', topPage().el).length >= 10, 'cada colección de consola lleva su ilustración');
+    ok($$('.c-con .plat-logo img', topPage().el).length >= 10 && $$('.c-con .plat-logo img', topPage().el).every(i => /^\/static\/logos\/[a-z0-9]+\.svg$/.test(i.getAttribute('src'))), 'cada colección de consola lleva su logo oficial (static/logos)');
     await nav('#/collection/p:switch'); await wait(300);
-    ok(!!$('.col-hero .col-hero-art svg', topPage().el), 'la colección de una consola tiene su ilustración grande');
+    ok(!!$('.col-hero .col-hero-art .plat-logo img', topPage().el), 'la colección de una consola tiene su logo grande');
 
     // --- tutorial
     ok(!$('.tr-wrap'), 'el tutorial no sale solo si ya se vio');

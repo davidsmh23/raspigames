@@ -21,3 +21,9 @@ El nombre y el logo «Moonlight», «Sunshine» y «GameStream» pertenecen a su
 afiliada a ellos ni a NVIDIA; solo es compatible con sus servidores.
 
 La tipografía Inter (`assets/static/fonts/`) se distribuye bajo la SIL Open Font License 1.1 (`LICENSE-Inter.txt`).
+
+## Logos de consolas y marcas
+Los logos de `app/src/main/assets/static/logos/` son los de las propias marcas y se usan solo para identificar cada consola o plataforma:
+los de Nintendo, PlayStation, Sega, Atari y Steam proceden de [Simple Icons](https://simpleicons.org) (CC0, recoloreados con el color de marca) y
+los de N64, Game Boy (Advance), NES, SNES, Mega Drive, Windows y Minecraft, de Wikimedia Commons. Las marcas pertenecen a sus titulares;
+RaspiGames no está afiliada a ellos. Las imágenes y textos de cada juego (Steam, Wikipedia) son de sus autores y se muestran sin guardarse fuera del móvil.

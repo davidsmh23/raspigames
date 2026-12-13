@@ -1,46 +1,15 @@
-/* RaspiGames — ilustración de cada consola para su colección (SVG plano, 160×100, dibujado aquí: sin imágenes ni derechos).
- * consoleArt(id) devuelve el <svg>; los colores propios de cada máquina son fijos (reconocibles) y la sombra y el brillo son comunes. */
+/* RaspiGames — logo oficial de cada consola para su colección (static/logos/<id>.svg): iconos de marca de Simple Icons (CC0) con sus colores
+ * de marca y logos de Wikimedia Commons, sobre una placa clara. Son marcas de sus propietarios, usadas solo para identificar la consola.
+ * Sin logo libre (V.Smile) o sin ser una consola (Apps), sale el nombre en texto. consoleArt(id) devuelve el HTML de la placa. */
 (function (root) {
   'use strict';
-  const r = (x, y, w, h, rx, fill, extra) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}"${extra ? ' ' + extra : ''}/>`;
-  const c = (x, y, rad, fill, extra) => `<circle cx="${x}" cy="${y}" r="${rad}" fill="${fill}"${extra ? ' ' + extra : ''}/>`;
-  const p = (d, fill, extra) => `<path d="${d}" fill="${fill}"${extra ? ' ' + extra : ''}/>`;
-  const stroke = (d, col, w) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const dpad = (x, y, col) => r(x - 3, y - 9, 6, 18, 2, col) + r(x - 9, y - 3, 18, 6, 2, col);
-  const gloss = (x, y, w, h, rx) => r(x, y, w, h, rx, '#fff', 'opacity=".10"');
-
-  const ART = {
-    pc: () => r(30, 12, 84, 54, 6, '#1d2433') + r(35, 17, 74, 42, 3, '#3a6bff') + p('M35 17h74v14L35 47z', '#fff', 'opacity=".12"') + r(66, 66, 12, 10, 1, '#2a3246') + r(52, 76, 40, 5, 2.5, '#2a3246')
-      + r(118, 30, 26, 52, 4, '#2a3246') + c(131, 42, 4, '#4fd1c5') + r(122, 54, 18, 3, 1.5, '#475069') + r(122, 61, 18, 3, 1.5, '#475069'),
-    switch: () => r(36, 18, 88, 56, 8, '#1b1c22') + r(42, 24, 76, 44, 3, '#2d4f86') + p('M42 24h76v16L42 56z', '#fff', 'opacity=".12"') + c(80, 46, 9, '#fff', 'opacity=".9"')
-      + r(18, 14, 20, 64, 10, '#00c3e3') + c(28, 34, 5, '#0a7f93') + r(122, 14, 20, 64, 10, '#ff4554') + c(132, 56, 5, '#a8202c') + c(132, 30, 2.4, '#fff', 'opacity=".8"') + c(126, 36, 2.4, '#fff', 'opacity=".8"'),
-    ps2: () => r(58, 6, 44, 86, 5, '#17171d') + r(58, 6, 44, 10, 5, '#23232c') + r(64, 24, 32, 3, 1.5, '#050507') + c(80, 50, 11, '#1d2a52') + c(80, 50, 6, '#3a6bff', 'opacity=".9"') + r(66, 70, 12, 4, 2, '#2f2f3a') + r(82, 70, 12, 4, 2, '#2f2f3a') + r(66, 80, 28, 3, 1.5, '#2f2f3a'),
-    ps3: () => r(20, 28, 120, 46, 12, '#111116') + p('M26 42Q80 20 134 42', 'none', 'stroke="#fff" stroke-opacity=".16" stroke-width="3"') + r(28, 56, 104, 3, 1.5, '#b8bcc8') + r(28, 62, 40, 3, 1.5, '#3a3a46') + c(122, 66, 3, '#4aa8ff') + gloss(24, 30, 112, 12, 8),
-    ps1: () => r(24, 34, 112, 44, 7, '#c4c7cd') + r(24, 34, 112, 14, 7, '#d8dade') + c(80, 48, 17, '#a9adb5') + c(80, 48, 7, '#7d818a') + r(34, 62, 22, 8, 2, '#9ea2aa') + c(116, 64, 3, '#7ad07a') + c(126, 64, 3, '#d9a14a'),
-    psp: () => r(12, 28, 136, 46, 16, '#15151b') + r(44, 34, 72, 34, 4, '#3c5f93') + p('M44 34h72v12L44 58z', '#fff', 'opacity=".12"') + dpad(28, 52, '#cfd2da') + c(136 - 4, 44, 3, '#cfd2da') + c(130, 52, 3, '#cfd2da') + c(138, 52, 3, '#cfd2da') + c(134, 60, 3, '#cfd2da'),
-    wii: () => r(56, 10, 26, 80, 5, '#f2f4f7') + r(60, 26, 18, 3, 1.5, '#37a8ff') + r(60, 36, 18, 2, 1, '#d4d8de') + c(69, 76, 3, '#37a8ff') + r(94, 22, 16, 62, 8, '#fff', 'stroke="#dfe3e8" stroke-width="2"') + c(102, 38, 4, '#37a8ff') + r(98, 50, 8, 8, 2, '#e3e6ea') + r(99, 64, 6, 6, 3, '#e3e6ea'),
-    gc: () => r(34, 30, 92, 54, 9, '#6a4fd6') + p('M62 30q18-18 36 0', 'none', 'stroke="#6a4fd6" stroke-width="7" stroke-linecap="round"') + c(80, 56, 20, '#3b2a95') + c(80, 56, 8, '#8d77ee') + r(40, 74, 18, 4, 2, '#8d77ee') + gloss(36, 32, 88, 12, 7),
-    n64: () => r(30, 46, 100, 34, 6, '#4b4f57') + r(40, 34, 80, 16, 6, '#5b6069') + r(46, 62, 18, 6, 2, '#2a2c31') + c(100, 63, 5, '#e3b341') + c(112, 63, 5, '#e05a47') + c(124 - 4, 63, 0, 'none') + r(36, 38, 14, 10, 2, '#e05a47') + r(56, 38, 14, 10, 2, '#3fa34d') + r(76, 38, 14, 10, 2, '#3a6bff'),
-    '3ds': () => r(30, 8, 100, 46, 8, '#e2434b') + r(36, 13, 88, 36, 3, '#0f1218') + r(26, 55, 108, 34, 8, '#d3363e') + r(48, 60, 64, 24, 3, '#12151c') + dpad(36, 72, '#f1c8ca') + c(124, 68, 3, '#f1c8ca') + c(120, 74, 3, '#f1c8ca') + c(128, 74, 3, '#f1c8ca'),
-    nds: () => r(34, 8, 92, 42, 8, '#b7bcc7') + r(40, 13, 80, 32, 3, '#12151c') + r(30, 50, 100, 40, 8, '#c9ced8') + r(50, 56, 60, 28, 3, '#12151c') + dpad(40, 70, '#7f8592') + c(122, 64, 3, '#7f8592') + c(118, 72, 3, '#7f8592') + c(126, 72, 3, '#7f8592'),
-    gba: () => r(12, 26, 136, 52, 16, '#7b5cf0') + r(46, 33, 68, 38, 4, '#1b2033') + r(50, 37, 60, 30, 2, '#6b7a56') + dpad(28, 50, '#2a2160') + c(132, 46, 4, '#2a2160') + c(124, 54, 4, '#2a2160') + gloss(14, 28, 132, 12, 12),
-    gb: () => r(46, 4, 68, 92, 8, '#c5c8b6') + r(52, 10, 56, 40, 4, '#5a5d6b') + r(58, 17, 44, 28, 2, '#9bbc0f') + dpad(66, 68, '#2a2c33') + c(98, 66, 5, '#b3265a') + c(88, 74, 5, '#b3265a') + stroke('M92 88l8-6M98 90l8-6M104 92l6-4', '#a6a999', 2),
-    snes: () => r(20, 36, 120, 42, 9, '#c8cbd2') + r(30, 44, 100, 14, 3, '#9fa3ac') + r(36, 62, 26, 8, 3, '#7e828b') + c(98, 66, 4, '#8b6be0') + c(108, 66, 4, '#8b6be0') + c(118, 66, 4, '#d9534f') + r(62, 46, 36, 8, 2, '#7e828b') + gloss(22, 38, 116, 10, 7),
-    nes: () => r(18, 38, 124, 42, 4, '#bfc3c9') + r(18, 38, 124, 12, 3, '#e6e8ec') + r(28, 56, 72, 12, 2, '#25262b') + r(108, 56, 26, 5, 2, '#d9534f') + r(108, 65, 26, 5, 2, '#d9534f') + r(18, 74, 124, 6, 3, '#9ea2aa'),
-    genesis: () => p('M18 72L30 38h100l12 34z', '#212128') + c(80, 48, 20, '#2d2d36') + c(80, 48, 13, '#17171c') + r(46, 62, 68, 6, 2, '#6a6a76') + r(52, 70, 56, 3, 1.5, '#d9534f'),
-    atari: () => r(16, 40, 128, 40, 4, '#2a1f17') + r(16, 40, 128, 12, 3, '#9a6a35') + r(24, 58, 18, 5, 2, '#d8d0c2') + r(48, 58, 18, 5, 2, '#d8d0c2') + r(96, 58, 18, 5, 2, '#d8d0c2') + r(120, 58, 14, 5, 2, '#d8d0c2') + r(60, 20, 10, 24, 5, '#15151b') + c(65, 20, 9, '#d9534f'),
-    vsmile: () => r(26, 30, 108, 52, 14, '#fafafa') + r(30, 34, 100, 18, 9, '#25b96f') + c(80, 62, 10, '#25b96f') + c(52, 64, 5, '#f4c20d') + c(108, 64, 5, '#3a6bff') + r(60, 74, 40, 3, 1.5, '#d5d9de'),
-    windows: () => r(28, 10, 104, 70, 8, '#212a3a') + r(34, 16, 92, 58, 4, '#0f1520') + r(52, 26, 25, 18, 1, '#f25022') + r(80, 26, 25, 18, 1, '#7fba00') + r(52, 47, 25, 18, 1, '#00a4ef') + r(80, 47, 25, 18, 1, '#ffb900') + r(64, 80, 32, 6, 2, '#2f3a50') + r(50, 86, 60, 4, 2, '#2f3a50'),
-    minecraft: () => p('M80 10l44 22-44 22-44-22z', '#62a43a') + p('M36 32l44 22v44L36 76z', '#8b5a33') + p('M124 32L80 54v44l44-22z', '#6a4427') + p('M36 32l44 22v8L36 40z', '#4f8a2c') + p('M124 32L80 54v8l44-22z', '#3f7022') + r(86, 66, 8, 8, 1, '#a8774a', 'opacity=".7"') + r(52, 52, 8, 8, 1, '#a8774a', 'opacity=".7"'),
-    apps: () => r(32, 12, 44, 36, 10, '#4f8cff') + r(84, 12, 44, 36, 10, '#8b6cff') + r(32, 54, 44, 36, 10, '#3fd0ff') + r(84, 54, 44, 36, 10, '#ffb05c') + c(54, 30, 9, '#fff', 'opacity=".9"') + c(106, 30, 9, '#fff', 'opacity=".9"') + c(54, 72, 9, '#fff', 'opacity=".9"') + c(106, 72, 9, '#fff', 'opacity=".9"'),
-    generic: () => p('M44 30h72q18 0 20 20l2 20q1 10-9 10-7 0-12-6l-5-6H48l-5 6q-5 6-12 6-10 0-9-10l2-20q2-20 20-20z', '#e5e8ee') + dpad(54, 52, '#2a2f3d') + c(106, 46, 4, '#2a2f3d') + c(116, 54, 4, '#2a2f3d'),
-  };
-
-  /** Ilustración de la consola (o del tipo de colección) como <svg> listo para insertar. */
+  const LOGO = new Set(['pc', 'switch', 'ps3', 'ps2', 'ps1', 'psp', 'wii', 'gc', '3ds', 'nds', 'atari', 'n64', 'gba', 'snes', 'nes', 'minecraft', 'genesis', 'gb', 'windows']);
+  const TEXT = { vsmile: 'V.Smile', apps: 'Apps' };
+  /** Placa con el logo de la consola (o su nombre en texto si no hay logo). */
   function consoleArt(id, cls) {
-    const body = (ART[id] || ART.generic)();
-    return `<svg viewBox="0 0 160 100" class="${cls || 'con-art'}" aria-hidden="true"><ellipse cx="80" cy="95" rx="52" ry="4.5" fill="#000" opacity=".28"/>${body}</svg>`;
+    if (LOGO.has(id)) return `<span class="plat-logo ${cls || ''}"><img src="/static/logos/${id}.svg" alt="" decoding="async"></span>`;
+    return `<span class="plat-logo plat-text ${cls || ''}"><b>${TEXT[id] || id}</b></span>`;
   }
-  root.RGArt = { consoleArt, ids: Object.keys(ART) };
+  root.RGArt = { consoleArt, has: id => LOGO.has(id), ids: [...LOGO] };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RGArt;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -50,6 +50,43 @@ function privacySheet() {
     <div class="alert-btns one"><button data-a="cancel">Cerrar</button></div></div>`, null, { alert: true });
 }
 
+/* ================================================================ paletas de color (como «Color de la app» de RaspiMovie/RaspiMusic; aquí todas gratis)
+   Cambian las variables de color de <html>. La ficha de un juego las cambia solo en su página (manda la portada). */
+// [clave, nombre, tinte, segundo tono, cálido, muy claro, botón 1, botón 2]  (los botones llevan texto blanco: oscuros)
+const ACCENTS = [
+  ['electrico', 'Eléctrico', '#4f8cff', '#8b6cff', '#3fd0ff', '#c6dbff', '#4f8cff', '#8b6cff'],
+  ['neon', 'Neón', '#ff3ec9', '#3fe8ff', '#ffe14d', '#ffc2ee', '#d62aa6', '#1fa9c4'],
+  ['fuego', 'Fuego', '#ff6a3d', '#ff3d6e', '#ffb03d', '#ffd2bf', '#e2582a', '#c42352'],
+  ['bosque', 'Bosque', '#34d399', '#3fa34d', '#b6ff6b', '#c4ffe3', '#0f9a5a', '#1b7a3a'],
+  ['oceano', 'Océano', '#3fa9ff', '#2ee6c8', '#9ad8ff', '#cfeaff', '#1e6fd0', '#12998a'],
+  ['violeta', 'Violeta', '#a78bfa', '#f472b6', '#fbcfe8', '#e9ddff', '#7c3aed', '#be185d'],
+  ['retro', 'Retro', '#ffb703', '#fb5607', '#ffd166', '#ffe9b0', '#c77d00', '#c2410c'],
+  ['mono', 'Monocromo', '#e9eaf0', '#9aa3b8', '#c8cbd6', '#ffffff', '#6b7186', '#343846'],
+];
+const ACCENT_VARS = ['--tint', '--e-tint2', '--e-warm', '--e-soft', '--tint-soft', '--e-glow', '--m1', '--m2', '--m3', '--e-grad', '--e-btn'];
+const accentKey = () => { const k = LS.getItem('rg:accent') || 'electrico'; return ACCENTS.some(a => a[0] === k) ? k : 'electrico'; };
+function applyAccent() {
+  const a = ACCENTS.find(x => x[0] === accentKey()) || ACCENTS[0], r = document.documentElement.style;
+  if (a[0] === 'electrico') { ACCENT_VARS.forEach(k => r.removeProperty(k)); return; }   // el de la casa: lo que dice games.css
+  const [, , t1, t2, warm, soft, b1, b2] = a, hx = RGTint.hexA;
+  const v = {
+    '--tint': t1, '--e-tint2': t2, '--e-warm': warm, '--e-soft': soft, '--tint-soft': hx(t1, .18), '--e-glow': hx(t1, .6),
+    '--m1': hx(t1, .5), '--m2': hx(t2, .5), '--m3': hx(warm, .26),
+    '--e-grad': `linear-gradient(100deg, #fff 0%, ${soft} 24%, ${t1} 52%, ${t2} 78%, ${warm})`,
+    '--e-btn': `linear-gradient(120deg, ${b1}, color-mix(in srgb, ${b1} 50%, ${b2}) 45%, ${b2})`,
+  };
+  for (const k in v) r.setProperty(k, v[k]);
+}
+function accentSheet() {
+  const cur = accentKey();
+  openSheet(`<div class="sgroup"><div class="s-title">Color de la app</div>${ACCENTS.map(([k, n, t1, t2]) => `<button class="item" data-a="acc:${k}"><span class="acc-dot" style="background:linear-gradient(135deg,${t1},${t2})"></span><span class="grow">${esc(n)}</span>${k === cur ? I('check') : ''}</button>`).join('')}</div>` + cancelGroup(), a => {
+    if (!a.startsWith('acc:')) return;
+    LS.setItem('rg:accent', a.slice(4)); applyAccent(); closeSheet(); toast('Color cambiado', 'check');
+    if (typeof widgetsPush === 'function') widgetsPush(true);
+    repaint();
+  });
+}
+
 /* ================================================================ Ajustes */
 function vSettings(_a, _b, view) {
   setHeader(view, tr('Ajustes'));
@@ -63,6 +100,10 @@ function vSettings(_a, _b, view) {
       row('unhide', 'eye', tr('Mostrar juegos ocultos'), meta(nh ? String(nh) : tr('Ninguno'))) +
       row('resetplat', 'swap', tr('Quitar correcciones de consola'), meta(no ? String(no) : tr('Ninguna'))),
       'La consola de cada juego se deduce de su título; si alguno cae en la colección equivocada, cámbialo desde su ficha.') +
+    sec(tr('Apariencia'),
+      row('accent', 'palette', tr('Color de la app'), meta(esc((ACCENTS.find(a => a[0] === accentKey()) || ACCENTS[0])[1])) + chev) +
+      row('widgets', 'grid', tr('Widgets'), chev, '', 'Seguir jugando, juego del día y en juego'),
+      'La ficha de cada juego toma los colores de su carátula.') +
     sec(tr('Apoyar'), row('support', 'heartF', `${tr('Apoyar')} RaspiGames`, chev), 'RaspiGames es gratis y sin anuncios. Una propina ayuda a mantenerla y a que siga mejorando.') +
     sec(tr('Más de RaspiHub'),
       row('raspihub:es.davidsmh.raspimusic,es.davidsmh.vinilo', 'music', 'RaspiMusic', chev, '', 'Tu música de Jellyfin, con el mismo diseño') +
@@ -77,8 +118,9 @@ function vSettings(_a, _b, view) {
       'RaspiGames usa el motor de streaming de Moonlight y funciona con servidores Sunshine y Wolf. No está afiliada a NVIDIA, Moonlight ni Sunshine.') +
     '<div style="height:28px"></div>';
   wireActions(view, {
+    accent: () => accentSheet(), widgets: () => go('#/widgets'),
     stream: () => go('#/streaming'), hosts: () => go('#/hosts'), support: () => supportSheet(), privacy: () => privacySheet(), update: () => NATIVE?.checkUpdate(), tour: () => { haptic(); tour(true); },
-    refreshmeta: () => { META = {}; saveMeta(); toast('Descargando los datos de nuevo…', 'refresh'); scheduleMeta(); repaint(); },
+    refreshmeta: () => { for (const k in META) META[k].t = 0; saveMeta(); toast('Actualizando los datos…', 'refresh'); scheduleMeta(); },   // se conservan los datos actuales mientras se renuevan
     unhide: () => { if (!USER.hidden.length) return toast('No hay juegos ocultos', 'eye'); USER.unhideAll(); toast('Juegos mostrados', 'eye'); repaint(); },
     resetplat: () => { if (!no) return toast('No hay correcciones', 'refresh'); USER.ov = {}; USER.save(); rebuild(); toast('Consolas automáticas de nuevo', 'refresh'); repaint(); },
   });
@@ -219,3 +261,5 @@ function tour(force = false) {
   cardsOverlay('tour', TOUR);
   return true;
 }
+
+applyAccent();   // la paleta elegida, antes de pintar nada

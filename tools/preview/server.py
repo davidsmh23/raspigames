@@ -20,7 +20,7 @@ class H(http.server.SimpleHTTPRequestHandler):
             d = hashlib.md5(p.encode()).digest(); return self.send(png(64, 36, (30 + d[0] // 3, 50 + d[1] // 3, 90 + d[2] // 2)), 'image/png')
         if p.startswith('/__cover/'):
             if 'nocover' in self.headers.get('Referer', ''): self.send_response(404); self.end_headers(); return
-            d = hashlib.md5(p.encode()).digest(); return self.send(png(30, 40, (40 + d[0] // 2, 60 + d[1] // 2, 110 + d[2] // 2)), 'image/png')
+            d = hashlib.md5(p.encode()).digest(); w, h = [(30, 40), (30, 45), (40, 40), (48, 27)][d[3] % 4]; return self.send(png(w, h, (40 + d[0] // 2, 60 + d[1] // 2, 110 + d[2] // 2)), 'image/png')   # proporciones variadas: 3:4, 2:3, 1:1 y 16:9
         if p in ('/', '/index.html'):
             html = open(os.path.join(ROOT, 'index.html'), 'rb').read().replace(b'<script src="/static/lib.js">', b'<script src="/__mock.js"></script><script src="/static/lib.js">')
             return self.send(html, 'text/html')

@@ -211,6 +211,20 @@
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />
             <meta-data android:name="WindowManagerPreference:FreeformWindowOrientation" android:value="landscape" />
         </activity>
+
+        <!-- Widgets de la pantalla de inicio (Widgets.java; datos: setWidgetData desde la web) -->
+        <receiver android:name="es.davidsmh.raspigames.Widgets$ContinueWidget" android:exported="true" android:label="@string/gw_continue_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/gw_continue_info" />
+        </receiver>
+        <receiver android:name="es.davidsmh.raspigames.Widgets$DailyWidget" android:exported="true" android:label="@string/gw_daily_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/gw_daily_info" />
+        </receiver>
+        <receiver android:name="es.davidsmh.raspigames.Widgets$RunningWidget" android:exported="true" android:label="@string/gw_running_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/gw_running_info" />
+        </receiver>
     </application>
 
 </manifest>

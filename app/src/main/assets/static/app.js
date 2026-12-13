@@ -61,6 +61,7 @@ const I = (() => {
     eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.3 6.3A17 17 0 0 0 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1"/>',
     swap: '<path d="M5 8h13m0 0-3-3m3 3-3 3M19 16H6m0 0 3-3m-3 3 3 3"/>',
     code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
+    palette: '<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10.5" r="1.1"/><circle cx="12" cy="7.6" r="1.1"/><circle cx="15.6" cy="10.5" r="1.1"/><path d="M12 21a2.4 2.4 0 0 1 0-4.8h1.4a2 2 0 0 0 0-4"/>',
     music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
     film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
@@ -342,13 +343,16 @@ function nativeGet(url) {
   });
 }
 const HOST_LAST = {};
-/** Espacia las peticiones por servidor (Wikipedia pide ir despacio y responde 429 si no). */
+let WIKI_GAP = 700;   // ms entre peticiones a Wikipedia; sube solo si responde 429
+/** Espacia las peticiones por servidor (Steam aguanta más; Wikipedia pide ir despacio y responde 429 si no). Servidores distintos van en paralelo. */
 /* window.__RG_FAST solo lo pone el entorno de pruebas (tools/preview/mock.js) */
 async function politeGet(url) {
-  const h = new URL(url).host, gap = window.__RG_FAST ? 5 : /wikipedia/.test(h) ? 1300 : 500, wait = Math.max(0, (HOST_LAST[h] || 0) + gap - Date.now());
+  const h = new URL(url).host, wiki = /wikipedia/.test(h), gap = window.__RG_FAST ? 5 : wiki ? WIKI_GAP : 250, wait = Math.max(0, (HOST_LAST[h] || 0) + gap - Date.now());
   HOST_LAST[h] = Date.now() + wait;
   if (wait) await sleep(wait);
-  return nativeGet(url);
+  const r = await nativeGet(url);
+  if (r.status === 429 && wiki) WIKI_GAP = Math.min(3000, Math.round(WIKI_GAP * 1.6));   // me pasé de velocidad: más despacio la próxima vez
+  return r;
 }
 const ENR = { queue: [], on: false, pausedUntil: 0 };
 const wantMeta = g => { const m = META[g.key]; if (!m) return true; const age = (Date.now() - (m.t || 0)) / 864e5; return m.none ? age > META_NONE_DAYS : age > META_OK_DAYS; };
@@ -359,24 +363,30 @@ function enrich(list, front) {
   ENR.queue = front ? [...add, ...ENR.queue.filter(x => !add.some(a => a.key === x.key))] : [...ENR.queue, ...add.filter(g => !ENR.queue.some(x => x.key === g.key))];
   runEnrich();
 }
+/** Tres búsquedas a la vez (los juegos de PC van a Steam y los de consola a Wikipedia, cada servidor con su ritmo). */
 async function runEnrich() {
   if (ENR.on || !NATIVE?.http) return;
   ENR.on = true; let sinceRepaint = 0;
-  while (ENR.queue.length) {
-    const wait = ENR.pausedUntil - Date.now(); if (wait > 0) await sleep(wait);
-    const g = ENR.queue.shift();
-    try {
-      const m = await RGMeta.lookup(g, politeGet);
-      META[g.key] = m ? { ...m, t: Date.now() } : { none: 1, t: Date.now() };
-      saveMeta();
-      if (m || ++sinceRepaint >= 8) { sinceRepaint = 0; repaintMeta(); }
-    } catch (e) {
-      if (e instanceof RGMeta.LimitError) { ENR.queue.unshift(g); ENR.pausedUntil = Date.now() + 75000; }   // límite o sin red: no es «no encontrado»; se reintenta
-      else { console.error(e); META[g.key] = { none: 1, t: Date.now() }; }
+  const worker = async () => {
+    while (ENR.queue.length) {
+      const wait = ENR.pausedUntil - Date.now(); if (wait > 0) await sleep(wait);
+      const g = ENR.queue.shift(); if (!g) break;
+      try {
+        const m = await RGMeta.lookup(g, politeGet), old = META[g.key];
+        if (m) META[g.key] = { ...m, t: Date.now() };
+        else if (old && !old.none) META[g.key] = { ...old, t: Date.now() };   // al refrescar, un «no encontrado» no borra lo que ya había
+        else META[g.key] = { none: 1, t: Date.now() };
+        saveMeta();
+        if (m || ++sinceRepaint >= 8) { sinceRepaint = 0; repaintMeta(); }
+      } catch (e) {
+        if (e instanceof RGMeta.LimitError) { ENR.queue.unshift(g); ENR.pausedUntil = Date.now() + 45000; }   // límite o sin red: no es «no encontrado»; se reintenta
+        else { console.error(e); META[g.key] = { none: 1, t: Date.now() }; }
+      }
     }
-    await sleep(250);
-  }
+  };
+  await Promise.all([worker(), worker(), worker()]);
   ENR.on = false;
+  if (ENR.queue.length) runEnrich();   // algo entró justo al acabar
 }
 let schedT = 0;
 /** Orden de los datos: lo que se ve primero (juego del día, en marcha, recientes, favoritos) y luego el resto. */
@@ -417,7 +427,7 @@ const topPage = (t = curTab) => STACKS[t][STACKS[t].length - 1];
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const settle = (p, ms) => Promise.race([p, sleep(ms)]);
 const queueNav = fn => (busy = busy.then(fn).catch(e => console.error(e)));
-const NO_DOCK = /^#\/(pick|settings|streaming)\b/;   // el dock se esconde en Ajustes y sus páginas, como en RaspiMovie
+const NO_DOCK = /^#\/(pick|settings|streaming|widgets)\b/;   // el dock se esconde en Ajustes y sus páginas, como en RaspiMovie
 function syncNoDock(h = topPage()?.hash || location.hash) { document.body.classList.toggle('no-dock', NO_DOCK.test(h || '')); }
 
 function renderNav() {
@@ -446,17 +456,62 @@ function setTab(id) {
 function go(h) { if (location.hash === h) queueNav(onHash); else location.hash = h; }
 window.addEventListener('hashchange', () => { if (!afterPop) queueNav(onHash); });
 
+/* ---- repintado sin parpadeos: en vez de sustituir todo el contenido de la página (imágenes que vuelven a cargar, animaciones que reinician, scroll que salta),
+   se compara el HTML nuevo con el DOM y solo se tocan los nodos que cambiaron. Se usa al repintar la página visible (datos nuevos, equipos, colecciones). ---- */
+const KEEP_CLASSES = new Set(['in', 'ok', 'bad', 'run', 'tinted', 'off', 'solid', 'moving', 'e-page']);   // las pone el código (animaciones, estado): el HTML nuevo no las trae
+function syncAttrs(a, b) {
+  for (const at of [...a.attributes]) if (!b.hasAttribute(at.name) && !(at.name === 'class')) a.removeAttribute(at.name);
+  for (const at of b.attributes) {
+    if (at.name === 'class') {
+      const keep = [...a.classList].filter(c => KEEP_CLASSES.has(c)), want = at.value.split(/\s+/).filter(Boolean);
+      const next = [...new Set([...want, ...keep])].join(' ');
+      if (a.getAttribute('class') !== next) a.setAttribute('class', next);
+    } else if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+  }
+  if (!b.hasAttribute('class') && a.hasAttribute('class')) { const keep = [...a.classList].filter(c => KEEP_CLASSES.has(c)).join(' '); if (keep) a.setAttribute('class', keep); else a.removeAttribute('class'); }
+}
+function patchNode(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return false;
+  if (a.nodeType === 3 || a.nodeType === 8) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return true; }
+  if (a.nodeType !== 1) return false;
+  syncAttrs(a, b);
+  if (a.nodeName === 'IMG' || a.nodeName === 'INPUT') return true;   // sin hijos: solo los atributos
+  patchChildren(a, b);
+  return true;
+}
+/** Clave de un nodo para emparejarlo entre el DOM actual y el nuevo (data-sec en las secciones del Inicio, id): si aparece o desaparece una sección,
+    las demás se conservan en vez de sustituirse por posición. Sin clave: por orden entre los que no la tienen. */
+const keyOf = n => n.nodeType === 1 ? (n.getAttribute('data-sec') || n.id || '') : '';
+function patchChildren(a, b) {
+  const old = [...a.childNodes], neu = [...b.childNodes], byKey = new Map();
+  for (const o of old) { const k = keyOf(o); if (k) byKey.set(k, o); }
+  let oi = 0;
+  const nextPlain = () => { while (oi < old.length && keyOf(old[oi])) oi++; return old[oi++]; };
+  const result = [];
+  for (const y of neu) {
+    const k = keyOf(y);
+    let x = k ? byKey.get(k) : nextPlain();
+    if (x && byKey.delete && k) byKey.delete(k);
+    if (x && patchNode(x, y)) result.push(x); else result.push(y);
+  }
+  result.forEach((n, i) => { if (a.childNodes[i] !== n) a.insertBefore(n, a.childNodes[i] || null); });
+  while (a.childNodes.length > result.length) a.lastChild.remove();
+}
+function morphInto(el, html) { const tmp = document.createElement('div'); tmp.innerHTML = html; patchChildren(el, tmp); }
+const NAT_HTML = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+
 function makePage(hash, tab) {
   const el = document.createElement('section');
   el.className = 'page off';
   el.innerHTML = '<header class="pnav"><div class="nav-left"></div><div class="nav-title"></div><div class="nav-right"></div></header><div class="pbody"></div>';
   const pg = { hash, tab, el, nav: el.firstElementChild, body: el.lastElementChild, title: '', scroll: 0, lastY: 0, _actions: {} };
   el._pg = pg; pg.body._page = pg;
+  Object.defineProperty(pg.body, 'innerHTML', { configurable: true, get() { return NAT_HTML.get.call(this); }, set(v) { if (pg._morph && this.firstChild) morphInto(this, v); else NAT_HTML.set.call(this, v); } });
   el.addEventListener('scroll', () => { if (!pg.tick) { pg.tick = true; requestAnimationFrame(() => { pg.tick = false; onPageScroll(pg); }); } }, { passive: true });
   STACK_EL.appendChild(el);
   return pg;
 }
-const VIEWS = () => ({ home: vHome, collections: vCollections, collection: vCollection, pick: vPick, hosts: vHosts, host: vHost, game: vGame, search: vSearch, settings: vSettings, streaming: vStreaming, genre: vGenre, decade: vDecade, list: vList });
+const VIEWS = () => ({ home: vHome, collections: vCollections, collection: vCollection, pick: vPick, hosts: vHosts, host: vHost, game: vGame, search: vSearch, settings: vSettings, streaming: vStreaming, widgets: vWidgets, genre: vGenre, decade: vDecade, list: vList });
 async function renderPage(pg) {
   const [, sec = 'home', a, b] = pg.hash.split('/');
   pg._actions = {}; pg.refresh = null; pg.stale = false;
@@ -469,7 +524,8 @@ function staleOthers() { for (const pg of Object.values(STACKS).flat()) if (pg !
 function refreshPage(pg) {
   if (pg.refresh) return pg.refresh();
   const y = pg.el.scrollTop;
-  return renderPage(pg).then(() => { pg.el.scrollTop = y; });
+  pg._morph = true;   // repintar por diferencias: nada parpadea ni salta
+  return renderPage(pg).then(() => { pg._morph = false; pg.el.scrollTop = y; }, e => { pg._morph = false; throw e; });
 }
 /** Los datos cambiaron (equipos, juegos, colecciones): se repinta la página visible; las demás, al volver a ellas. */
 let repaintT = 0;
@@ -477,6 +533,7 @@ function repaint() {
   clearTimeout(repaintT);
   repaintT = setTimeout(() => {
     for (const pg of Object.values(STACKS).flat()) { if (!pg.el.isConnected) continue; if (pg === topPage()) refreshPage(pg); else pg.stale = true; }
+    if (typeof widgetsPush === 'function') widgetsPush();   // los widgets de la pantalla de inicio, al día con lo que cambió
   }, 120);
 }
 
@@ -574,10 +631,15 @@ function setHeader(view, title, { right = avatarBtn() } = {}) {
 }
 function dockMin(on) { const d = $('#dock'); if (d.classList.contains('min') === on) return; d.classList.toggle('min', on); }
 function onPageScroll(pg, reset) {
+  if (pg.el.classList.contains('off')) return;   // oculta (otra pestaña o página detrás): no hay geometría válida
   if (reset && pg === topPage()) syncNoDock(pg.hash);
   const el = pg.el, y = el.scrollTop;
-  if (pg._tTop == null || reset) { const t = pg.body.querySelector('.lt h1, .e-title'); pg._tTop = t ? t.offsetTop + t.offsetHeight - pg.nav.offsetHeight : 4; }
-  const solid = y > pg._tTop;
+  // El título pequeño de la barra solo sale cuando el título grande ya pasó por debajo de la barra, y nunca arriba del todo. Se mide en vivo
+  // (no con medidas guardadas: si se tomaban con la página oculta quedaban en 0 y la barra salía sólida con el scroll en 0).
+  const t = pg.body.querySelector('.lt h1, .e-title, .d-title, .col-t');
+  let solid = y > 2;
+  if (solid && t) solid = t.getBoundingClientRect().bottom < pg.nav.getBoundingClientRect().bottom + 2;
+  else if (solid) solid = y > 4;
   if (solid !== pg._solid) { pg._solid = solid; pg.nav.classList.toggle('solid', solid); }
   if (pg !== topPage()) return;
   if (reset === true) { dockMin(false); pg.lastY = y; return; }
@@ -603,9 +665,12 @@ const rankHost = h => !h ? 9 : h.state === 'online' ? 0 : h.state === 'unknown' 
 function bestSource(g) {
   return g.sources.map(s => ({ s, h: HOSTS.get(s.uuid) })).sort((a, b) => rankHost(a.h) - rankHost(b.h))[0] || null;
 }
-function cover(g) {
-  const b = bestSource(g);
-  return b ? `<img class="cv" src="/__cover/${enc(b.s.uuid)}/${b.s.id}" alt="" loading="lazy" decoding="async">` : '';
+/** Carátula del juego. Por defecto dos capas: su copia atenuada rellenando la tarjeta y la carátula a todo el ancho encima (no se recorta por los lados).
+    plain = una sola imagen que rellena su hueco (miniaturas, portada del Inicio…). */
+function cover(g, plain) {
+  const b = bestSource(g); if (!b) return '';
+  const u = `/__cover/${enc(b.s.uuid)}/${b.s.id}`;
+  return plain ? `<img class="cv" src="${u}" alt="" loading="lazy" decoding="async">` : `<img class="cv-bg" src="${u}" alt="" loading="lazy" decoding="async"><img class="cv" src="${u}" alt="" loading="lazy" decoding="async">`;
 }
 const art = (g, inner = '') => { const c = L.platformOf(g.platform).c; return `<span class="g-art" style="--ga:${c[0]};--gb:${c[1]}" data-i="${esc(L.initials(g.name))}">${cover(g)}${inner}</span>`; };
 const isRunning = g => g.sources.some(s => { const h = HOSTS.get(s.uuid); return h && h.running && h.running === s.id; });
@@ -630,7 +695,7 @@ function vPick(id, _b, view) {
   view.innerHTML = `<div class="lt"><h1>Elegir juegos</h1></div><div class="searchfield">${I('search')}<input id="pk-q" type="search" placeholder="Buscar juegos" autocomplete="off" autocapitalize="none" spellcheck="false"></div><div id="pk-list"></div>`;
   const draw = () => {
     const q = $('#pk-q').value, list = q ? L.search(games(), q) : games();
-    $('#pk-list').innerHTML = list.map(g => { const c = L.platformOf(g.platform).c; return `<button class="pk-row${USER.inCollection(id, g.key) ? ' on' : ''}" data-k="${esc(g.key)}"><span class="pk-th" style="--ga:${c[0]};--gb:${c[1]}">${cover(g)}</span><span class="pk-tx"><b>${esc(g.name)}</b><em>${esc(g.sub || L.platformOf(g.platform).name)}</em></span><span class="selck">${I('check')}</span></button>`; }).join('') || emptyBox('search', 'Sin resultados', 'Prueba con otro nombre.');
+    $('#pk-list').innerHTML = list.map(g => { const c = L.platformOf(g.platform).c; return `<button class="pk-row${USER.inCollection(id, g.key) ? ' on' : ''}" data-k="${esc(g.key)}"><span class="pk-th" style="--ga:${c[0]};--gb:${c[1]}">${cover(g, true)}</span><span class="pk-tx"><b>${esc(g.name)}</b><em>${esc(g.sub || L.platformOf(g.platform).name)}</em></span><span class="selck">${I('check')}</span></button>`; }).join('') || emptyBox('search', 'Sin resultados', 'Prueba con otro nombre.');
   };
   view._page.refresh = draw;
   $('#pk-q').addEventListener('input', draw);
@@ -794,7 +859,13 @@ function wire() {
   window.visualViewport?.addEventListener('resize', () => { $('#dock').style.display = visualViewport.height < innerHeight * .75 ? 'none' : ''; });
   addEventListener('resize', () => setTab(curTab));
   // una carátula que no carga (equipo apagado, juego sin imagen) nunca deja un hueco roto: se ve el degradado con las iniciales
-  document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG') t.classList.add('bad'); }, true);
+  document.addEventListener('error', e => {
+    const t = e.target; if (!t || t.tagName !== 'IMG') return;
+    if (t.dataset.alt && !t.dataset.tried) { t.dataset.tried = '1'; t.src = t.dataset.alt; return; }   // imagen alternativa (p. ej. captura si no hay portada panorámica)
+    t.classList.add('bad');
+  }, true);
+  document.addEventListener('load', e => { const t = e.target; if (t && t.classList && t.classList.contains('m-logo')) t.classList.add('ok'); }, true);   // el logo del juego sustituye al título
+  window.__openLink = h => { try { if (typeof h === 'string' && h.startsWith('#/') && h.length < 400) go(h); } catch { /* */ } };   // los widgets abren una ficha por aquí
   document.addEventListener('touchstart', () => {}, { passive: true });
   document.addEventListener('dragstart', e => e.preventDefault());
 }

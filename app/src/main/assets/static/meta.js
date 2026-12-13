@@ -100,33 +100,37 @@
       genres: genresIn((d.genres || []).map(g => g.description).join(' , '), 4),
       dev: (d.developers || []).slice(0, 2).join(', '), pub: (d.publishers || []).slice(0, 2).join(', '),
       rating: d.metacritic && d.metacritic.score ? d.metacritic.score : 0,
-      hero: shots.length ? shots[0].f : (d.background_raw || d.header_image || ''), header: d.header_image || '', shots,
+      // imágenes oficiales de la biblioteca de Steam: panorámica (hero) y logo del título; si no existen (juegos antiguos) la web usa hero2 (una captura)
+      hero: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_hero.jpg`, hero2: shots.length ? shots[0].f : (d.background_raw || d.header_image || ''),
+      logo: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/logo.png`, header: d.header_image || '', shots,
     };
   }
 
   /* ---------- Wikipedia ---------- */
-  const wikiSearchUrl = (lang, title, platform) => `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=4&srsearch=${enc(`${title.replace(/ - /g, ': ')} ${lang === 'es' ? 'videojuego' : 'video game'} ${platform || ''}`.trim())}`;
-  const wikiSummaryUrl = (lang, page) => `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${enc(String(page).replace(/ /g, '_'))}`;
+  /** UNA petición por idioma: búsqueda + extracto + descripción + imagen de las 4 mejores páginas (antes, una búsqueda y un resumen por candidato). */
+  const wikiUrl = (lang, title, platform) => `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=4&gsrsearch=${enc(`${title.replace(/ - /g, ': ')} ${lang === 'es' ? 'videojuego' : 'video game'} ${platform || ''}`.trim())}`
+    + `&prop=${enc('extracts|description|pageimages|info')}&exintro=1&explaintext=1&exsentences=5&exlimit=4&piprop=original&pilimit=4&inprop=url`;
   const isGamePage = s => /videojuego|video ?game|juego de|game/i.test(`${s.description || ''} ${(s.extract || '').slice(0, 220)}`);
-  /** Títulos de página candidatos, del más al menos parecido (la búsqueda de Wikipedia a veces trae primero otra cosa). */
-  function wikiCandidates(json, title) {
-    const hits = (json && json.query && json.query.search) || [];
-    return hits.map(h => ({ page: h.title, s: sim(title, h.title) })).filter(h => h.s >= .6).sort((a, b) => b.s - a.s).slice(0, 2).map(h => h.page);
-  }
-  function parseWiki(sum, lang) {
-    if (!sum || !isGamePage(sum) || !sum.extract) return null;
-    const ex = plain(sum.extract);
+  function parseWiki(page, lang) {
+    if (!page || !isGamePage(page) || !page.extract) return null;
+    const ex = plain(page.extract);
     const who = re => { const m = ex.match(re); return m ? m[1].replace(/^(la |el |los |las |the )?(filial|empresa|compañía|estudio|studio|company|subsidiary) /i, '').replace(/\s+(en colaboraci[oó]n|in collaboration).*$/i, '').trim() : ''; };
     const STOPW = '(?: y | and | para | for | con | with | en | in | bajo | exclusivamente |,|;|\\.|$)';
     const dev = who(new RegExp('(?:desarrollado|developed)(?: y publicado| and published)? (?:por|by) ([^.,;()]+?)' + STOPW, 'i'));
-    const pub = who(new RegExp('(?:publicado|published|distribuido)(?: y desarrollado)? (?:por|by) ([^.,;()]+?)' + STOPW, 'i')) || (/(?:desarrollado|developed) y publicado|developed and published/i.test(ex) ? dev : '');
+    let pub = who(new RegExp('(?:publicado|published|distribuido)(?: y desarrollado)? (?:por|by) ([^.,;()]+?)' + STOPW, 'i')) || (/(?:desarrollado|developed) y publicado|developed and published/i.test(ex) ? dev : '');
+    if (/^(them|él|ellos|himself|themselves)$/i.test(pub)) pub = '';
     return {
-      src: lang === 'es' ? 'Wikipedia' : 'Wikipedia (en)', url: sum.content_urls && sum.content_urls.desktop && sum.content_urls.desktop.page || '',
-      desc: trim(ex, 520), year: yearIn(sum.description) || yearIn(ex.slice(0, 400)),
-      genres: genresIn(`${sum.description || ''} ${ex.slice(0, 260)}`, 3),
-      dev, pub, rating: 0,
-      hero: '', header: '', shots: [], art: (sum.originalimage && sum.originalimage.source) || (sum.thumbnail && sum.thumbnail.source) || '',
+      src: lang === 'es' ? 'Wikipedia' : 'Wikipedia (en)', url: page.fullurl || '',
+      desc: trim(ex, 520), year: yearIn(page.description) || yearIn(ex.slice(0, 400)),
+      genres: genresIn(`${page.description || ''} ${ex.slice(0, 260)}`, 3),
+      dev, pub, rating: 0, hero: '', header: '', shots: [], art: (page.original && page.original.source) || '',
     };
+  }
+  /** De la respuesta de wikiUrl: la página que más se parece al título y es un videojuego (null si ninguna). */
+  function pickWiki(json, title, lang) {
+    const pages = Object.values((json && json.query && json.query.pages) || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+    for (const p of pages) if (sim(title, p.title) >= .6) { const m = parseWiki(p, lang); if (m) return m; }
+    return null;
   }
 
   /** El servicio no pudo contestar (límite de peticiones, sin red): hay que reintentar más tarde, NO dar el juego por «no encontrado». */
@@ -148,12 +152,12 @@
       if (found) { const m = parseSteam(await get(steamDetailsUrl(found.id)), found.id); if (m && (m.desc || m.genres.length)) return m; }
     }
     for (const lang of ['es', 'en']) {
-      const pages = wikiCandidates(await get(wikiSearchUrl(lang, title, pid === 'pc' || pid === 'windows' ? '' : plat.name)), title);
-      for (const p of pages) { const m = parseWiki(await get(wikiSummaryUrl(lang, p)), lang); if (m) return m; }
+      const m = pickWiki(await get(wikiUrl(lang, title, pid === 'pc' || pid === 'windows' ? '' : plat.name)), title, lang);
+      if (m) return m;
     }
     return null;
   }
 
-  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiSearchUrl, wikiSummaryUrl, wikiCandidates, parseWiki, lookup, LimitError, GENRES };
+  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, pickWiki, parseWiki, lookup, LimitError, GENRES };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RGMeta;
 })(typeof window !== 'undefined' ? window : globalThis);

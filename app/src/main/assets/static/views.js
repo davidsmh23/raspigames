@@ -55,7 +55,7 @@ function runningGames() {
   for (const h of HOSTS.values()) if (h.running) { const name = appNameOf(h.uuid, h.running), g = name ? LIB.get(L.keyOf(name)) : null; out.push({ h, g, name: g ? g.name : (name || 'Un juego') }); }
   return out;
 }
-const runBarHtml = r => `<div class="run-bar" role="group" aria-label="Juego en marcha"><span class="run-art">${r.g ? art(r.g) : `<span class="g-art" data-i="▶"></span>`}</span>
+const runBarHtml = r => `<div class="run-bar" data-sec="run-${esc(r.h.uuid)}" role="group" aria-label="Juego en marcha"><span class="run-art">${r.g ? art(r.g) : `<span class="g-art" data-i="▶"></span>`}</span>
   <span class="run-tx"><small><i class="run-dot"></i>En juego · ${esc(hostName(r.h))}</small><b>${esc(r.name)}</b></span>
   <button class="run-btn go" data-a="runcont" data-u="${esc(r.h.uuid)}" aria-label="Continuar">${I('play')}</button>
   <button class="run-btn end" data-a="runend" data-u="${esc(r.h.uuid)}" aria-label="Terminar">${I('stop')}</button></div>`;
@@ -107,28 +107,30 @@ function vHome(_a, _b, view) {
   setHeader(view, tr('Inicio'));
   const hs = [...HOSTS.values()], D = homeData(), daily = dailyPick(), runs = runningGames();
   const online = hs.filter(h => h.state === 'online').length;
-  const greet = `<h1 class="e-title">${words(greetWord())}</h1>`;
-  const sec = (title, body, { more = '', eyebrow = '', cls = '' } = {}) => body ? `<section class="e-sec e-rv ${cls}">${eHead(title, more, eyebrow)}${body}</section>` : '';
+  const sec = (title, body, { more = '', eyebrow = '', cls = '' } = {}) => body ? `<section class="e-sec e-rv ${cls}" data-sec="s-${esc(title)}">${eHead(title, more, eyebrow)}${body}</section>` : '';
   const link = (kind, n) => D[kind] && D[kind].length > n ? `<a class="e-link" href="#/list/${kind}">Ver todo</a>` : '';
 
   // 1) barra de «en juego»: continuar o terminar (solo iconos)
   const runHtml = runs.map(runBarHtml).join('');
 
-  // 2) portada: el juego del día a sangre (su captura si hay datos; si no, la carátula), con el saludo en grande
+  // 2) portada: el juego del día a sangre (su imagen panorámica si hay datos; si no, la carátula) con su título grande y de colores (como el logo de
+  // la película destacada de RaspiMovie): el logo del juego si lo tiene y, si no, el nombre con los colores de su carátula. Sin saludo.
   let hero;
   if (daily) {
-    const m = metaOf(daily), pl = L.platformOf(daily.platform), c = pl.c;
-    const img = m?.hero ? `<img src="${esc(m.hero)}" alt="" onerror="this.remove()">` : cover(daily).replace('class="cv"', 'class="cv cover-bg"');
+    const m = metaOf(daily), pl = L.platformOf(daily.platform), c = pl.c, pal = TINTS.get(daily.key) || platPalette(daily);
+    const img = m?.hero ? `<img src="${esc(m.hero)}" ${m.hero2 ? `data-alt="${esc(m.hero2)}" ` : ''}alt="">` : cover(daily, true).replace('class="cv"', 'class="cv cover-bg"');
     const meta = [m?.year, (m?.genres || []).slice(0, 2).join(', '), esc(pl.name), m?.rating ? `<span class="star">★ ${(m.rating / 10).toFixed(1)}</span>` : ''].filter(Boolean);
-    hero = `<section class="m-hero g-hero${m?.hero ? '' : ' nocap'}" style="--ga:${c[0]};--gb:${c[1]}"><div class="m-hero-bg">${img}</div><div class="m-hero-sh"></div>
-      <div class="m-hero-greet">${greet}</div><div class="m-hero-fill"></div>
-      <div class="m-hero-in"><span class="e-eyebrow e-in" style="--d:0">Juego del día</span><h2 class="e-title m-ft">${words(daily.name)}</h2>
+    const tv = RGTint.vars(pal), accent = ['--tint', '--e-tint2', '--e-warm', '--e-soft', '--tint-soft', '--e-glow', '--m1', '--m2', '--m3', '--e-grad', '--e-btn'].map(k => `${k}:${tv[k]}`).join(';');
+    hero = `<section class="m-hero g-hero${m?.hero ? '' : ' nocap'}" data-sec="hero" data-k="${esc(daily.key)}" style="--ga:${c[0]};--gb:${c[1]};${accent}"><div class="m-hero-bg">${img}</div><div class="m-hero-sh"></div>
+      <div class="m-hero-fill"></div>
+      <div class="m-hero-in"><span class="e-eyebrow e-in" style="--d:0">Juego del día</span>
+      ${m?.logo ? `<img class="m-logo e-in" style="--d:2" src="${esc(m.logo)}" alt="${esc(daily.name)}">` : ''}<h2 class="e-title m-ft g-title"><span class="e-grad">${words(daily.name)}</span></h2>
       <div class="m-meta e-in" style="--d:3">${meta.map(x => `<span>${x}</span>`).join('<i class="dot"></i>')}</div>
       <div class="e-chips e-in" style="--d:5"><button class="e-chip solid" data-a="featplay">${I('play')}Jugar</button><a class="e-chip" href="${gameHref(daily)}">${I('info')}Más información</a></div></div></section>`;
-  } else hero = `<section class="e-hero m-greet"><div class="e-mesh" aria-hidden="true"><i></i><i></i><i></i></div><div class="e-hero-in">${greet}<p class="hero-sub">${esc(hs.length ? `${plural(hs.length, 'equipo', 'equipos')}${online ? ` · ${online} en línea` : ''}` : 'Tus juegos, en cualquier pantalla')}</p></div></section>`;
+  } else hero = `<section class="e-hero m-greet" data-sec="hero"><div class="e-mesh" aria-hidden="true"><i></i><i></i><i></i></div><div class="e-hero-in"><h1 class="e-title"><span class="e-grad">${words('RaspiGames')}</span></h1><p class="hero-sub">${esc(hs.length ? `${plural(hs.length, 'equipo', 'equipos')}${online ? ` · ${online} en línea` : ''}` : 'Tus juegos, en cualquier pantalla')}</p></div></section>`;
 
   // 3) avisos: equipos sin emparejar
-  const attention = hs.filter(x => x.state === 'online' && !isPaired(x)).map(x => `<div class="h-list" style="padding-top:0"><button class="h-card" data-a="pair" data-u="${esc(x.uuid)}"><div class="h-top"><span class="h-ic">${I('monitor')}</span><span class="h-tx"><b><span>Empareja ${esc(hostName(x))}</span></b><small>Toca para empezar: necesita un PIN</small></span>${I('chevR')}</div></button></div>`).join('');
+  const attention = hs.filter(x => x.state === 'online' && !isPaired(x)).map(x => `<div class="h-list" data-sec="att-${esc(x.uuid)}" style="padding-top:0"><button class="h-card" data-a="pair" data-u="${esc(x.uuid)}"><div class="h-top"><span class="h-ic">${I('monitor')}</span><span class="h-tx"><b><span>Empareja ${esc(hostName(x))}</span></b><small>Toca para empezar: necesita un PIN</small></span>${I('chevR')}</div></button></div>`).join('');
 
   let body = '';
   if (!hs.length) body = emptyBox('monitor', 'Añade tu primer equipo', 'Escribe la IP del PC con Sunshine o Wolf y tus juegos aparecerán aquí, ordenados por consola.', `<button class="pill solid" data-a="add">${I('plus')}Añadir equipo</button>`);
@@ -136,17 +138,17 @@ function vHome(_a, _b, view) {
   else {
     body += sec('Seguir jugando', D.rec.length ? `<div class="hscroll g e-st">${D.rec.map(gameCard).join('')}</div>` : '');
     body += sec('Para esta noche', D.tonight.length >= 2 ? `<div class="e-snap e-st">${D.tonight.slice(0, 8).map(bigCard).join('')}</div>` : '', { eyebrow: 'Hecho para ti', more: link('tonight', 8) });
-    if (D.gs.length >= 4) body += `<section class="e-sec e-rv"><button class="g-surprise" data-a="surprise"><span class="g-surprise-ic">${I('dice')}</span><span class="g-surprise-t"><small>Sorpréndeme</small><b>¿No sabes a qué jugar?</b><em>Deja que elija por ti</em></span>${I('chevR')}</button></section>`;
+    if (D.gs.length >= 4) body += `<section class="e-sec e-rv" data-sec="surprise"><button class="g-surprise" data-a="surprise"><span class="g-surprise-ic">${I('dice')}</span><span class="g-surprise-t"><small>Sorpréndeme</small><b>¿No sabes a qué jugar?</b><em>Deja que elija por ti</em></span>${I('chevR')}</button></section>`;
     body += sec('Joyas por descubrir', D.gems.length >= 4 ? `<div class="hscroll g e-st">${D.gems.slice(0, 14).map(gameCard).join('')}</div>` : '', { eyebrow: 'Muy valorados y sin jugar', more: link('gems', 14) });
     body += sec(`Porque jugaste «${D.last ? D.last.name : ''}»`, D.last && similarTo(D.last).length >= 3 ? `<div class="hscroll g e-st">${similarTo(D.last).map(gameCard).join('')}</div>` : '');
     body += sec('Recién llegados', D.fresh.length >= 1 ? `<div class="hscroll g e-st">${D.fresh.map(gameCard).join('')}</div>` : '', { eyebrow: 'Novedades en tu biblioteca' });
     body += sec('Tus favoritos', D.favs.length >= 2 ? `<div class="hscroll g e-st">${D.favs.slice(0, 14).map(gameCard).join('')}</div>` : '', { more: `<a class="e-link" href="#/collection/fav">Ver todo</a>` });
     body += sec('¿Qué te apetece?', D.genres.length >= 3 ? `<div class="e-bento e-st">${D.genres.map((g, k) => `<a class="e-vibe${k === 0 || (k === D.genres.length - 1 && D.genres.length % 2 === 0) ? ' wide' : ''}" href="#/genre/${enc(g.name)}" style="--a:${g.c[0]};--b:${g.c[1]}">
       <span class="e-vibe-ic">${I(GENRE_ICONS[g.name] || 'controller')}</span><b>${esc(g.name)}</b><em>${plural(g.n, 'juego', 'juegos')}</em>
-      <span class="e-stack">${g.art.map(x => cover(x).replace('class="cv"', 'class="cv" style="height:57px;width:38px;object-fit:cover"')).join('')}</span></a>`).join('')}</div>` : '', { eyebrow: 'Géneros' });
-    body += sec('Viaje en el tiempo', D.decades.length >= 2 ? `<div class="e-row e-decs e-st">${D.decades.map(d => `<a class="e-dec" href="#/decade/${d.d}" style="--h:${d.h}">${d.cover ? cover(d.cover) : ''}<span class="e-dec-sh"></span><b>${d.d >= 2000 ? d.d : "'" + String(d.d).slice(2)}<small>s</small></b><em>${plural(d.n, 'juego', 'juegos')}</em></a>`).join('')}</div>` : '', { eyebrow: 'Décadas' });
+      <span class="e-stack">${g.art.map(x => cover(x, true).replace('class="cv"', 'class="cv" style="height:57px;width:38px;object-fit:cover"')).join('')}</span></a>`).join('')}</div>` : '', { eyebrow: 'Géneros' });
+    body += sec('Viaje en el tiempo', D.decades.length >= 2 ? `<div class="e-row e-decs e-st">${D.decades.map(d => `<a class="e-dec" href="#/decade/${d.d}" style="--h:${d.h}">${d.cover ? cover(d.cover, true) : ''}<span class="e-dec-sh"></span><b>${d.d >= 2000 ? d.d : "'" + String(d.d).slice(2)}<small>s</small></b><em>${plural(d.n, 'juego', 'juegos')}</em></a>`).join('')}</div>` : '', { eyebrow: 'Décadas' });
     body += sec('Por consola', D.consoles.length >= 2 ? `<div class="hscroll con-row e-st">${D.consoles.map(consoleChip).join('')}</div>` : '', { more: `<a class="e-link" href="#/collections">Ver todo</a>` });
-    body += `<section class="e-sec e-rv"><div class="e-stats e-st"><div><b class="e-grad">${D.gs.length.toLocaleString('es')}</b><em>juegos</em></div><div><b class="e-grad">${D.consoles.length}</b><em>consolas y plataformas</em></div><div><b class="e-grad">${hs.length}</b><em>${hs.length === 1 ? 'equipo' : 'equipos'}</em></div><div><b class="e-grad">${D.played}</b><em>jugados con la app</em></div></div></section>`;
+    body += `<section class="e-sec e-rv" data-sec="stats"><div class="e-stats e-st"><div><b class="e-grad">${D.gs.length.toLocaleString('es')}</b><em>juegos</em></div><div><b class="e-grad">${D.consoles.length}</b><em>consolas y plataformas</em></div><div><b class="e-grad">${hs.length}</b><em>${hs.length === 1 ? 'equipo' : 'equipos'}</em></div><div><b class="e-grad">${D.played}</b><em>jugados con la app</em></div></div></section>`;
   }
   view.innerHTML = `<div class="e-home${runs.length ? ' has-run' : ''}">${runHtml}${hero}${attention}${body}<div style="height:24px"></div></div>`;
   view._page.el.classList.add('e-page');
@@ -158,6 +160,17 @@ function vHome(_a, _b, view) {
     surprise: () => surpriseSheet(),
   });
   eReveal(view);
+  if (daily && !TINTS.has(daily.key)) tintHero(daily);   // colores de su carátula (se leen del canvas) → título de la portada
+}
+
+/** Colores reales de la carátula del juego del día: se calculan una vez y se pintan en la portada (y se guardan para la ficha). */
+async function tintHero(g) {
+  const url = coverUrl(g); if (!url) return;
+  const pal = await RGTint.fromImage(url);
+  if (!pal) return;
+  TINTS.set(g.key, pal);
+  const el = document.querySelector(`.g-hero[data-k="${CSS.escape(g.key)}"]`);
+  if (el) { const tv = RGTint.vars(pal); for (const k of ['--tint', '--e-tint2', '--e-warm', '--e-soft', '--tint-soft', '--e-glow', '--m1', '--m2', '--m3', '--e-grad', '--e-btn']) el.style.setProperty(k, tv[k]); }
 }
 
 /** «Sorpréndeme»: propone un juego al azar (mejor uno que no se haya jugado) con opción de jugarlo, ver su ficha u otro. */
@@ -179,7 +192,7 @@ function surpriseSheet(prev) {
 function colCard(c) {
   if (c.kind === 'auto') return consoleChip(c);
   const top = c.games.slice(0, 4), pc = ['#243056', '#131a33'];
-  const cells = [0, 1, 2, 3].map(i => `<span>${top[i] ? cover(top[i]) : ''}</span>`).join('');
+  const cells = [0, 1, 2, 3].map(i => `<span>${top[i] ? cover(top[i], true) : ''}</span>`).join('');
   return `<a class="c-card" href="#/collection/${enc(c.id)}"><span class="c-mos" style="--ga:${pc[0]};--gb:${pc[1]}">${cells}${top.length ? '' : `<span class="c-glyph">${I(c.icon || 'folder')}</span>`}</span><b>${esc(c.name)}</b><em>${plural(c.games.length, 'juego', 'juegos')}</em></a>`;
 }
 

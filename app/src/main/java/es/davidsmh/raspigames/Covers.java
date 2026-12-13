@@ -35,6 +35,7 @@ final class Covers {
                 File tmp = new File(dir, uuid + "-" + id + ".tmp");
                 try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(data); }
                 if (!tmp.renameTo(f)) { tmp.delete(); return missing(); }
+                Widgets.coverCached(c);   // los widgets que esperaban esta carátula se repintan
             }
             Map<String, String> h = new HashMap<>();
             h.put("Cache-Control", "max-age=86400");

@@ -1,0 +1,6 @@
+<!-- fondo de los widgets: #070a12 con esquinas redondeadas y un filo casi invisible para que no se pierda sobre fondos oscuros -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/gw_bg" />
+    <corners android:radius="24dp" />
+    <stroke android:width="1dp" android:color="@color/gw_line" />
+</shape>

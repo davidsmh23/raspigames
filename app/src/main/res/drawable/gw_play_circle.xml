@@ -1,0 +1,5 @@
+<!-- botón de continuar: círculo con el acento y un play blanco -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="oval"><solid android:color="@color/gw_accent" /></shape></item>
+    <item android:drawable="@drawable/gw_play_glyph" android:left="10dp" android:right="8dp" android:top="9dp" android:bottom="9dp" />
+</layer-list>
