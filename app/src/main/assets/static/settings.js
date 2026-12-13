@@ -1,0 +1,221 @@
+/* RaspiGames — cuenta (el botón de arriba a la derecha), Ajustes, Streaming, propinas, privacidad y tutorial. Misma estructura que los Ajustes de
+ * RaspiMovie/RaspiMusic: secciones .set-h, filas .set-row, notas .set-foot, marcas e interruptores. Los ajustes de streaming son los de Moonlight
+ * (se leen y se guardan por la parte nativa), pero con la interfaz de la suite. */
+'use strict';
+
+const VER = (() => { try { return NATIVE?.version?.() ? 'v' + NATIVE.version() : ''; } catch { return ''; } })();
+const row = (a, ic, label, right = '', cls = '', sub = '') => `<button class="nav-row set-row${cls ? ' ' + cls : ''}" data-a="${a}"><span class="ic">${I(ic)}</span><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span>${right}</button>`;
+const chev = `<span class="chev">${I('chevR')}</span>`;
+const meta = v => `<span class="meta">${v}</span>`;
+const sw = on => `<span class="switch${on ? ' on' : ''}" role="switch" aria-checked="${on}"><i></i></span>`;
+const sec = (title, rows, foot = '') => rows ? `<div class="set-h">${title}</div><div class="group">${rows}</div>${foot ? `<div class="set-foot">${foot}</div>` : ''}` : '';
+const openUrl = u => { if (u.startsWith('mailto:')) location.href = u; else if (NATIVE?.openUrl) NATIVE.openUrl(u); else window.open(u, '_blank', 'noopener'); };
+/** Hoja para elegir un valor de una lista (con la marca en el actual). cb(valor). */
+const choose = (title, opts, cur, cb) => openSheet(`<div class="sgroup"><div class="s-title">${title}</div>${opts.map(([v, n]) => `<button class="item" data-a="v" data-v="${esc(v)}"><span class="grow">${esc(n)}</span>${String(v) === String(cur) ? I('check') : ''}</button>`).join('')}</div>` + cancelGroup(), (a, b) => { if (a === 'v') { closeSheet(); cb(b.dataset.v); } });
+
+/* ================================================================ cuenta (el botón de arriba a la derecha) */
+function accountSheet() {
+  const n = HOSTS.size, g = games().length;
+  openSheet(`<div class="sgroup"><div class="s-head"><span class="avatar" style="width:44px;height:44px">${I('gear')}</span><div class="r-text"><div class="r-title">RaspiGames</div><div class="r-sub">${esc(n ? `${plural(n, 'equipo', 'equipos')} · ${plural(g, 'juego', 'juegos')}` : 'Sin equipos todavía')}</div></div></div>` +
+    item('settings', 'gear', tr('Ajustes')) + item('stream', 'screen', tr('Streaming'), meta(esc(streamSummary()))) + item('hosts', 'monitor', tr('Equipos'), meta(n ? String(n) : tr('Añadir'))) + '</div>' +
+    '<div class="sgroup">' + item('support', 'heartF', `${tr('Apoyar')} RaspiGames`) + '</div>' + cancelGroup(), a => {
+    if (a === 'settings') return closeOverlaysThen(() => go('#/settings'));
+    if (a === 'stream') return closeOverlaysThen(() => go('#/streaming'));
+    if (a === 'hosts') return closeOverlaysThen(() => go('#/hosts'));
+    if (a === 'support') return supportSheet();
+  });
+}
+const closeOverlaysThen = fn => { if (!overlays.length) return fn(); afterPop = fn; history.go(-overlays.length); };
+
+/* ================================================================ propinas */
+const TIPS = [['tip_small', 'Un café', '1,99 €'], ['tip_medium', 'Un desayuno', '4,99 €'], ['tip_large', 'Una comida', '9,99 €']];
+const TIPS_MORE = [['tip_099', '0,99 €'], ['tip_299', '2,99 €'], ['tip_1999', '19,99 €'], ['tip_4999', '49,99 €']];
+function supportSheet() {
+  openSheet(`<div class="sgroup"><div class="s-title">${tr('Apoyar')} RaspiGames<br><span style="font-weight:400">La app es gratis, sin anuncios y hecha por una persona. Si te gusta, puedes invitarme a algo.</span></div>` +
+    TIPS.map(([id, n, def]) => item('tip:' + id, 'heartF', esc(n), `<span class="meta">${esc(def)}</span>`)).join('') + item('more', 'plus', 'Otra cantidad') + '</div>' + cancelGroup(),
+  a => {
+    if (a === 'more') return openSheet(`<div class="sgroup"><div class="s-title">Elige cuánto quieres aportar</div>` + TIPS_MORE.map(([id, def]) => item('tip:' + id, 'heartF', esc(def))).join('') + '</div>' + cancelGroup(),
+      b => { closeSheet(); if (b.startsWith('tip:')) NATIVE?.buy?.(b.slice(4)); });
+    closeSheet(); if (a.startsWith('tip:')) NATIVE?.buy?.(a.slice(4));
+  });
+}
+
+/* ================================================================ privacidad */
+function privacySheet() {
+  openSheet(`<div class="sgroup"><div class="alert-box info-box"><h3>Privacidad</h3>
+    <p><b>RaspiGames no recoge datos tuyos.</b> No tiene cuentas, ni anuncios, ni analíticas, ni servidor propio.</p>
+    <p>Tus equipos, colecciones, favoritos y ajustes se guardan solo en este móvil. El vídeo, el sonido y los mandos van directamente entre tu móvil y tu equipo (Sunshine o Wolf).</p>
+    <p>Para mostrar la descripción y los datos de cada juego, la app consulta Steam y Wikipedia enviando únicamente el título del juego.</p>
+    <p>La comprobación de actualizaciones habla con davidsmh.es, y solo con la sesión de su propietario.</p></div>
+    <div class="alert-btns one"><button data-a="cancel">Cerrar</button></div></div>`, null, { alert: true });
+}
+
+/* ================================================================ Ajustes */
+function vSettings(_a, _b, view) {
+  setHeader(view, tr('Ajustes'));
+  const nh = USER.hidden.length, no = Object.keys(USER.ov).length, withMeta = Object.values(META).filter(m => m && !m.none).length;
+  view.innerHTML = lt(tr('Ajustes')) +
+    sec(tr('Streaming'), row('stream', 'screen', tr('Streaming'), meta(esc(streamSummary())) + chev),
+      'Son los ajustes del motor de streaming. Si el juego va a tirones, baja la resolución o el bitrate; con Wi-Fi 5 GHz o cable, súbelos.') +
+    sec(tr('Biblioteca'),
+      row('hosts', 'monitor', tr('Equipos'), meta(String(HOSTS.size)) + chev) +
+      row('refreshmeta', 'refresh', tr('Actualizar datos de los juegos'), meta(`${withMeta}/${games().filter(playable).length}`), '', 'Descripción, año, géneros y capturas (Steam y Wikipedia)') +
+      row('unhide', 'eye', tr('Mostrar juegos ocultos'), meta(nh ? String(nh) : tr('Ninguno'))) +
+      row('resetplat', 'swap', tr('Quitar correcciones de consola'), meta(no ? String(no) : tr('Ninguna'))),
+      'La consola de cada juego se deduce de su título; si alguno cae en la colección equivocada, cámbialo desde su ficha.') +
+    sec(tr('Apoyar'), row('support', 'heartF', `${tr('Apoyar')} RaspiGames`, chev), 'RaspiGames es gratis y sin anuncios. Una propina ayuda a mantenerla y a que siga mejorando.') +
+    sec(tr('Más de RaspiHub'),
+      row('raspihub:es.davidsmh.raspimusic,es.davidsmh.vinilo', 'music', 'RaspiMusic', chev, '', 'Tu música de Jellyfin, con el mismo diseño') +
+      row('raspihub:es.davidsmh.raspimovie,es.davidsmh.raspimovie.home', 'film', 'RaspiMovie', chev, '', 'Tus películas y series de Jellyfin') +
+      row('url:https://davidsmh.es', 'globe', 'davidsmh.es', chev, '', 'Mi web: apps, proyectos y más')) +
+    sec(tr('Acerca de'),
+      row('update', 'info', tr('Buscar actualizaciones'), meta(esc(VER))) +
+      row('tour', 'info', tr('Ver el tutorial'), chev) +
+      row('privacy', 'lock', tr('Privacidad'), chev) +
+      row('url:mailto:contacto@davidsmh.es', 'mail', tr('Contacto'), meta('contacto@davidsmh.es')) +
+      row('url:https://github.com/moonlight-stream/moonlight-android', 'code', 'Basada en Moonlight', meta('GPLv3') + chev),
+      'RaspiGames usa el motor de streaming de Moonlight y funciona con servidores Sunshine y Wolf. No está afiliada a NVIDIA, Moonlight ni Sunshine.') +
+    '<div style="height:28px"></div>';
+  wireActions(view, {
+    stream: () => go('#/streaming'), hosts: () => go('#/hosts'), support: () => supportSheet(), privacy: () => privacySheet(), update: () => NATIVE?.checkUpdate(), tour: () => { haptic(); tour(true); },
+    refreshmeta: () => { META = {}; saveMeta(); toast('Descargando los datos de nuevo…', 'refresh'); scheduleMeta(); repaint(); },
+    unhide: () => { if (!USER.hidden.length) return toast('No hay juegos ocultos', 'eye'); USER.unhideAll(); toast('Juegos mostrados', 'eye'); repaint(); },
+    resetplat: () => { if (!no) return toast('No hay correcciones', 'refresh'); USER.ov = {}; USER.save(); rebuild(); toast('Consolas automáticas de nuevo', 'refresh'); repaint(); },
+  });
+  // filas con parámetro (otras apps, enlaces): un solo manejador, como en RaspiMovie
+  view.onclick = e => {
+    const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    if (a.startsWith('url:')) { haptic(); openUrl(a.slice(4)); }
+    else if (a.startsWith('raspihub:')) { haptic(); const pk = a.slice(9); if (NATIVE?.openApp) NATIVE.openApp(pk); else openUrl('https://davidsmh.es'); }
+  };
+}
+
+/* ================================================================ Streaming (los ajustes de Moonlight, con la interfaz de la suite) */
+const SOPT = {
+  list_resolution: [['640x360', '360p'], ['854x480', '480p'], ['1280x720', '720p'], ['1920x1080', '1080p (Full HD)'], ['2560x1440', '1440p'], ['3840x2160', '2160p (4K)'], ['Native', 'La de la pantalla del móvil']],
+  list_fps: [['30', '30 fps'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps']],
+  video_format: [['auto', 'Automático'], ['forceav1', 'AV1'], ['forceh265', 'HEVC (H.265)'], ['neverh265', 'H.264']],
+  list_audio_config: [['2', 'Estéreo'], ['51', 'Envolvente 5.1'], ['71', 'Envolvente 7.1']],
+  frame_pacing: [['latency', 'Menor latencia'], ['balanced', 'Equilibrado'], ['cap-fps', 'Equilibrado, limitando los fps'], ['smoothness', 'Más fluidez']],
+};
+const sPrefs = () => { try { return JSON.parse(NATIVE?.streamPrefs?.() || '{}'); } catch { return {}; } };
+const sName = (k, v) => ((SOPT[k] || []).find(o => o[0] === String(v)) || [v, v ?? '–'])[1];
+const sShort = v => ({ '640x360': '360p', '854x480': '480p', '1280x720': '720p', '1920x1080': '1080p', '2560x1440': '1440p', '3840x2160': '4K', Native: 'Nativa' }[v] || v || '720p');
+function streamSummary() { const p = sPrefs(); return `${sShort(p.list_resolution)} · ${p.list_fps || 60} fps · ${Math.round((p.seekbar_bitrate_kbps || 10000) / 1000)} Mbps`; }
+const setPref = (k, v) => { try { return NATIVE?.setStreamPref?.(k, String(v)); } catch { return false; } };
+/** Al cambiar resolución o fps, Moonlight recomienda un bitrate nuevo (lo hace también su pantalla de ajustes). */
+function resetBitrate(res, fps) { try { const kb = NATIVE?.defaultBitrate?.(res, fps); if (kb) setPref('seekbar_bitrate_kbps', kb); } catch { /* */ } }
+
+function vStreaming(_a, _b, view) {
+  setHeader(view, tr('Streaming'));
+  const P = sPrefs(), on = k => !!P[k], mbps = Math.max(1, Math.round((P.seekbar_bitrate_kbps || 10000) / 1000));
+  const sRow = (k, ic, label, sub = '') => row('sw:' + k, ic, label, sw(on(k)), '', sub);
+  const pick = (k, ic, label, sub = '') => row('pick:' + k, ic, label, meta(esc(sName(k, P[k]))) + chev, '', sub);
+  view.innerHTML = lt(tr('Streaming'), 'Los cambios se aplican la próxima vez que abras un juego.') +
+    sec('Imagen',
+      pick('list_resolution', 'screen', 'Resolución') + pick('list_fps', 'bolt', 'Fotogramas por segundo') +
+      `<div class="nav-row set-row set-slider"><span class="ic">${I('wifi')}</span><span class="grow">Calidad (bitrate)<small>Más alto = mejor imagen, pero necesita más red</small></span><span class="meta" id="br-v">${mbps} Mbps</span></div>
+       <div class="set-range"><input id="br" type="range" min="1" max="150" step="1" value="${mbps}" aria-label="Bitrate en Mbps"><button class="linkbtn" data-a="brdef">Recomendado</button></div>` +
+      pick('video_format', 'chip', 'Códec de vídeo') + sRow('checkbox_enable_hdr', 'star', 'HDR', 'Solo si el móvil y el equipo lo admiten') + sRow('checkbox_stretch_video', 'screen', 'Estirar el vídeo a toda la pantalla'),
+      'Para un buen punto de partida: 1080p a 60 fps con el bitrate recomendado. En el móvil, HEVC suele ser lo que mejor va.') +
+    sec('Rendimiento', pick('frame_pacing', 'bolt', 'Ritmo de fotogramas') + sRow('checkbox_enable_perf_overlay', 'chip', 'Mostrar estadísticas durante el juego', 'Fps, latencia y red en un rincón de la pantalla')) +
+    sec('Sonido', pick('list_audio_config', 'sound', 'Canales de audio') + sRow('checkbox_host_audio', 'sound', 'Reproducir también en el equipo', 'El sonido sale por el móvil y por el PC')) +
+    sec('Mando y controles',
+      sRow('checkbox_multi_controller', 'pad', 'Varios mandos', 'Un jugador por cada mando conectado') + sRow('checkbox_vibrate_fallback', 'pad', 'Vibrar el móvil si el mando no vibra') +
+      sRow('checkbox_show_onscreen_controls', 'pad', 'Controles en pantalla', 'Un mando virtual para jugar sin mando físico') + sRow('checkbox_flip_face_buttons', 'swap', 'Intercambiar A/B y X/Y') +
+      sRow('checkbox_touchscreen_trackpad', 'pad', 'Pantalla táctil como trackpad', 'En vez de tocar directamente donde quieres hacer clic')) +
+    sec('Otros', sRow('checkbox_enable_pip', 'screen', 'Imagen en imagen', 'Seguir viendo el juego al salir de la app') + sRow('checkbox_enable_sops', 'bolt', 'Optimizar los ajustes del juego', 'El equipo adapta la resolución del juego al stream')) +
+    '<div style="height:28px"></div>';
+  const again = () => { const y = view._page.el.scrollTop; renderPage(view._page).then(() => { view._page.el.scrollTop = y; }); };
+  const r = $('#br', view);
+  r.addEventListener('input', () => { $('#br-v', view).textContent = r.value + ' Mbps'; });
+  r.addEventListener('change', () => { setPref('seekbar_bitrate_kbps', +r.value * 1000); });
+  wireActions(view, { brdef: () => { resetBitrate(P.list_resolution || '1280x720', P.list_fps || '60'); again(); toast('Bitrate recomendado', 'check'); } });
+  view.onclick = e => {   // onclick (no addEventListener): la vista se repinta sobre el mismo elemento y los manejadores se acumularían
+    const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    if (a.startsWith('sw:')) { haptic(); const k = a.slice(3); setPref(k, !on(k)); again(); }
+    else if (a.startsWith('pick:')) {
+      haptic(); const k = a.slice(5), t = { list_resolution: 'Resolución', list_fps: 'Fotogramas por segundo', video_format: 'Códec de vídeo', frame_pacing: 'Ritmo de fotogramas', list_audio_config: 'Canales de audio' }[k];
+      choose(t, SOPT[k], P[k], v => { setPref(k, v); if (k === 'list_resolution') resetBitrate(v, P.list_fps || '60'); else if (k === 'list_fps') resetBitrate(P.list_resolution || '1280x720', v); again(); });
+    }
+ };
+}
+
+/* ================================================================ tutorial de bienvenida (mismo mecanismo que el de RaspiMovie: estilos .tr-* de la base común) */
+const TOUR_ART = {
+  hosts: `<svg viewBox="0 0 220 150"><rect x="30" y="22" width="110" height="74" rx="10" style="fill:var(--tr-card)"/><rect x="38" y="30" width="94" height="52" rx="5" style="fill:var(--e-tint2)" opacity=".85"/><rect x="72" y="96" width="26" height="10" rx="2" style="fill:var(--tr-ink)" opacity=".3"/><rect x="56" y="106" width="58" height="6" rx="3" style="fill:var(--tr-ink)" opacity=".3"/>
+    <rect x="150" y="48" width="50" height="86" rx="12" style="fill:var(--tr-card)" stroke-width="2"/><rect x="156" y="58" width="38" height="62" rx="5" style="fill:var(--tint)"/><path d="M143 70q9-6 14 0M143 84q16-12 28 0" fill="none" style="stroke:var(--tint)" stroke-width="3" stroke-linecap="round"/><circle cx="175" cy="128" r="3" fill="#fff" opacity=".7"/></svg>`,
+  collections: `<svg viewBox="0 0 220 150"><g transform="rotate(-8 60 80)"><rect x="24" y="30" width="62" height="86" rx="9" style="fill:var(--tint)"/><rect x="32" y="40" width="46" height="46" rx="5" fill="#fff" opacity=".85"/><rect x="32" y="94" width="34" height="6" rx="3" fill="#fff" opacity=".7"/></g>
+    <g transform="rotate(7 160 80)"><rect x="118" y="26" width="62" height="86" rx="9" style="fill:var(--e-tint2)"/><rect x="126" y="36" width="46" height="46" rx="5" fill="#fff" opacity=".85"/><rect x="126" y="90" width="34" height="6" rx="3" fill="#fff" opacity=".7"/></g>
+    <rect x="84" y="20" width="62" height="92" rx="10" style="fill:var(--tr-card)" stroke-width="2"/><rect x="92" y="30" width="46" height="40" rx="5" style="fill:var(--tint)" opacity=".5"/><path d="M104 84h22M104 94h14" style="stroke:var(--tr-ink)" stroke-width="4" stroke-linecap="round" opacity=".5"/></svg>`,
+  home: `<svg viewBox="0 0 220 150"><rect x="20" y="12" width="180" height="70" rx="14" style="fill:var(--e-tint2)" opacity=".9"/><rect x="34" y="46" width="76" height="10" rx="5" fill="#fff"/><rect x="34" y="62" width="44" height="8" rx="4" fill="#fff" opacity=".6"/><circle cx="170" cy="46" r="16" fill="#fff" opacity=".9"/><path d="M165 38l14 8-14 8z" style="fill:var(--tint)"/>
+    ${[0, 1, 2, 3].map(i => `<rect x="${20 + i * 46}" y="94" width="40" height="46" rx="8" style="fill:var(--tr-card)"/><rect x="${24 + i * 46}" y="98" width="32" height="26" rx="4" style="fill:var(--tint)" opacity="${.35 + i * .15}"/>`).join('')}</svg>`,
+  stream: `<svg viewBox="0 0 220 150"><rect x="14" y="26" width="192" height="100" rx="14" style="fill:var(--tr-card)"/><path d="M30 104q22-34 44-14t44-30 44 8 44-24" fill="none" style="stroke:var(--tint)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    ${[0, 1, 2, 3, 4].map(i => `<rect x="${38 + i * 14}" y="${44 - i * 3}" width="8" height="${12 + i * 5}" rx="3" style="fill:var(--e-tint2)" opacity="${.35 + i * .15}"/>`).join('')}<rect x="150" y="44" width="44" height="16" rx="8" style="fill:var(--tint)"/><rect x="158" y="50" width="28" height="4" rx="2" fill="#fff"/></svg>`,
+  support: `<svg viewBox="0 0 220 150"><circle cx="110" cy="75" r="58" style="fill:var(--tint)" opacity=".14"/><path d="M110 120S52 86 52 52a28 28 0 0 1 58-9 28 28 0 0 1 58 9c0 34-58 68-58 68z" style="fill:var(--tint)"/><path d="M90 56a12 12 0 0 1 14-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/></svg>`,
+};
+const TOUR = [
+  ['hosts', 'Añade tus equipos', 'Escribe la IP de tu PC con Sunshine o Wolf y empareja con un PIN. Puedes tener varios equipos a la vez; sus juegos se juntan en una sola biblioteca.'],
+  ['collections', 'Tus juegos, por consola', 'Las colecciones se crean solas según el título de cada juego (Switch, PS2, GBA…). Crea además las tuyas y marca favoritos.'],
+  ['home', 'Un inicio hecho para ti', 'El juego del día, lo que estabas jugando, ideas para esta noche, géneros y décadas. Cada ficha toma los colores de la portada y trae su descripción.'],
+  ['stream', 'Juega con tu calidad', 'En Streaming eliges resolución, fps, bitrate, códec y mando. Con un juego en marcha, desde el Inicio puedes continuarlo o terminarlo.'],
+  ['support', 'Apoya la app', 'RaspiGames es gratis y sin anuncios, hecha por una persona. Si te gusta, en Ajustes → Apoyar puedes dejar una propina.'],
+];
+/** Tarjetas deslizables. cards = [[dibujo, título, texto]]; opts: lastLabel, nextLabel, onLast, skip. */
+function cardsOverlay(name, cards, opts = {}) {
+  const box = document.createElement('div');
+  box.className = 'tr-wrap';
+  box.innerHTML = `<div class="tr-card" role="dialog" aria-label="${esc(opts.aria || 'Tutorial')}">
+    <button class="tr-skip">${opts.skip || 'Saltar'}</button>
+    <div class="tr-track">${cards.map(([art2, title, text], i) => `<section class="tr-slide" aria-hidden="${i ? 'true' : 'false'}">
+      <div class="tr-art">${TOUR_ART[art2]}</div><span class="tr-step">${i + 1} / ${cards.length}</span><h2>${esc(title)}</h2><p>${esc(text)}</p></section>`).join('')}</div>
+    <div class="tr-foot"><div class="tr-dots">${cards.map(() => '<i></i>').join('')}</div><button class="tr-next"></button></div></div>`;
+  document.body.appendChild(box);
+  const track = box.querySelector('.tr-track'), next = box.querySelector('.tr-next'), dots = [...box.querySelectorAll('.tr-dots i')], slides = [...box.querySelectorAll('.tr-slide')];
+  let k = 0, closed = false;
+  const show = (i, dx = 0) => {
+    k = Math.max(0, Math.min(cards.length - 1, i));
+    track.style.transition = dx ? 'none' : '';
+    track.style.transform = `translateX(calc(${-k * 100}% + ${dx}px))`;
+    dots.forEach((d, j) => d.classList.toggle('on', j === k));
+    slides.forEach((s, j) => { s.classList.toggle('cur', j === k); s.setAttribute('aria-hidden', j === k ? 'false' : 'true'); });
+    next.textContent = k === cards.length - 1 ? (opts.lastLabel || '¡A jugar!') : (opts.nextLabel || 'Siguiente');
+  };
+  show(0);
+  requestAnimationFrame(() => box.classList.add('in'));
+  const close = () => { if (closed) return; closed = true; box.classList.remove('in'); box.classList.add('out'); setTimeout(() => box.remove(), 320); };
+  pushOverlay(name, close);
+  const done = () => { haptic(); popOverlay(name); };
+  box.querySelector('.tr-skip').onclick = done;
+  next.onclick = () => { haptic(); if (k === cards.length - 1) { done(); opts.onLast?.(); } else show(k + 1); };
+  dots.forEach((d, j) => d.onclick = () => show(j));
+  const card = box.querySelector('.tr-card');
+  touchDragDown(card, {
+    start: () => { card.style.transition = 'none'; },
+    move: dy => { card.style.transform = `translateY(${dy}px)`; card.style.opacity = String(Math.max(.4, 1 - dy / 500)); },
+    end: (dy, vy) => { card.style.transition = ''; if (dy > 100 || vy > .5) { card.style.transform = ''; card.style.opacity = ''; done(); } else { card.style.transform = ''; card.style.opacity = ''; } },
+    cancel: () => { card.style.transition = ''; card.style.transform = ''; card.style.opacity = ''; },
+  });
+  let x0 = null, y0 = 0, w = 1, horiz = null;
+  track.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; w = track.clientWidth || 1; horiz = null; }, { passive: true });
+  track.addEventListener('touchmove', e => {
+    if (x0 == null) return;
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    if (horiz == null && Math.abs(dx) + Math.abs(dy) > 8) horiz = Math.abs(dx) > Math.abs(dy);
+    if (horiz) show(k, (k === 0 && dx > 0) || (k === cards.length - 1 && dx < 0) ? dx / 3 : dx);
+  }, { passive: true });
+  track.addEventListener('touchend', e => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (horiz && Math.abs(dx) > w * 0.18) show(k + (dx < 0 ? 1 : -1)); else show(k);
+  });
+  return box;
+}
+/** Muestra el tutorial. Sin `force`, solo la primera vez; devuelve true si sale. */
+function tour(force = false) {
+  if (!NATIVE) return false;
+  if (LS.getItem('rg:tour') && !force) return false;
+  LS.setItem('rg:tour', '1');
+  cardsOverlay('tour', TOUR);
+  return true;
+}

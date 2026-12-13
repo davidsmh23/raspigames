@@ -2,6 +2,7 @@ package es.davidsmh.raspigames;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -36,12 +37,23 @@ import androidx.webkit.WebViewFeature;
 
 import com.limelight.LimeLog;
 import com.limelight.R;
-import com.limelight.PcView;
 import com.limelight.preferences.GlPreferences;
-import com.limelight.preferences.StreamSettings;
+import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.utils.UiHelper;
 
 import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import java.util.Collections;
 import java.util.Locale;
@@ -68,6 +80,7 @@ public class RaspiActivity extends Activity {
     private WebViewAssetLoader assets;
     private Hosts hosts;
     private boolean revealed;
+    private final ExecutorService net = Executors.newFixedThreadPool(3);
     private boolean updateChecked;
     private String insetsJs = "";
     private ScriptHandler insetsScript;
@@ -170,6 +183,7 @@ public class RaspiActivity extends Activity {
     @Override
     protected void onDestroy() {
         hosts.detach();
+        net.shutdownNow();
         web.destroy();
         super.onDestroy();
     }
@@ -263,15 +277,114 @@ public class RaspiActivity extends Activity {
         @JavascriptInterface public void launch(String uuid, int appId, String name, boolean hdr) { hosts.launch(uuid, appId, name, hdr); }
         @JavascriptInterface public void quit(String uuid) { hosts.quit(uuid); }
 
-        // ---- pantallas de Moonlight que se conservan ----
-        /** Ajustes de streaming (resolución, bitrate, códec, mando…): los de Moonlight. */
-        @JavascriptInterface public void streamSettings() { main.post(() -> startActivity(new Intent(RaspiActivity.this, StreamSettings.class))); }
-        /** Interfaz original de Moonlight, por si hiciera falta. */
-        @JavascriptInterface public void classic() { main.post(() -> startActivity(new Intent(RaspiActivity.this, PcView.class))); }
+        // ---- ajustes de streaming (los de Moonlight, con la interfaz de RaspiGames) ----
+        /** Ajustes de streaming actuales {clave: valor} (solo los de la lista blanca de abajo). */
+        @JavascriptInterface public String streamPrefs() { return readStreamPrefs(); }
+        /** Guarda un ajuste. true = aceptado. Solo claves de la lista blanca y valores válidos. */
+        @JavascriptInterface public boolean setStreamPref(String key, String value) { return writeStreamPref(key, value); }
+        /** Bitrate (kbps) que recomienda Moonlight para una resolución y unos fps. */
+        @JavascriptInterface public int defaultBitrate(String res, String fps) {
+            try { return PreferenceConfiguration.getDefaultBitrate(res, fps); } catch (Exception e) { return 10000; }
+        }
+
+        // ---- datos de los juegos: peticiones a un conjunto cerrado de webs públicas (la web no puede por CORS) ----
+        /** Resultado en window.RG.ev('http', {id, status, text}). Solo https y solo los hosts de HTTP_HOSTS. */
+        @JavascriptInterface public void http(int id, String url) { fetchPublic(id, url); }
+
+        // ---- suite Raspi ----
+        /** Abre otra app de la suite (el primer paquete instalado) o, si ninguna lo está, su ficha de Google Play. */
+        @JavascriptInterface
+        public void openApp(String pkgs) {
+            if (pkgs == null) return;
+            main.post(() -> {
+                String first = null;
+                for (String p : pkgs.split(",")) {
+                    p = p.trim(); if (!p.startsWith("es.davidsmh.")) continue;
+                    if (first == null) first = p;
+                    Intent i = getPackageManager().getLaunchIntentForPackage(p);
+                    if (i != null) { startActivity(i); return; }
+                }
+                if (first == null) return;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + first))); }
+                catch (Exception e) { openExternal(Uri.parse("https://play.google.com/store/apps/details?id=" + first)); }
+            });
+        }
+        /** Propinas: RaspiGames es una APK de casa (sin Google Play), igual que las APK de casa de las otras apps: se agradece y se avisa. */
+        @JavascriptInterface public boolean canTip() { return true; }
+        @JavascriptInterface
+        public void buy(String id) {
+            main.post(() -> Toast.makeText(RaspiActivity.this, "¡Gracias! Las propinas se hacen desde la versión de Google Play de las apps de la suite.", Toast.LENGTH_LONG).show());
+        }
 
         // ---- actualizaciones (APK de casa) ----
         @JavascriptInterface public void checkUpdate() { main.post(() -> Updater.check(RaspiActivity.this, true)); }
         @JavascriptInterface public void openUrl(String url) { main.post(() -> openExternal(Uri.parse(url))); }
+    }
+
+    // ------------------------------------------------------------------ ajustes de streaming (lista blanca)
+    private static final String[] PREF_BOOL = {"checkbox_enable_hdr", "checkbox_stretch_video", "checkbox_enable_perf_overlay", "checkbox_show_onscreen_controls",
+            "checkbox_multi_controller", "checkbox_vibrate_fallback", "checkbox_enable_pip", "checkbox_unlock_fps", "checkbox_enable_sops", "checkbox_host_audio",
+            "checkbox_touchscreen_trackpad", "checkbox_flip_face_buttons"};
+    private static final Map<String, Set<String>> PREF_STR = new HashMap<>();
+    static {
+        PREF_STR.put("list_resolution", new HashSet<>(Arrays.asList("640x360", "854x480", "1280x720", "1920x1080", "2560x1440", "3840x2160", "Native")));
+        PREF_STR.put("list_fps", new HashSet<>(Arrays.asList("30", "60", "90", "120")));
+        PREF_STR.put("list_audio_config", new HashSet<>(Arrays.asList("2", "51", "71")));
+        PREF_STR.put("video_format", new HashSet<>(Arrays.asList("auto", "forceav1", "forceh265", "neverh265")));
+        PREF_STR.put("frame_pacing", new HashSet<>(Arrays.asList("latency", "balanced", "cap-fps", "smoothness")));
+    }
+    private static final String PREF_BITRATE = "seekbar_bitrate_kbps";
+
+    private String readStreamPrefs() {
+        try {
+            SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(this);
+            PreferenceConfiguration cfg = PreferenceConfiguration.readPreferences(this);
+            JSONObject o = new JSONObject();
+            for (Map.Entry<String, Set<String>> e : PREF_STR.entrySet()) o.put(e.getKey(), sp.getString(e.getKey(), null));
+            for (String k : PREF_BOOL) o.put(k, sp.getBoolean(k, false));
+            o.put(PREF_BITRATE, cfg.bitrate);   // el valor efectivo (si nunca se ha tocado, el recomendado)
+            return o.toString();
+        } catch (Exception e) { return "{}"; }
+    }
+
+    private boolean writeStreamPref(String key, String value) {
+        if (key == null || value == null) return false;
+        SharedPreferences.Editor ed = PreferenceManager.getDefaultSharedPreferences(this).edit();
+        Set<String> allowed = PREF_STR.get(key);
+        if (allowed != null) { if (!allowed.contains(value)) return false; ed.putString(key, value); }
+        else if (Arrays.asList(PREF_BOOL).contains(key)) ed.putBoolean(key, Boolean.parseBoolean(value));
+        else if (PREF_BITRATE.equals(key)) {
+            try { int v = Integer.parseInt(value); if (v < 500 || v > 150000) return false; ed.putInt(key, v); } catch (NumberFormatException e) { return false; }
+        } else return false;
+        ed.apply();
+        return true;
+    }
+
+    // ------------------------------------------------------------------ peticiones a webs públicas (datos de los juegos)
+    private static final Set<String> HTTP_HOSTS = new HashSet<>(Arrays.asList("store.steampowered.com", "es.wikipedia.org", "en.wikipedia.org"));
+
+    private void fetchPublic(final int id, final String url) {
+        net.execute(() -> {
+            int status = 0; String text = "";
+            try {
+                Uri u = Uri.parse(url);
+                if (!"https".equals(u.getScheme()) || u.getHost() == null || !HTTP_HOSTS.contains(u.getHost())) throw new IllegalArgumentException("host");
+                HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+                h.setConnectTimeout(10000); h.setReadTimeout(15000);
+                h.setRequestProperty("User-Agent", "RaspiGames/" + version() + " (Android; app personal)");   // sin datos personales
+                h.setRequestProperty("Accept", "application/json");
+                status = h.getResponseCode();
+                InputStream in = status >= 400 ? h.getErrorStream() : h.getInputStream();
+                if (in != null) {
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] buf = new byte[16384]; int n;
+                    while ((n = in.read(buf)) > 0 && bo.size() < 2_000_000) bo.write(buf, 0, n);
+                    in.close();
+                    text = bo.toString("UTF-8");
+                }
+            } catch (Exception e) { status = 0; text = String.valueOf(e.getMessage()); }
+            pushEvent("http", "{\"id\":" + id + ",\"status\":" + status + ",\"text\":" + JSONObject.quote(text) + "}");
+        });
     }
 
     // ------------------------------------------------------------------ de borde a borde (como RaspiMusic/RaspiMovie)

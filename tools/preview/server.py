@@ -16,6 +16,8 @@ class H(http.server.SimpleHTTPRequestHandler):
         p = self.path.split('?')[0]
         if p == '/__mock.js': return self.send(MOCK, 'text/javascript')
         if p == '/__flows.js': return self.send(open(os.path.join(os.path.dirname(__file__), 'flows.js'), 'rb').read(), 'text/javascript')
+        if p.startswith('/__shot/'):
+            d = hashlib.md5(p.encode()).digest(); return self.send(png(64, 36, (30 + d[0] // 3, 50 + d[1] // 3, 90 + d[2] // 2)), 'image/png')
         if p.startswith('/__cover/'):
             if 'nocover' in self.headers.get('Referer', ''): self.send_response(404); self.end_headers(); return
             d = hashlib.md5(p.encode()).digest(); return self.send(png(30, 40, (40 + d[0] // 2, 60 + d[1] // 2, 110 + d[2] // 2)), 'image/png')

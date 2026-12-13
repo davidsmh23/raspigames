@@ -61,6 +61,20 @@ const I = (() => {
     eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.3 6.3A17 17 0 0 0 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1"/>',
     swap: '<path d="M5 8h13m0 0-3-3m3 3-3 3M19 16H6m0 0 3-3m-3 3 3 3"/>',
     code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
+    music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+    film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+    heartF: '<path d="M12 20s-7-4.4-9-9.2C1.8 7.6 3.8 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.2 0 5.2 3.1 4 6.3-2 4.8-9 9.2-9 9.2z" style="fill:currentColor"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8L3.5 9.7l5.9-.9z"/>',
+    dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/>',
+    bolt: '<path d="M13 3 5 13h6l-1 8 8-10h-6z"/>',
+    wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10.5 10.5 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><path d="M12 19.5h.01"/>',
+    sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+    chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    screen: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    pad: '<path d="M7 7h10a4 4 0 0 1 4 4.2l-.6 5a2.5 2.5 0 0 1-4.3 1.4L14.5 16h-5l-1.6 1.6a2.5 2.5 0 0 1-4.3-1.4l-.6-5A4 4 0 0 1 7 7z"/>',
   };
   const icon = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${p[n] || p.controller}</svg>`;
   return icon;
@@ -219,7 +233,7 @@ let LIB = new Map();                    // clave → juego (unión de todos los 
 let gotHostsEvent = false;
 for (const h of store.get('hosts', [])) if (h && h.uuid) HOSTS.set(h.uuid, { ...h, state: 'unknown', running: 0, apps: 0, cached: true });
 
-const rebuild = () => { LIB = L.buildLibrary(APPS, USER.ov); };
+const rebuild = () => { LIB = L.buildLibrary(APPS, USER.ov); trackFirstSeen(); scheduleMeta(); };
 const games = () => L.visibleGames(LIB, USER);
 const cols = () => L.collections(LIB, USER);
 const hostName = h => h?.name || h?.addr || h?.manual || 'Equipo';
@@ -304,16 +318,98 @@ function onQuit(d) {
 }
 function onLaunch(d) { if (!d.ok) toast(errText(d.msg), 'alert'); }
 
+/* ================================================================ datos de los juegos (meta.js) y novedades */
+/* La descripción, el año, los géneros, el desarrollador y las capturas se buscan en Steam/Wikipedia (meta.js) en segundo plano, de uno en uno y
+ * con pausas (Wikipedia limita las peticiones), y se guardan en el móvil. Lo que llega alimenta las secciones del Inicio y la ficha de cada juego. */
+let META = store.get('meta', {});
+const META_OK_DAYS = 60, META_NONE_DAYS = 14;
+const metaOf = g => { const m = g && META[g.key]; return m && !m.none ? m : null; };
+let metaSaveT = 0;
+function saveMeta() { clearTimeout(metaSaveT); metaSaveT = setTimeout(() => store.set('meta', META), 800); }
+let rmT = 0;
+const repaintMeta = () => { clearTimeout(rmT); rmT = setTimeout(repaint, 1500); };   // los datos nuevos repintan, pero sin parpadear
+
+let HTTP_ID = 0; const HTTP_WAIT = new Map();
+HANDLERS.http = d => { const f = HTTP_WAIT.get(d.id); if (f) { HTTP_WAIT.delete(d.id); f(d); } };
+/** GET a una web pública por la parte nativa (la web no puede por CORS). Nunca lanza: {status, text}. */
+function nativeGet(url) {
+  return new Promise(res => {
+    if (NATIVE?.http) {
+      const id = ++HTTP_ID, t = setTimeout(() => { HTTP_WAIT.delete(id); res({ status: 0, text: 'timeout' }); }, 25000);
+      HTTP_WAIT.set(id, d => { clearTimeout(t); res({ status: d.status, text: d.text }); });
+      NATIVE.http(id, url);
+    } else res({ status: 0, text: 'sin parte nativa' });
+  });
+}
+const HOST_LAST = {};
+/** Espacia las peticiones por servidor (Wikipedia pide ir despacio y responde 429 si no). */
+/* window.__RG_FAST solo lo pone el entorno de pruebas (tools/preview/mock.js) */
+async function politeGet(url) {
+  const h = new URL(url).host, gap = window.__RG_FAST ? 5 : /wikipedia/.test(h) ? 1300 : 500, wait = Math.max(0, (HOST_LAST[h] || 0) + gap - Date.now());
+  HOST_LAST[h] = Date.now() + wait;
+  if (wait) await sleep(wait);
+  return nativeGet(url);
+}
+const ENR = { queue: [], on: false, pausedUntil: 0 };
+const wantMeta = g => { const m = META[g.key]; if (!m) return true; const age = (Date.now() - (m.t || 0)) / 864e5; return m.none ? age > META_NONE_DAYS : age > META_OK_DAYS; };
+/** Pone juegos en la cola de datos (front = con prioridad, p. ej. el que se está viendo). */
+function enrich(list, front) {
+  const add = list.filter(g => g && wantMeta(g) && !['apps', 'minecraft'].includes(g.platform));
+  if (!add.length) return;
+  ENR.queue = front ? [...add, ...ENR.queue.filter(x => !add.some(a => a.key === x.key))] : [...ENR.queue, ...add.filter(g => !ENR.queue.some(x => x.key === g.key))];
+  runEnrich();
+}
+async function runEnrich() {
+  if (ENR.on || !NATIVE?.http) return;
+  ENR.on = true; let sinceRepaint = 0;
+  while (ENR.queue.length) {
+    const wait = ENR.pausedUntil - Date.now(); if (wait > 0) await sleep(wait);
+    const g = ENR.queue.shift();
+    try {
+      const m = await RGMeta.lookup(g, politeGet);
+      META[g.key] = m ? { ...m, t: Date.now() } : { none: 1, t: Date.now() };
+      saveMeta();
+      if (m || ++sinceRepaint >= 8) { sinceRepaint = 0; repaintMeta(); }
+    } catch (e) {
+      if (e instanceof RGMeta.LimitError) { ENR.queue.unshift(g); ENR.pausedUntil = Date.now() + 75000; }   // límite o sin red: no es «no encontrado»; se reintenta
+      else { console.error(e); META[g.key] = { none: 1, t: Date.now() }; }
+    }
+    await sleep(250);
+  }
+  ENR.on = false;
+}
+let schedT = 0;
+/** Orden de los datos: lo que se ve primero (juego del día, en marcha, recientes, favoritos) y luego el resto. */
+function scheduleMeta() {
+  clearTimeout(schedT);
+  schedT = setTimeout(() => {
+    if (!NATIVE?.http || !LIB.size) return;
+    const gs = games();
+    enrich([...gs].reverse(), false);
+    const first = [typeof dailyPick === 'function' ? dailyPick() : null, ...gs.filter(isRunning), ...L.recentGames(LIB, USER, 12), ...gs.filter(g => USER.isFav(g.key))].filter(Boolean);
+    enrich(first, true);
+  }, 1500);
+}
+
+/* ---- primera vez que se ve cada juego («Recién llegados»). La primera carga no cuenta: todo lo que ya había es «antiguo». ---- */
+let FIRST = store.get('first', null);
+function trackFirstSeen() {
+  if (!LIB.size) return;
+  const init = FIRST === null; FIRST = FIRST || {};
+  let ch = false;
+  for (const k of LIB.keys()) if (!(k in FIRST)) { FIRST[k] = init ? 0 : Date.now(); ch = true; }
+  if (ch) store.set('first', FIRST);
+}
+
 /* ================================================================ navegación: pestañas y pila de páginas (núcleo común) */
 const TABS = [
   { id: 'home', label: tr('Inicio'), icon: 'home', root: '#/home' },
   { id: 'collections', label: tr('Colecciones'), icon: 'grid', root: '#/collections' },
   { id: 'hosts', label: tr('Equipos'), icon: 'monitor', root: '#/hosts' },
-  { id: 'settings', label: tr('Ajustes'), icon: 'gear', root: '#/settings' },
 ];
-const TAB_ORDER = ['home', 'collections', 'hosts', 'settings', 'search'];
-const ROOTS = { home: '#/home', collections: '#/collections', hosts: '#/hosts', settings: '#/settings', search: '#/search' };
-const STACKS = { home: [], collections: [], hosts: [], settings: [], search: [] };
+const TAB_ORDER = ['home', 'collections', 'hosts', 'search'];
+const ROOTS = { home: '#/home', collections: '#/collections', hosts: '#/hosts', search: '#/search' };
+const STACKS = { home: [], collections: [], hosts: [], search: [] };
 const STACK_EL = $('#stack'), SHADE = $('#shade');
 const EASE = 'cubic-bezier(.32,.72,0,1)';
 let curTab = 'home', pendingTab = null, busy = Promise.resolve();
@@ -321,7 +417,7 @@ const topPage = (t = curTab) => STACKS[t][STACKS[t].length - 1];
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const settle = (p, ms) => Promise.race([p, sleep(ms)]);
 const queueNav = fn => (busy = busy.then(fn).catch(e => console.error(e)));
-const NO_DOCK = /^#\/pick\b/;
+const NO_DOCK = /^#\/(pick|settings|streaming)\b/;   // el dock se esconde en Ajustes y sus páginas, como en RaspiMovie
 function syncNoDock(h = topPage()?.hash || location.hash) { document.body.classList.toggle('no-dock', NO_DOCK.test(h || '')); }
 
 function renderNav() {
@@ -360,7 +456,7 @@ function makePage(hash, tab) {
   STACK_EL.appendChild(el);
   return pg;
 }
-const VIEWS = () => ({ home: vHome, collections: vCollections, collection: vCollection, pick: vPick, hosts: vHosts, host: vHost, game: vGame, search: vSearch, settings: vSettings });
+const VIEWS = () => ({ home: vHome, collections: vCollections, collection: vCollection, pick: vPick, hosts: vHosts, host: vHost, game: vGame, search: vSearch, settings: vSettings, streaming: vStreaming, genre: vGenre, decade: vDecade, list: vList });
 async function renderPage(pg) {
   const [, sec = 'home', a, b] = pg.hash.split('/');
   pg._actions = {}; pg.refresh = null; pg.stale = false;
@@ -466,7 +562,9 @@ function switchTab(tab) {
   pendingTab = tab; location.hash = target;
 }
 
-function setHeader(view, title, { right = '' } = {}) {
+/** «Foto de perfil»: abre la cuenta/ajustes (como en RaspiMovie y RaspiMusic). */
+const avatarBtn = () => `<button class="avatar" data-account aria-label="${tr('Ajustes')}">${I('gear')}</button>`;
+function setHeader(view, title, { right = avatarBtn() } = {}) {
   const pg = view._page; pg.title = title;
   const st = STACKS[pg.tab], i = st.indexOf(pg), prev = i > 0 ? st[i - 1] : null;
   pg.nav.querySelector('.nav-title').textContent = title;
@@ -489,11 +587,12 @@ function onPageScroll(pg, reset) {
 }
 const wireActions = (view, h) => { view._page._actions = h; };
 const lt = (title, sub = '') => `<div class="lt"><h1>${esc(title)}</h1></div>${sub ? `<div class="lt-sub">${sub}</div>` : ''}`;
-const eHead = (title, more = '') => `<div class="e-head"><div class="e-head-row"><h2>${esc(title)}</h2>${more}</div></div>`;
+const eHead = (title, more = '', eyebrow = '') => `<div class="e-head">${eyebrow ? `<span class="e-eyebrow">${esc(eyebrow)}</span>` : ''}<div class="e-head-row"><h2>${esc(title)}</h2>${more}</div></div>`;
 
 /* toques dentro de las páginas: atrás y botones con data-a de la vista */
 STACK_EL.addEventListener('click', e => {
   if (e.target.closest('[data-back]')) { haptic(); return history.back(); }
+  if (e.target.closest('[data-account]')) { haptic(); return accountSheet(); }
   const b = e.target.closest('[data-a]');
   if (b) { const fn = b.closest('.page')?._pg?._actions?.[b.dataset.a]; if (fn) { e.preventDefault(); haptic(); fn(b); } return; }
   if (e.target.closest('a[href^="#/"]')) haptic();
@@ -508,75 +607,19 @@ function cover(g) {
   const b = bestSource(g);
   return b ? `<img class="cv" src="/__cover/${enc(b.s.uuid)}/${b.s.id}" alt="" loading="lazy" decoding="async">` : '';
 }
-const art = (g, inner = '') => { const c = L.platformOf(g.platform).c; return `<span class="g-art" style="--pa:${c[0]};--pb:${c[1]}" data-i="${esc(L.initials(g.name))}">${cover(g)}${inner}</span>`; };
+const art = (g, inner = '') => { const c = L.platformOf(g.platform).c; return `<span class="g-art" style="--ga:${c[0]};--gb:${c[1]}" data-i="${esc(L.initials(g.name))}">${cover(g)}${inner}</span>`; };
 const isRunning = g => g.sources.some(s => { const h = HOSTS.get(s.uuid); return h && h.running && h.running === s.id; });
 const gameCard = g => `<a class="g-card" href="${gameHref(g)}" data-k="${esc(g.key)}">${art(g, (isRunning(g) ? '<i class="g-run">En juego</i>' : '') + (USER.isFav(g.key) ? `<i class="g-fav">${I('heart')}</i>` : ''))}<b>${esc(g.name)}</b><em>${esc(g.sub || L.platformOf(g.platform).name)}</em></a>`;
 const gameRow = (list, cls = 'g-grid') => `<div class="${cls}">${list.map(gameCard).join('')}</div>`;
-function colCard(c) {
-  const top = c.games.slice(0, 4), pc = c.platform ? L.platformOf(c.platform).c : ['#243056', '#131a33'];
-  const cells = [0, 1, 2, 3].map(i => `<span>${top[i] ? cover(top[i]) : ''}</span>`).join('');
-  return `<a class="c-card" href="#/collection/${enc(c.id)}"><span class="c-mos" style="--pa:${pc[0]};--pb:${pc[1]}">${cells}${top.length ? '' : `<span class="c-glyph">${I(c.icon || 'folder')}</span>`}</span><b>${esc(c.name)}</b><em>${plural(c.games.length, 'juego', 'juegos')}</em></a>`;
-}
 const emptyBox = (icon, title, text, btn = '') => `<div class="empty">${I(icon)}<b>${esc(title)}</b><p>${esc(text)}</p>${btn}</div>`;
 
-/* ================================================================ vistas */
-function vHome(_a, _b, view) {
-  setHeader(view, tr('Inicio'));
-  const hs = [...HOSTS.values()], gs = games(), cs = cols(), rec = L.recentGames(LIB, USER, 16);
-  const online = hs.filter(h => h.state === 'online').length;
-  const sub = hs.length ? `${plural(hs.length, 'equipo', 'equipos')}${online ? ` · ${online} en línea` : ''} · ${plural(gs.length, 'juego', 'juegos')}` : 'Tus juegos, en cualquier pantalla';
-  let h = `<div class="e-hero"><div class="e-mesh" aria-hidden="true"><i></i><i></i><i></i></div><div class="e-hero-in"><span class="e-eyebrow">RaspiGames</span><h1 class="e-title"><span class="e-grad">Juega</span><br>donde quieras</h1><p class="hero-sub">${esc(sub)}</p></div></div>`;
-  const attention = hs.filter(x => x.state === 'online' && !isPaired(x));
-  for (const x of attention) h += `<div class="h-list"><button class="h-card" data-a="pair" data-u="${esc(x.uuid)}"><div class="h-top"><span class="h-ic">${I('monitor')}</span><span class="h-tx"><b><span>Empareja ${esc(hostName(x))}</span></b><small>Toca para empezar: necesita un PIN</small></span>${I('chevR')}</div></button></div>`;
-  if (!hs.length) {
-    h += emptyBox('monitor', 'Añade tu primer equipo', 'Escribe la IP del PC con Sunshine o Wolf y tus juegos aparecerán aquí, ordenados por consola.', `<button class="pill solid" data-a="add">${I('plus')}Añadir equipo</button>`);
-  } else if (!gs.length) {
-    h += emptyBox('controller', 'Aún no hay juegos', online ? 'Empareja el equipo y aparecerán aquí.' : 'Enciende el equipo o despiértalo desde la pestaña Equipos.');
-  } else {
-    if (rec.length) h += eHead('Seguir jugando') + `<div class="hscroll g">${rec.map(gameCard).join('')}</div>`;
-    const more = c => `<a href="#/collection/${enc(c.id)}">Ver todo</a>`;
-    for (const c of cs.filter(x => x.games.length && !(x.kind === 'user' && !x.games.length)).slice(0, 7)) h += eHead(c.name, more(c)) + `<div class="hscroll g">${c.games.slice(0, 14).map(gameCard).join('')}</div>`;
-  }
-  view.innerHTML = h;
-  wireActions(view, { add: addSheet, pair: b => pairSheet(HOSTS.get(b.dataset.u)) });
-}
-
-function vCollections(_a, _b, view) {
-  setHeader(view, tr('Colecciones'), { right: `<button class="icon-round" data-a="new" aria-label="Nueva colección">${I('plus')}</button>` });
-  const cs = cols(), mine = cs.filter(c => c.kind !== 'auto'), auto = cs.filter(c => c.kind === 'auto');
-  let h = lt(tr('Colecciones'), games().length ? `Se ordenan solas por consola según el título de cada juego. Crea las tuyas.` : '');
-  h += eHead('Mis colecciones') + `<div class="c-grid">${mine.map(colCard).join('')}<button class="c-new" data-a="new">${I('plus')}Nueva colección</button></div>`;
-  if (auto.length) h += eHead('Por consola') + `<div class="c-grid">${auto.map(colCard).join('')}</div>`;
-  else h += emptyBox('grid', 'Sin juegos todavía', 'Añade un equipo y empareja para que se creen las colecciones por consola.');
-  view.innerHTML = h;
-  wireActions(view, { new: () => newCollectionDialog() });
-}
+/* ================================================================ vistas (Inicio, colecciones: views.js · ficha del juego y jugar: game.js · ajustes: settings.js) */
 function newCollectionDialog(then) {
   promptDialog('Nueva colección', 'Ponle un nombre, por ejemplo «Con amigos» o «Pendientes».', '', 'Crear', name => {
     const id = USER.newCollection(name);
     if (!id) return toast('Escribe un nombre', 'alert');
     repaint();
     if (then) then(id); else { toast('Colección creada', 'check'); go(`#/collection/${enc(id)}`); }
-  });
-}
-
-function vCollection(id, _b, view) {
-  const c = cols().find(x => x.id === id);
-  if (!c) { setHeader(view, ''); view.innerHTML = emptyBox('folder', 'Esta colección no tiene juegos', 'Quizá se vació o la eliminaste.'); return; }
-  const user = c.kind === 'user';
-  setHeader(view, c.name, { right: user ? `<button class="icon-round" data-a="menu" aria-label="Más">${I('more')}</button>` : '' });
-  let h = lt(c.name, plural(c.games.length, 'juego', 'juegos') + (c.kind === 'auto' ? ' · automática' : ''));
-  if (user) h += `<button class="addsongs" data-a="pick">${I('plus')}<span>Añadir juegos</span></button>`;
-  h += c.games.length ? gameRow(c.games) : emptyBox('folder', 'Colección vacía', 'Añade juegos desde su ficha o elígelos aquí.', user ? `<button class="pill solid" data-a="pick">Añadir juegos</button>` : '');
-  view.innerHTML = h;
-  wireActions(view, {
-    pick: () => go(`#/pick/${enc(id)}`),
-    menu: () => openSheet(`<div class="sgroup"><div class="s-title">${esc(c.name)}</div>${item('pick', 'plus', 'Añadir o quitar juegos')}${item('rename', 'pencil', 'Cambiar el nombre')}${item('del', 'trash', 'Eliminar colección')}</div>${cancelGroup()}`, async a => {
-      closeSheet();
-      if (a === 'pick') go(`#/pick/${enc(id)}`);
-      else if (a === 'rename') setTimeout(() => promptDialog('Cambiar el nombre', '', c.name, 'Guardar', n => { if (USER.renameCollection(id, n)) { toast('Nombre cambiado', 'check'); repaint(); } }), 330);
-      else if (a === 'del') setTimeout(async () => { if (await confirmDialog('¿Eliminar «' + c.name + '»?', 'Los juegos no se borran, solo la colección.', 'Eliminar')) { USER.deleteCollection(id); toast('Colección eliminada', 'check'); history.back(); repaint(); } }, 330);
-    }),
   });
 }
 
@@ -587,7 +630,7 @@ function vPick(id, _b, view) {
   view.innerHTML = `<div class="lt"><h1>Elegir juegos</h1></div><div class="searchfield">${I('search')}<input id="pk-q" type="search" placeholder="Buscar juegos" autocomplete="off" autocapitalize="none" spellcheck="false"></div><div id="pk-list"></div>`;
   const draw = () => {
     const q = $('#pk-q').value, list = q ? L.search(games(), q) : games();
-    $('#pk-list').innerHTML = list.map(g => { const c = L.platformOf(g.platform).c; return `<button class="pk-row${USER.inCollection(id, g.key) ? ' on' : ''}" data-k="${esc(g.key)}"><span class="pk-th" style="--pa:${c[0]};--pb:${c[1]}">${cover(g)}</span><span class="pk-tx"><b>${esc(g.name)}</b><em>${esc(g.sub || L.platformOf(g.platform).name)}</em></span><span class="selck">${I('check')}</span></button>`; }).join('') || emptyBox('search', 'Sin resultados', 'Prueba con otro nombre.');
+    $('#pk-list').innerHTML = list.map(g => { const c = L.platformOf(g.platform).c; return `<button class="pk-row${USER.inCollection(id, g.key) ? ' on' : ''}" data-k="${esc(g.key)}"><span class="pk-th" style="--ga:${c[0]};--gb:${c[1]}">${cover(g)}</span><span class="pk-tx"><b>${esc(g.name)}</b><em>${esc(g.sub || L.platformOf(g.platform).name)}</em></span><span class="selck">${I('check')}</span></button>`; }).join('') || emptyBox('search', 'Sin resultados', 'Prueba con otro nombre.');
   };
   view._page.refresh = draw;
   $('#pk-q').addEventListener('input', draw);
@@ -614,7 +657,7 @@ function hostCard(h) {
   return `<div class="h-card"><div class="h-top"><span class="h-ic">${I('monitor')}</span><span class="h-tx"><b><i class="st-dot ${st}"></i><span>${esc(hostName(h))}</span></b><small>${esc(stText)}${hostSub(h) ? ' · ' + esc(hostSub(h)) : ''}</small></span><button class="h-more" data-a="hmenu" data-u="${u}" aria-label="Más">${I('more')}</button></div>${run}${acts ? `<div class="h-act">${acts}</div>` : ''}</div>`;
 }
 function vHosts(_a, _b, view) {
-  setHeader(view, tr('Equipos'), { right: `<button class="icon-round" data-a="add" aria-label="Añadir equipo">${I('plus')}</button>` });
+  setHeader(view, tr('Equipos'));
   const hs = [...HOSTS.values()];
   let h = lt(tr('Equipos'), 'Los PC o servidores desde los que juegas. Puedes tener varios a la vez.');
   h += hs.length ? `<div class="h-list">${hs.map(hostCard).join('')}</div><button class="addsongs" data-a="add">${I('plus')}<span>Añadir otro equipo</span></button>`
@@ -663,76 +706,6 @@ function vHost(uuid, _b, view) {
   draw();
 }
 
-/* ---- ficha de un juego ---- */
-function vGame(key, _b, view) {
-  const g = LIB.get(key);
-  if (!g) { setHeader(view, ''); view.innerHTML = emptyBox('alert', 'Juego no encontrado', 'Puede que ya no esté en tu equipo.'); return; }
-  const p = L.platformOf(g.platform), c = p.c;
-  setHeader(view, g.name);
-  const srcs = g.sources.map(s => ({ s, h: HOSTS.get(s.uuid) })).filter(x => x.h);
-  const tags = `<span class="d-tag">${esc(p.name)}</span>` + srcs.map(x => `<span class="d-tag"><i class="st-dot ${x.h.state === 'online' ? 'online' : x.h.state === 'offline' ? 'offline' : 'unknown'}"></i>${esc(hostName(x.h))}</span>`).join('');
-  const fav = USER.isFav(g.key);
-  view.innerHTML = `<div class="d-hero" style="--pa:${c[0]}99;--pb:${c[1]}"><div class="d-art">${art(g, isRunning(g) ? '<i class="g-run">En juego</i>' : '')}</div>
-    <h1 class="d-title">${esc(g.name)}</h1>${g.sub ? `<p class="d-sub">${esc(g.sub)}</p>` : ''}<div class="d-tags">${tags}</div></div>
-    <div class="d-play"><button class="pill solid" data-a="play">${I('play')}${isRunning(g) ? 'Volver al juego' : 'Jugar'}</button></div>
-    <div class="d-acts"><button data-a="fav" class="${fav ? 'on' : ''}">${I('heart')}<span>${fav ? 'En favoritos' : 'Favorito'}</span></button><button data-a="cols">${I('folder')}<span>Colecciones</span></button><button data-a="more">${I('more')}<span>Más</span></button></div>`;
-  wireActions(view, {
-    play: () => play(g),
-    fav: () => { const on = USER.toggleFav(g.key); toast(on ? 'Añadido a favoritos' : 'Quitado de favoritos', 'heart'); repaint(); },
-    cols: () => collectionsSheet(g),
-    more: () => openSheet(`<div class="sgroup"><div class="s-title">${esc(g.name)}</div>${item('plat', 'swap', 'Cambiar de consola', `<span class="meta">${esc(p.name)}</span>`)}${item('hide', 'eyeoff', 'Ocultar este juego')}</div>${cancelGroup()}`, a => {
-      closeSheet();
-      if (a === 'plat') setTimeout(() => platformSheet(g), 330);
-      else if (a === 'hide') { USER.setHidden(g.key, true); toast('Juego oculto. Puedes mostrarlo en Ajustes.', 'eyeoff', 3200); history.back(); repaint(); }
-    }),
-  });
-}
-function collectionsSheet(g) {
-  const render = () => `<div class="sgroup"><div class="s-title">Añadir a una colección</div>${USER.cols.map(c => `<button class="item" data-a="t:${esc(c.id)}">${I(USER.inCollection(c.id, g.key) ? 'check' : 'folder')}<span class="grow">${esc(c.name)}</span></button>`).join('')}${item('new', 'plus', 'Nueva colección…')}</div>${cancelGroup()}`;
-  openSheet(render(), a => {
-    if (a.startsWith('t:')) { const on = USER.toggleInCollection(a.slice(2), g.key); SH.innerHTML = render(); toast(on ? 'Añadido a la colección' : 'Quitado de la colección', on ? 'check' : 'close', 1600); repaint(); }
-    else if (a === 'new') { closeSheet(); setTimeout(() => newCollectionDialog(id => { USER.toggleInCollection(id, g.key); toast('Colección creada con este juego', 'check'); repaint(); }), 330); }
-  });
-}
-function platformSheet(g) {
-  const cur = USER.ov[g.key] || '';
-  openSheet(`<div class="sgroup"><div class="s-title">Consola de «${esc(g.name)}»</div>${item('auto', cur ? 'refresh' : 'check', 'Automática', `<span class="meta">${esc(L.platformOf(g.auto).name)}</span>`)}${L.PLATFORMS.map(p => item('p:' + p.id, p.id === cur ? 'check' : p.icon, esc(p.name))).join('')}</div>${cancelGroup()}`, a => {
-    closeSheet();
-    if (a === 'auto') USER.setPlatform(g.key, null); else if (a.startsWith('p:')) USER.setPlatform(g.key, a.slice(2)); else return;
-    rebuild(); toast('Consola actualizada', 'check'); repaint();
-  });
-}
-
-/* ---- jugar ---- */
-function play(g) {
-  const all = g.sources.map(s => ({ s, h: HOSTS.get(s.uuid) })).filter(x => x.h);
-  const ready = all.filter(x => x.h.state === 'online' && isPaired(x.h));
-  if (!NATIVE) return toast('Solo disponible en la app', 'alert');
-  if (ready.length === 1) return startGame(g, ready[0]);
-  if (ready.length > 1) {
-    return openSheet(`<div class="sgroup"><div class="s-title">¿En qué equipo quieres jugar?</div>${ready.map((x, i) => item('h' + i, 'monitor', esc(hostName(x.h)), x.h.running ? '<span class="meta">ocupado</span>' : '')).join('')}</div>${cancelGroup()}`, a => { closeSheet(); const x = ready[+a.slice(1)]; if (x) setTimeout(() => startGame(g, x), 330); });
-  }
-  const unpaired = all.filter(x => x.h.state === 'online' && !isPaired(x.h));
-  if (unpaired.length) return pairSheet(unpaired[0].h);
-  const wake = all.filter(x => x.h.mac);
-  if (wake.length) {
-    return openSheet(`<div class="sgroup"><div class="s-title">El equipo está apagado</div>${wake.map((x, i) => item('w' + i, 'power', `Despertar ${esc(hostName(x.h))}`)).join('')}</div>${cancelGroup()}`, a => { closeSheet(); const x = wake[+a.slice(1)]; if (x) NATIVE.wake(x.h.uuid); });
-  }
-  toast('Ningún equipo con este juego está disponible', 'alert', 3200);
-}
-async function startGame(g, { s, h }) {
-  if (h.running && h.running !== s.id) {
-    const other = appNameOf(h.uuid, h.running) || 'otro juego';
-    if (!await confirmDialog('Hay otro juego en marcha', `${hostName(h)} está ejecutando «${other}». Para abrir «${g.name}» hay que cerrarlo (se perderá lo no guardado).`, 'Cerrar y abrir', true)) return;
-    PENDING = { uuid: h.uuid, id: s.id, name: g.full, hdr: s.hdr };
-    USER.pushRecent(g.key);
-    NATIVE.quit(h.uuid);
-    return;
-  }
-  USER.pushRecent(g.key);
-  NATIVE.launch(h.uuid, s.id, g.full, s.hdr);
-}
-
 /* ---- búsqueda ---- */
 function vSearch(_a, _b, view) {
   setHeader(view, tr('Buscar'));
@@ -745,29 +718,6 @@ function vSearch(_a, _b, view) {
   view._page.refresh = draw;
   $('#sq').addEventListener('input', draw);
   draw();
-}
-
-/* ---- ajustes ---- */
-function vSettings(_a, _b, view) {
-  setHeader(view, tr('Ajustes'));
-  const row = (a, icon, label, meta = '', chev = true) => `<button class="nav-row" data-a="${a}"><span class="ic">${I(icon)}</span><span class="grow">${label}</span>${meta ? `<span class="meta">${esc(meta)}</span>` : ''}${chev ? `<span class="chev">${I('chevR')}</span>` : ''}</button>`;
-  const ver = (() => { try { return NATIVE?.version() || ''; } catch { return ''; } })();
-  const nh = USER.hidden.length, no = Object.keys(USER.ov).length;
-  view.innerHTML = lt(tr('Ajustes')) +
-    `<div class="section-h"><h2>Streaming</h2></div><div class="group">${row('stream', 'controller', 'Ajustes de streaming', 'Resolución, bitrate, códec, mando')}${row('classic', 'swap', 'Interfaz clásica de Moonlight')}</div>
-     <p class="set-note">La calidad del stream y los controles se configuran con los ajustes de Moonlight, que es el motor de streaming de RaspiGames.</p>
-     <div class="section-h"><h2>Biblioteca</h2></div><div class="group">${row('unhide', 'eye', 'Mostrar juegos ocultos', nh ? String(nh) : 'Ninguno', false)}${row('resetplat', 'refresh', 'Quitar correcciones de consola', no ? String(no) : 'Ninguna', false)}</div>
-     <div class="section-h"><h2>Aplicación</h2></div><div class="group">${row('update', 'refresh', 'Buscar actualizaciones', ver ? 'v' + ver : '')}</div>
-     <div class="section-h"><h2>Acerca de</h2></div><div class="group">${row('src', 'code', 'Basada en Moonlight', 'GPLv3')}</div>
-     <p class="set-note">RaspiGames usa el motor de streaming de <b>Moonlight</b> (moonlight-stream, GPLv3) y funciona con servidores Sunshine y Wolf. No está afiliada a NVIDIA, Moonlight ni Sunshine.</p>`;
-  wireActions(view, {
-    stream: () => NATIVE?.streamSettings(),
-    classic: () => NATIVE?.classic(),
-    unhide: () => { if (!USER.hidden.length) return toast('No hay juegos ocultos', 'eye'); USER.unhideAll(); toast('Juegos mostrados', 'eye'); repaint(); },
-    resetplat: () => { if (!no) return toast('No hay correcciones', 'refresh'); USER.ov = {}; USER.save(); rebuild(); toast('Consolas automáticas de nuevo', 'refresh'); repaint(); },
-    update: () => NATIVE?.checkUpdate(),
-    src: () => NATIVE ? NATIVE.openUrl('https://github.com/moonlight-stream/moonlight-android') : window.open('https://github.com/moonlight-stream/moonlight-android', '_blank', 'noopener'),
-  });
 }
 
 /* ================================================================ añadir equipo y emparejar */
@@ -831,7 +781,7 @@ function showConnect() {
   });
   setTimeout(() => { if (!/Android/.test(navigator.userAgent)) return; f.u.focus(); }, 500);
 }
-function closeConnect() { connectEl?.remove(); connectEl = null; }
+function closeConnect() { connectEl?.remove(); connectEl = null; setTimeout(() => tour(), 1400); }   // tras añadir el primer equipo: el tutorial de bienvenida
 
 /* ================================================================ arranque */
 function wire() {
@@ -852,13 +802,14 @@ function boot() {
   rebuild();
   wire();
   const h = location.hash || '#/home';
-  curTab = ['home', 'collections', 'hosts', 'settings', 'search'].find(t => ROOTS[t] === h || h.startsWith(ROOTS[t] + '/')) || 'home';
+  curTab = ['home', 'collections', 'hosts', 'search'].find(t => ROOTS[t] === h || h.startsWith(ROOTS[t] + '/')) || 'home';
   setTab(curTab);
   queueNav(async () => { const pg = makePage(h, curTab); STACKS[curTab].push(pg); pg.el.classList.remove('off'); syncNoDock(h); await renderPage(pg); NATIVE?.reveal?.(); });
   if (NATIVE) {
     try { const arr = JSON.parse(NATIVE.hosts() || '[]'); if (arr.length) onHosts(arr); } catch (e) { console.error(e); }
     for (const u of Object.keys(APPS)) if (HOSTS.has(u)) loadApps(u);   // al momento con la caché de Moonlight; se refresca cuando el equipo responda
   }
+  setTimeout(() => { if (!connectEl) tour(); }, 2600);   // la primera vez, el tutorial de bienvenida
   // sin equipos guardados y el servicio sin ninguno: pantalla de conexión
   setTimeout(() => { if (!HOSTS.size && !connectEl) showConnect(); }, NATIVE ? 1600 : 400);
 }

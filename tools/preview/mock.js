@@ -14,16 +14,49 @@
   };
   const sent = (window.__sent = []);
   const post = (t, d, ms) => setTimeout(() => window.RG && window.RG.ev(t, d), ms || 0);
+  const q0 = new URLSearchParams(location.search);
+  try { if (!q0.has('tour')) localStorage.setItem('rg:tour', '1'); } catch (e) { /* */ }
+  if (q0.has('flows')) window.__RG_FAST = true;   // las pruebas no esperan las pausas reales entre peticiones
+  if (q0.has('running')) H[0].running = 105;   // «Gran Turismo 4 · PS2» en marcha
+  // --- datos de los juegos: respuestas de Steam y Wikipedia simuladas (con capturas locales en /__shot/N.png)
+  const STEAM = { hades: [1145360, 'Hades', 2020, 'Acción,Rol,Indie', 'Supergiant Games', 93, 'Desafía al dios de los muertos y protagoniza una salvaje fuga del Inframundo en este juego de exploración de mazmorras de los creadores de Bastion, Transistor y Pyre.'],
+    celeste: [504230, 'Celeste', 2018, 'Aventura,Indie,Plataformas', 'Maddy Makes Games', 88, 'Ayuda a Madeline a sobrevivir a los demonios de su interior en su viaje hasta la cima de la Montaña Celeste, en este plataformas ultrarreñido creado a mano.'],
+    'outer wilds': [753640, 'Outer Wilds', 2020, 'Aventura', 'Mobius Digital', 85, 'Outer Wilds es un misterio de mundo abierto ambientado en un sistema solar atrapado en un bucle temporal infinito.'],
+    'red dead redemption 2': [1174180, 'Red Dead Redemption 2', 2019, 'Acción,Aventura', 'Rockstar Games', 93, 'Arthur Morgan y la banda de Van der Linde se ven obligados a huir. Con agentes federales y cazarrecompensas pisándoles los talones, deben robar, luchar y abrirse camino por el brutal corazón de Estados Unidos.'] };
+  const WIKI = { 'zelda: breath of the wild': ['The Legend of Zelda: Breath of the Wild', 'videojuego de 2017', 'The Legend of Zelda: Breath of the Wild es un videojuego de acción-aventura de mundo abierto desarrollado por Nintendo EPD y publicado por Nintendo para Nintendo Switch y Wii U.'],
+    'super mario odyssey': ['Super Mario Odyssey', 'videojuego de 2017', 'Super Mario Odyssey es un videojuego de plataformas desarrollado y publicado por Nintendo para Nintendo Switch.'],
+    'metroid dread': ['Metroid Dread', 'videojuego de 2021', 'Metroid Dread es un videojuego de acción y aventura desarrollado por MercurySteam y publicado por Nintendo para Nintendo Switch.'],
+    'gran turismo 4': ['Gran Turismo 4', 'videojuego de 2004', 'Gran Turismo 4 es un videojuego de carreras desarrollado por Polyphony Digital y publicado por Sony Computer Entertainment para PlayStation 2.'],
+    'sonic the hedgehog': ['Sonic the Hedgehog', 'videojuego de 1991', 'Sonic the Hedgehog es un videojuego de plataformas desarrollado por Sonic Team y publicado por Sega para la Mega Drive.'],
+    'super mario bros': ['Super Mario Bros.', 'videojuego de 1985', 'Super Mario Bros. es un videojuego de plataformas desarrollado y publicado por Nintendo para la Nintendo Entertainment System.'],
+    'mario kart 7': ['Mario Kart 7', 'videojuego de 2011', 'Mario Kart 7 es un videojuego de carreras desarrollado por Nintendo EAD y Retro Studios y publicado por Nintendo para Nintendo 3DS.'] };
+  const nrm = x => String(x).toLowerCase().replace(/ - /g, ': ').replace(/[·]/g, '').trim();
+  const reply = url => {
+    const u = new URL(url);
+    if (u.host === 'store.steampowered.com' && u.pathname.includes('storesearch')) { const t = nrm(u.searchParams.get('term')); const e = STEAM[t]; return { status: 200, text: JSON.stringify({ items: e ? [{ id: e[0], name: e[1], type: 'app' }] : [] }) }; }
+    if (u.host === 'store.steampowered.com' && u.pathname.includes('appdetails')) {
+      const id = u.searchParams.get('appids'), e = Object.values(STEAM).find(x => String(x[0]) === id); if (!e) return { status: 200, text: JSON.stringify({ [id]: { success: false } }) };
+      return { status: 200, text: JSON.stringify({ [id]: { success: true, data: { type: 'game', name: e[1], short_description: e[6], genres: e[3].split(',').map(g => ({ description: g })), developers: [e[4]], publishers: [e[4]], release_date: { date: '12 ago 2020' }.date && { date: `1 ene ${e[2]}` }, metacritic: { score: e[5] }, header_image: '/__shot/1.png', screenshots: [1, 2, 3, 4].map(n => ({ path_thumbnail: `/__shot/${n}.png`, path_full: `/__shot/${n}.png` })) } } }) };
+    }
+    if (/wikipedia\.org$/.test(u.host) && u.pathname.endsWith('api.php')) { const t = nrm(u.searchParams.get('srsearch')).replace(/ videojuego.*| video game.*/, ''); const k = Object.keys(WIKI).find(k => t.includes(k)); return { status: 200, text: JSON.stringify({ query: { search: k ? [{ title: WIKI[k][0] }] : [] } }) }; }
+    if (/wikipedia\.org$/.test(u.host) && u.pathname.includes('/page/summary/')) { const t = decodeURIComponent(u.pathname.split('/').pop()).replace(/_/g, ' '); const e = Object.values(WIKI).find(x => x[0] === t); return e ? { status: 200, text: JSON.stringify({ title: e[0], description: e[1], extract: e[2] }) } : { status: 404, text: '{}' }; }
+    return { status: 404, text: '{}' };
+  };
+  let prefs = { list_resolution: '1920x1080', list_fps: '60', video_format: 'auto', list_audio_config: '2', frame_pacing: 'latency', seekbar_bitrate_kbps: 25000, checkbox_enable_hdr: false, checkbox_stretch_video: false, checkbox_enable_perf_overlay: false, checkbox_show_onscreen_controls: false, checkbox_multi_controller: true, checkbox_vibrate_fallback: false, checkbox_enable_pip: false, checkbox_unlock_fps: false, checkbox_enable_sops: true, checkbox_host_audio: false, checkbox_touchscreen_trackpad: false, checkbox_flip_face_buttons: false };
   window.RaspiNative = {
-    version: () => '0.1.0-preview', reveal() {}, haptic() {},
-    hosts: () => JSON.stringify(location.search.includes('nohosts') ? [] : H),
+    version: () => '0.2.0-preview', reveal() {}, haptic() {},
+    hosts: () => JSON.stringify(q0.has('nohosts') ? [] : H),
     apps: u => JSON.stringify(APPS[u] || []),
     add(a) { sent.push(['add', a]); post('add', { ok: !/bad/.test(a), msg: /bad/.test(a) ? 'unreachable' : 'ok', input: a }, 400); },
     remove(u) { sent.push(['remove', u]); },
     pair(u) { sent.push(['pair', u]); post('pin', { uuid: u, pin: '4821' }, 300); },
     unpair(u) { sent.push(['unpair', u]); }, wake(u) { sent.push(['wake', u]); post('wake', { uuid: u, ok: true, msg: 'sent' }, 200); },
     launch(u, id, n, h) { sent.push(['launch', u, id, n, h]); }, quit(u) { sent.push(['quit', u]); post('quit', { uuid: u, ok: true, msg: 'done' }, 200); },
-    streamSettings() { sent.push(['streamSettings']); }, classic() { sent.push(['classic']); }, checkUpdate() { sent.push(['checkUpdate']); }, openUrl(u) { sent.push(['openUrl', u]); },
+    streamPrefs: () => JSON.stringify(prefs), setStreamPref(k, v) { sent.push(['pref', k, v]); if (!(k in prefs)) return false; prefs[k] = typeof prefs[k] === 'boolean' ? v === 'true' : typeof prefs[k] === 'number' ? +v : v; return true; },
+    defaultBitrate: (r, f) => ({ '1280x720': 10000, '1920x1080': 20000, '2560x1440': 40000, '3840x2160': 80000 }[r] || 10000) * (+f > 60 ? 1.5 : 1),
+    http(id, url) { sent.push(['http', url]); const r = reply(url); setTimeout(() => window.RG.ev('http', { id, status: r.status, text: r.text }), 15); },
+    openApp(p) { sent.push(['openApp', p]); }, buy(i) { sent.push(['buy', i]); },
+    checkUpdate() { sent.push(['checkUpdate']); }, openUrl(u) { sent.push(['openUrl', u]); },
   };
   // ?do=<código>: ejecuta algo tras cargar (abrir una hoja, pulsar algo) para capturar esa pantalla
   const q = new URLSearchParams(location.search);

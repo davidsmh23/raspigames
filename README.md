@@ -11,27 +11,33 @@ ordena los juegos en **colecciones por consola**.
 
 - **Equipos por IP**: se añaden escribiendo la IP (o el nombre); puede haber **varios a la vez**. Estado en línea/apagado,
   emparejamiento con PIN, **Wake-on-LAN** y cerrar el juego en marcha.
-- **Biblioteca unida**: los juegos de todos los equipos en un solo sitio (un juego que está en dos equipos sale una vez).
-- **Colecciones**
-  - **Automáticas por consola**, deducidas del título: el catálogo de Wolf ya añade la consola (`Zelda · Switch`,
-    `Sonic · Mega Drive`…); sin marca → «PC»; Minecraft y apps del escritorio se reconocen por palabras clave.
-  - **Propias**: crear, renombrar, borrar y elegir juegos. **Favoritos**, «Seguir jugando» y ocultar juegos.
-  - **Correcciones manuales** de consola que la sincronización nunca pisa.
-- **Streaming**: el de Moonlight sin tocar (HEVC/H.264/AV1, HDR, mandos, teclado/ratón, PiP…). Sus ajustes siguen en
-  Ajustes → «Ajustes de streaming»; la interfaz clásica de Moonlight queda accesible como salida de emergencia.
+- **Inicio «Escena»** (como RaspiMusic/RaspiMovie): **juego del día** a sangre, **barra «en juego»** arriba con continuar y terminar
+  (solo iconos; terminar pide pulsar dos veces), «Seguir jugando», «Para esta noche», «Sorpréndeme», joyas por descubrir, «Porque
+  jugaste…», recién llegados, géneros, décadas y consolas. Las secciones se sortean por sesión y se rellenan con los datos de cada juego.
+- **Colecciones**: **automáticas por consola** (deducidas del título; el catálogo de Wolf ya añade `· Switch`, `· PS2`…; sin marca → «PC»;
+  Minecraft y apps por palabras clave) **con la ilustración de su consola**; **propias** (crear, renombrar, borrar, elegir juegos),
+  favoritos, ocultar juegos y corregir la consola a mano (la sincronización nunca lo pisa).
+- **Ficha de cada juego**: toma los **colores de su portada**, con descripción, año, géneros, desarrollador, valoración y capturas.
+  Los datos salen de **Steam** (PC) y **Wikipedia** (consolas) sin claves: solo se envía el título (`meta.js`, con pausas por el límite de peticiones).
+- **Streaming**: el motor de Moonlight sin tocar (HEVC/H.264/AV1, HDR, mandos, PiP…). Sus ajustes se editan en **Ajustes → Streaming**
+  con la interfaz de la suite (resolución, fps, bitrate, códec, sonido, mando…).
+- **Ajustes** como los de las otras apps (botón arriba a la derecha): Streaming, Biblioteca, Apoyar (propinas), Más de RaspiHub, Acerca de
+  (actualizaciones, tutorial, privacidad, contacto).
 
 ## Cómo está hecha
 
 ```
 app/src/main/java/com/limelight/…                 Moonlight (sin tocar, salvo build/manifest)
 app/src/main/java/es/davidsmh/raspigames/
-  RaspiActivity.java   WebView (https://appassets.androidplatform.net), bordes del sistema, puente JS «RaspiNative»
+  RaspiActivity.java   WebView (https://appassets.androidplatform.net), bordes del sistema, puente JS «RaspiNative» (equipos, ajustes de streaming, datos)
   Hosts.java           envoltorio de ComputerManagerService: equipos, emparejar, apps, lanzar, cerrar, Wake-on-LAN
   Covers.java          carátulas de los juegos para el WebView (/__cover/<uuid>/<appId>), con caché
   Updater.java         actualización desde davidsmh.es (como la app de davidsmh.es)   AppLogin.java  login de Pocket ID en Chrome
 app/src/main/assets/                              interfaz web: index.html + static/{style,escena}.css (base común de la suite),
-                                                  games.css, lib.js (biblioteca/colecciones, sin DOM), app.js
-tools/test-lib.js      pruebas de la clasificación y las colecciones (Node)
+                                                  games.css, lib.js (biblioteca/colecciones) y meta.js (datos de los juegos): sin DOM, se prueban en Node;
+                                                  art.js (consolas), tint.js (colores de la portada), app.js (núcleo), views.js (Inicio/colecciones),
+                                                  game.js (ficha y jugar), settings.js (cuenta, ajustes, streaming, tutorial)
+tools/test-lib.js, test-meta.js   pruebas de la clasificación, las colecciones y los datos de los juegos (Node)
 tools/test-flows.sh    pruebas de los flujos de la interfaz en Chromium contra un puente nativo simulado
 tools/preview/         servidor + puente simulado para ver la interfaz en un navegador (shot.sh hace capturas)
 ```
@@ -51,7 +57,7 @@ git tag raspigames-v0.1.0 && git push origin raspigames-v0.1.0     # → Release
 - `versionName` = el tag sin prefijo; `versionCode` = nº de ejecución del workflow (siempre crece).
 - Secretos del repo: `RASPIGAMES_KEYSTORE_B64`, `RASPIGAMES_KEYSTORE_PASSWORD`, `RASPIGAMES_KEY_ALIAS`, `RASPIGAMES_KEY_PASSWORD`.
   La clave vive también en `~/.raspigames-release.jks` (+ `.pass`) en la Pi: **sin ella no se puede actualizar una APK ya instalada. Haz copia.**
-- Comprobar la interfaz en local: `tools/test-lib.js`, `tools/test-flows.sh`, `tools/preview/shot.sh '#/home' salida.png`.
+- Comprobar la interfaz en local: `node tools/test-lib.js`, `node tools/test-meta.js`, `tools/test-flows.sh`, `tools/preview/shot.sh '#/home' salida.png`.
 
 ## Actualizaciones desde davidsmh.es
 

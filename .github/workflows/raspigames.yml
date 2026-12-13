@@ -31,8 +31,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Pruebas de la lógica de la interfaz (colecciones y clasificación por consola)
-        run: node tools/test-lib.js
+      - name: Pruebas de la lógica de la interfaz (colecciones, consolas y datos de los juegos)
+        run: |
+          node tools/test-lib.js
+          node tools/test-meta.js
 
       - name: Licencias del SDK de Android
         run: |
