@@ -13,7 +13,7 @@ y la app se actualiza desde dentro, con el login de Pocket ID en Chrome (PKCE) y
 Los ficheros los deja `raspigames_apk_sync.sh` en `~/docker/react/modelo-moderno/data/apk/raspigames/` (el contenedor
 `react_frontend_v2` monta `data/` como `/app/data/`, así que no hay que tocar el compose).
 
-## Estado: **pendiente de aplicar** (la APK ya está compilada para esto desde la 0.1.1)
+## Estado: **aplicado el 2026-12-13** (web-react diseno-v2, imagen desplegada, script y cron instalados)
 
 Probado sobre copias, sin tocar producción:
 - `app-apk.mjs` con un stub de `auth-oidc.mjs`: 14 comprobaciones de regresión de DavidSMH (idénticas antes y después) + 13 nuevas de RaspiGames

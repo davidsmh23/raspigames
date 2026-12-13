@@ -1,6 +1,8 @@
---- a/modelo-moderno/app-apk.mjs	2026-12-13 15:59:47.654022829 +0100
-+++ b/modelo-moderno/app-apk.mjs	2026-12-13 15:59:47.675770562 +0100
-@@ -18,6 +18,12 @@
+diff --git a/modelo-moderno/app-apk.mjs b/modelo-moderno/app-apk.mjs
+index e874ec4..ce1d146 100644
+--- a/modelo-moderno/app-apk.mjs
++++ b/modelo-moderno/app-apk.mjs
+@@ -18,6 +18,12 @@ const CODE_TTL_MS = 2 * 60 * 1000;
  const APP_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
  const codes = new Map(); // code -> { challenge, user, expiresAt }
  
@@ -13,7 +15,17 @@
  const b64url = (buf) => Buffer.from(buf).toString("base64url");
  
  function prune() {
-@@ -64,9 +70,10 @@
+@@ -57,16 +63,19 @@ async function handoff(req, res, url) {
+   if (!/^[A-Za-z0-9_-]{43}$/.test(c)) return send(res, 400, page("Enlace no válido", "Vuelve a la app y pulsa «Entrar»."), "text/html; charset=utf-8");
+   const user = getSessionUser(req);
+   if (!user) {
+-    res.writeHead(302, { Location: `/auth/login?returnTo=${encodeURIComponent(`/app/handoff?c=${c}`)}`, "Cache-Control": "no-store" });
++    // la app (?app=) tiene que sobrevivir al paso por el login, o la vuelta abriría la app por defecto
++    const appKey = Object.hasOwn(EXTRA_APPS, url.searchParams.get("app") ?? "") ? `&app=${url.searchParams.get("app")}` : "";
++    res.writeHead(302, { Location: `/auth/login?returnTo=${encodeURIComponent(`/app/handoff?c=${c}${appKey}`)}`, "Cache-Control": "no-store" });
+     return res.end();
+   }
+   if (!isAdmin(user)) return send(res, 403, page("App privada", "Esta app solo puede usarla su propietario."), "text/html; charset=utf-8");
    prune();
    const code = b64url(crypto.randomBytes(24));
    codes.set(code, { challenge: c, user, expiresAt: Date.now() + CODE_TTL_MS });
@@ -26,7 +38,7 @@
  }
  
  // POST /app/redeem {code, verifier}: comprueba el PKCE y entrega la cookie de sesión
-@@ -88,20 +95,20 @@
+@@ -88,20 +97,20 @@ async function redeem(req, res) {
    });
  }
  
@@ -52,7 +64,7 @@
      "Cache-Control": "private, no-store",
      "X-Robots-Tag": "noindex",
    });
-@@ -114,5 +121,9 @@
+@@ -114,5 +123,9 @@ export async function handleAppRoute(req, res, url) {
    if (req.method === "POST" && p === "/app/redeem") { await redeem(req, res); return true; }
    if (req.method === "GET" && p === "/app/latest.json") { await latest(req, res); return true; }
    if (req.method === "GET" && p === `/app/${APK_NAME}`) { await apk(req, res); return true; }
