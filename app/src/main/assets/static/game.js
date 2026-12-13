@@ -30,7 +30,7 @@ function vGame(key, _b, view) {
   const fav = USER.isFav(g.key), running = isRunning(g);
   const metaLine = [m?.year, (m?.genres || []).slice(0, 2).join(', '), m?.rating ? `★ ${(m.rating / 10).toFixed(1)}` : ''].filter(Boolean).join(' · ');
   // portada de fondo (la imagen panorámica del juego; sin ella, la carátula ampliada) y, por delante, su logo o su nombre grande con los colores de la carátula
-  const bg = m?.hero ? `<img src="${esc(m.hero)}" ${m.hero2 ? `data-alt="${esc(m.hero2)}" ` : ''}alt="">` : (cover(g, true) || '').replace('class="cv"', 'class="cv cover-bg"');
+  const bg = m?.hero ? `<img src="${esc(m.hero)}" ${m.hero2 ? `data-alt="${esc(m.hero2)}" ` : ''}alt="">` : heroCover(g);
   const desc = m?.desc
     ? `<p class="d-desc clamp" id="dd">${esc(m.desc)}</p>${m.desc.length > 230 ? `<button class="d-more" data-a="more">Leer más</button>` : ''}`
     : searching ? `<div class="d-skel" aria-label="Buscando información"><i></i><i></i><i style="width:62%"></i></div>`

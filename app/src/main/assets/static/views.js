@@ -118,7 +118,7 @@ function vHome(_a, _b, view) {
   let hero;
   if (daily) {
     const m = metaOf(daily), pl = L.platformOf(daily.platform), c = pl.c, pal = TINTS.get(daily.key) || platPalette(daily);
-    const img = m?.hero ? `<img src="${esc(m.hero)}" ${m.hero2 ? `data-alt="${esc(m.hero2)}" ` : ''}alt="">` : cover(daily, true).replace('class="cv"', 'class="cv cover-bg"');
+    const img = m?.hero ? `<img src="${esc(m.hero)}" ${m.hero2 ? `data-alt="${esc(m.hero2)}" ` : ''}alt="">` : heroCover(daily);
     const meta = [m?.year, (m?.genres || []).slice(0, 2).join(', '), esc(pl.name), m?.rating ? `<span class="star">★ ${(m.rating / 10).toFixed(1)}</span>` : ''].filter(Boolean);
     const tv = RGTint.vars(pal), accent = ['--tint', '--e-tint2', '--e-warm', '--e-soft', '--tint-soft', '--e-glow', '--m1', '--m2', '--m3', '--e-grad', '--e-btn'].map(k => `${k}:${tv[k]}`).join(';');
     hero = `<section class="m-hero g-hero${m?.hero ? '' : ' nocap'}" data-sec="hero" data-k="${esc(daily.key)}" style="--ga:${c[0]};--gb:${c[1]};${accent}"><div class="m-hero-bg">${img}</div><div class="m-hero-sh"></div>

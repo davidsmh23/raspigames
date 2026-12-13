@@ -193,16 +193,19 @@ html, body, #app { background: var(--bg); }
 .s-head .avatar svg { width: 24px; height: 24px; }
 
 /* ---------- portada del Inicio: el juego del día a sangre (como la película destacada de RaspiMovie) ---------- */
-.m-hero { position: relative; isolation: isolate; overflow: hidden; margin-top: calc(-1 * (var(--nav-h) + var(--sat))); min-height: 74vh; display: flex; flex-direction: column; justify-content: flex-end; background: var(--bg); }
+.m-hero { position: relative; isolation: isolate; overflow: hidden; margin-top: calc(-1 * (var(--nav-h) + var(--sat))); min-height: 74vh; display: flex; flex-direction: column; justify-content: flex-end; }
 .m-hero-bg { position: absolute; inset: 0 0 2px; z-index: -2; background: linear-gradient(150deg, var(--ga, #243056), var(--gb, #131a33)); }
 .m-hero-bg img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); animation: m-ken 22s ease-in-out infinite alternate; }
 .m-hero-bg img.bad { display: none; }
-.g-hero.nocap .m-hero-bg img { object-position: 50% 18%; transform: scale(1.35); opacity: .75; }   /* sin captura: la carátula, ampliada y suavizada por los degradados */
+.m-hero-bg, .m-hero-sh { -webkit-mask-image: linear-gradient(#000 0, #000 calc(100% - 190px), rgba(0, 0, 0, .55) calc(100% - 100px), transparent 100%); mask-image: linear-gradient(#000 0, #000 calc(100% - 190px), rgba(0, 0, 0, .55) calc(100% - 100px), transparent 100%); }
+/* sin imagen panorámica: la carátula entera arriba y una copia desenfocada rellenando el resto */
+.g-hero.nocap .m-hero-bg img { animation: none; transform: none; }
+.g-hero.nocap .m-hero-bg img.hb { position: absolute; left: -8%; top: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(26px) saturate(1.35) brightness(.82); }
+.g-hero.nocap .m-hero-bg img.hf { position: absolute; left: 0; top: 0; width: 100%; height: auto; min-height: 58%; object-fit: cover; object-position: 50% 0; -webkit-mask-image: linear-gradient(#000 40%, transparent 100%); mask-image: linear-gradient(#000 40%, transparent 100%); }
 @keyframes m-ken { to { transform: scale(1.18) translate(-2%, -1%); } }
 .m-hero-sh { position: absolute; inset: 0 0 -2px; z-index: -1; background:
-  linear-gradient(180deg, rgba(7, 10, 18, .72) 0%, rgba(7, 10, 18, .38) 24%, transparent 44%, rgba(7, 10, 18, .7) 72%, var(--bg) 100%),
+  linear-gradient(180deg, rgba(7, 10, 18, .5) 0%, rgba(7, 10, 18, .18) 22%, transparent 42%, rgba(7, 10, 18, .6) 74%, rgba(7, 10, 18, .6) 100%),
   radial-gradient(120% 70% at 0% 100%, rgba(50, 110, 255, .35), transparent 60%), radial-gradient(110% 70% at 100% 90%, rgba(125, 80, 255, .35), transparent 60%); }
-.m-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 48px; z-index: -1; background: linear-gradient(transparent, var(--bg) 70%); }
 .m-hero-in { padding: 0 20px 6px; }
 .m-hero .e-title { font-size: clamp(36px, 10.5vw, 58px); margin: 8px 0 8px; text-wrap: balance; }
 .m-hero-greet { padding: calc(var(--nav-h) + var(--sat) + 8px) 20px 0; }
@@ -213,7 +216,6 @@ html, body, #app { background: var(--bg); }
 .m-logo { display: none; max-width: 78%; max-height: 120px; object-fit: contain; object-position: left bottom; margin: 6px 0 12px; filter: drop-shadow(0 6px 22px rgba(0, 0, 0, .65)); }
 .m-logo.ok { display: block; }
 .m-logo.ok + .g-title { display: none; }   /* el logo del juego sustituye al título cuando carga */
-.m-hero-bg img.cover-bg { filter: none; }
 .m-hero .e-eyebrow { display: block; line-height: 1.35; }
 .m-greet .e-hero-in { padding-bottom: 14px; }
 .m-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: rgba(241, 244, 252, .78); font-size: 14px; font-weight: 600; }

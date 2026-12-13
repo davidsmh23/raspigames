@@ -673,6 +673,13 @@ function cover(g, plain) {
   const u = `/__cover/${enc(b.s.uuid)}/${b.s.id}`;
   return plain ? `<img class="cv" src="${u}" alt="" loading="lazy" decoding="async">` : `<img class="cv-bg" src="${u}" alt="" loading="lazy" decoding="async"><img class="cv" src="${u}" alt="" loading="lazy" decoding="async">`;
 }
+/** Fondo de la portada (Inicio y ficha) cuando el juego no tiene imagen panorámica: su carátula sin recortar, a todo el ancho y desde arriba del todo,
+    sobre una copia suya desenfocada que rellena el resto (así valen carátulas cuadradas, apaisadas o altas, sin franjas negras). */
+function heroCover(g) {
+  const b = bestSource(g); if (!b) return '';
+  const u = `/__cover/${enc(b.s.uuid)}/${b.s.id}`;
+  return `<img class="hb" src="${u}" alt="" decoding="async"><img class="hf" src="${u}" alt="" decoding="async">`;
+}
 const art = (g, inner = '') => { const c = L.platformOf(g.platform).c; return `<span class="g-art" style="--ga:${c[0]};--gb:${c[1]}" data-i="${esc(L.initials(g.name))}">${cover(g)}${inner}</span>`; };
 const isRunning = g => g.sources.some(s => { const h = HOSTS.get(s.uuid); return h && h.running && h.running === s.id; });
 const gameCard = g => `<a class="g-card" href="${gameHref(g)}" data-k="${esc(g.key)}">${art(g, (isRunning(g) ? '<i class="g-run">En juego</i>' : '') + (USER.isFav(g.key) ? `<i class="g-fav">${I('heart')}</i>` : ''))}<b>${esc(g.name)}</b><em>${esc(g.sub || L.platformOf(g.platform).name)}</em></a>`;
