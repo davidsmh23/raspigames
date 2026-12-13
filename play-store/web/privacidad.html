@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RaspiGames · Política de privacidad</title>
+<meta name="robots" content="index">
+<link rel="canonical" href="https://davidsmh.es/raspigames/privacidad/">
+<link rel="icon" href="icon.png?v=@@V@@">
+<style>
+@@LEGALCSS@@</style>
+</head>
+<body>
+<main>
+<header><img src="icon.png?v=@@V@@" alt=""><h1>Política de privacidad de RaspiGames</h1></header>
+<p class="dim">Última actualización: 13 de diciembre de 2026 · <a href="#en">English version below</a></p>
+
+<div class="card">
+  <b>En resumen:</b> RaspiGames se conecta directamente al PC con Sunshine o Wolf que tú elijas. El desarrollador no tiene servidores para esta app, no ve tus juegos ni lo que juegas y no recibe nada de eso. No hay cuentas, ni anuncios, ni analítica. La app es gratuita y de código abierto (GPLv3); lo único que se compra dentro de la app son propinas voluntarias, que gestiona Google Play.
+</div>
+
+<h2>1. Quién es el responsable</h2>
+<p>RaspiGames es una app independiente creada por un desarrollador particular. Para cualquier consulta sobre privacidad, escribe a <a href="mailto:contacto@davidsmh.es">contacto@davidsmh.es</a>. Su código es público en <a href="https://github.com/davidsmh23/raspigames" rel="noopener">github.com/davidsmh23/raspigames</a>, así que puedes comprobar todo lo que sigue.</p>
+<p>RaspiGames está basada en Moonlight (software libre, GPLv3) y funciona con servidores Sunshine y Wolf. No está afiliada a NVIDIA, Moonlight, Sunshine ni Valve, ni la respalda ninguno de esos proyectos o empresas. Los nombres y logos de consolas, juegos y servicios son marcas de sus respectivos titulares y se usan solo para identificarlos.</p>
+
+<h2>2. Lo que se guarda en tu móvil</h2>
+<p>Todo esto queda <b>solo en tu dispositivo</b>:</p>
+<ul>
+  <li>Tus <b>equipos</b>: nombre, dirección IP o nombre de red, dirección MAC (para Wake-on-LAN) y la información del emparejamiento con cada equipo (certificados e identificadores que genera el protocolo; el PIN lo escribes tú en el equipo y no se guarda).</li>
+  <li>La <b>lista de juegos</b> de cada equipo (los títulos que te da tu servidor) y las carátulas que tu servidor ofrece, en una caché.</li>
+  <li>Tus <b>favoritos, colecciones, juegos ocultos, consolas corregidas a mano y lo jugado recientemente</b>, y tus ajustes (color de la app, ruleta, resolución, fps, bitrate, mandos…).</li>
+  <li>Una <b>caché de los datos de cada juego</b> (descripción, año, géneros, desarrollador, nota y direcciones de imágenes) obtenidos como se explica en el apartado 4.</li>
+  <li>Tu <b>clave de SteamGridDB</b>, solo si decides ponerla (opcional): se guarda únicamente en el móvil, la web de la app nunca la ve y la parte nativa la añade a las consultas a steamgriddb.com.</li>
+</ul>
+<p>Quitar un equipo desde la app borra su registro y su emparejamiento. Desinstalar la app borra todo lo anterior. RaspiGames excluye sus preferencias (incluida la clave de SteamGridDB) de las copias de seguridad de Android; el resto de los datos de la app puede entrar en la copia de seguridad del propio sistema, que gestiona Google y de la que el desarrollador no recibe nada.</p>
+
+<h2>3. Lo que va de tu móvil a tu PC</h2>
+<p>Para funcionar, la app habla con tu servidor Sunshine o Wolf: lo descubre en tu red, se empareja con él, le pide la lista de juegos y sus carátulas, inicia o cierra el juego y recibe el vídeo y el sonido mientras le envía tus mandos, teclado y ratón. Para despertar un equipo apagado envía un paquete Wake-on-LAN por tu red. Todo esto va <b>directamente entre tu móvil y tu PC</b> y no pasa por ningún servidor del desarrollador. Se identifica ante el servidor con el nombre del dispositivo y un identificador aleatorio de la instalación, como hace Moonlight.</p>
+<p><b>Conexiones sin cifrar de red local.</b> Sunshine y Wolf funcionan habitualmente por <code>http</code> en la red de casa; la app lo permite. El vídeo, el sonido y los mandos van cifrados por el propio protocolo de streaming. Si te conectas fuera de casa, hazlo mejor por una VPN.</p>
+
+<h2>4. Consultas a Steam, Wikipedia y SteamGridDB</h2>
+<p>Moonlight, Sunshine y Wolf solo dan el título del juego, así que para mostrar su descripción, año, géneros y capturas la app consulta servicios públicos <b>enviando únicamente el título del juego</b> (y, para consolas, el nombre de la consola):</p>
+<ul>
+  <li><b>Steam</b> (<code>store.steampowered.com</code>): búsqueda por título y ficha del juego en la tienda de Steam.</li>
+  <li><b>Wikipedia</b> en español e inglés (<code>wikipedia.org</code>) y sus imágenes en Wikimedia Commons.</li>
+  <li><b>SteamGridDB</b> (<code>steamgriddb.com</code>), <b>solo si pones tu clave propia</b> en Ajustes: busca por título (o por el identificador de Steam del juego) su póster vertical y su logo.</li>
+</ul>
+<p>Al mostrar las imágenes, tu móvil las descarga directamente de los servidores de esos servicios (la red de distribución de Steam, Wikimedia o SteamGridDB), como haría cualquier navegador, por lo que esos servicios pueden ver tu dirección IP y sus propias políticas de privacidad se aplican a esas peticiones. El desarrollador no interviene ni recibe nada de ellas. Los títulos de juegos no son datos personales y la app no los vincula contigo.</p>
+
+<h2>5. Compras: propinas</h2>
+<p>La versión de Google Play ofrece propinas voluntarias mediante Google Play Billing (un pago único por propina). Las gestiona Google: el desarrollador no recibe tus datos de pago ni tu identidad; solo Google Play le informa de que se ha realizado una compra. Las propinas no desbloquean nada.</p>
+<p>Existe además una versión «de casa» (un APK propio del desarrollador, no la de Google Play) que comprueba las actualizaciones en <code>davidsmh.es</code>, y solo con la sesión de su propietario. La versión de Google Play no incluye ese actualizador.</p>
+
+<h2>6. Permisos del dispositivo</h2>
+<ul>
+  <li><b>Internet</b> y <b>estado de la red y del Wi-Fi</b> (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>, <code>ACCESS_WIFI_STATE</code>, y <code>CHANGE_WIFI_MULTICAST_STATE</code> hasta Android 13): conectarse a tu equipo, descubrirlo en la red y consultar los servicios del apartado 4.</li>
+  <li><b>Mantener la pantalla encendida</b> (<code>WAKE_LOCK</code>) mientras juegas y <b>vibración</b> (<code>VIBRATE</code>) para el mando.</li>
+  <li><b>Capturar el teclado</b> (<code>CAPTURE_KEYBOARD</code>) y los permisos de canales de Android TV heredados de Moonlight: la app no los usa en el móvil.</li>
+</ul>
+<p>La app no pide acceso a tus contactos, fotos, archivos, micrófono, cámara ni ubicación. Para el apartado «Más de RaspiHub» puede comprobar si otras apps del mismo desarrollador (RaspiMusic, RaspiMovie) están instaladas en tu móvil; esa comprobación es local y no se envía a ninguna parte.</p>
+
+<h2>7. Sin anuncios ni rastreo</h2>
+<p>RaspiGames no muestra anuncios ni incluye herramientas de publicidad, analítica, informes de errores o rastreo, propias ni de terceros, y no usa el identificador de publicidad del dispositivo. No te pide crear ninguna cuenta con el desarrollador ni vende ni comparte datos personales.</p>
+
+<h2>8. Resumen de datos</h2>
+<table>
+  <tr><th>Dato</th><th>Dónde va</th><th>Para qué</th></tr>
+  <tr><td>Equipos, emparejamiento, ajustes, favoritos, colecciones, lista de juegos y caché de datos</td><td>Solo tu dispositivo</td><td>Que la app funcione y recordar tus ajustes</td></tr>
+  <tr><td>Vídeo, sonido, mandos, teclado y ratón; lista de juegos y carátulas del equipo</td><td>Directamente entre tu móvil y tu PC</td><td>Jugar en streaming</td></tr>
+  <tr><td>Título del juego (y consola)</td><td>Steam y Wikipedia; SteamGridDB solo con tu clave</td><td>Descripción, datos, capturas, pósters y logos</td></tr>
+  <tr><td>Tu dirección IP al descargar imágenes</td><td>Servidores de imágenes de Steam, Wikimedia y SteamGridDB</td><td>Mostrar las imágenes de los juegos</td></tr>
+  <tr><td>Clave de SteamGridDB (opcional)</td><td>Solo tu dispositivo; se envía a steamgriddb.com en las consultas</td><td>Autorizar tus consultas a SteamGridDB</td></tr>
+  <tr><td>Pago de una propina (opcional)</td><td>Google Play</td><td>Apoyar al desarrollador</td></tr>
+</table>
+
+<h2>9. Menores</h2>
+<p>RaspiGames no está dirigida a menores de 13 años y no recoge a sabiendas datos de menores. Los juegos a los que se juega y su contenido dependen por completo del equipo al que te conectes y de quien lo administre.</p>
+
+<h2>10. Tus derechos y cómo borrar tus datos</h2>
+<p>Como los datos de la app se quedan en tu dispositivo, puedes borrarlos quitando tus equipos desde la app o desinstalándola (todo). Si tienes cualquier duda, escribe a <a href="mailto:contacto@davidsmh.es">contacto@davidsmh.es</a>. También puedes reclamar ante la Agencia Española de Protección de Datos (<a href="https://www.aepd.es" rel="noopener">aepd.es</a>).</p>
+
+<h2>11. Cambios</h2>
+<p>Si esta política cambia, se publicará aquí con su nueva fecha.</p>
+
+<hr id="en">
+<h1>RaspiGames privacy policy (English)</h1>
+<p class="dim">Last updated: 13 December 2026</p>
+<p><b>Summary:</b> RaspiGames connects directly to the Sunshine or Wolf PC you choose. The developer runs no servers for this app and never receives your games or what you play. There are no accounts, no ads and no analytics. The app is free and open source (GPLv3); the only in-app purchases are optional tips, handled by Google Play.</p>
+<ul>
+  <li><b>Open source:</b> the code is public at <a href="https://github.com/davidsmh23/raspigames" rel="noopener">github.com/davidsmh23/raspigames</a>. RaspiGames is based on Moonlight and is not affiliated with or endorsed by NVIDIA, Moonlight, Sunshine or Valve. Console, game and service names and logos belong to their owners and are used only to identify them.</li>
+  <li><b>Stored on your phone only:</b> your computers (name, IP address or hostname, MAC address for Wake-on-LAN and the pairing data of each one; the PIN is typed on your computer and not stored), each computer's game list and covers (cache), your favourites, collections, hidden games, corrected consoles, recent games and settings, a cache of each game's details, and, only if you add it, your SteamGridDB key (it never leaves the phone except as authorisation to steamgriddb.com, and the app's web layer never sees it). Removing a computer deletes its record and pairing; uninstalling the app deletes everything. The app excludes its preferences (including the SteamGridDB key) from Android backups; the rest of the app data may be part of the system's own backup, managed by Google.</li>
+  <li><b>Between your phone and your PC:</b> discovery, pairing, game list and covers, launching and ending games, and the video, audio and controller/keyboard/mouse stream, all directly and without passing through any developer server. Wake-on-LAN is a packet on your network. The app identifies itself with the device name and a random installation ID, as Moonlight does. Sunshine and Wolf are commonly used over <code>http</code> on a home network; the streaming itself is encrypted by its protocol. Outside your home, use a VPN.</li>
+  <li><b>Lookups of game details:</b> to show a game's description, year, genres and screenshots the app queries <b>Steam</b> (store.steampowered.com) and <b>Wikipedia</b> (Spanish and English, plus Wikimedia Commons images), sending <b>only the game's title</b> (and the console name). <b>SteamGridDB</b> (steamgriddb.com) is queried <b>only if you add your own key</b>, to fetch a poster and logo by title or Steam ID. Images are downloaded by your phone straight from those services' servers, so they can see your IP address and their own privacy policies apply. The developer receives nothing. Game titles are not personal data and are not linked to you.</li>
+  <li><b>Purchases:</b> the Google Play version offers voluntary tips through Google Play Billing; Google handles them, and the developer gets no payment data. Tips unlock nothing. A separate "home" APK (not the Google Play version) checks for updates at davidsmh.es, only with the owner's session; the Google Play version has no updater.</li>
+  <li><b>Permissions:</b> internet, network and Wi-Fi state (and multicast state up to Android 13), wake lock (keep the screen on while playing), vibration (controller rumble), keyboard capture, and legacy Android TV channel permissions inherited from Moonlight that the phone app does not use. No contacts, photos, files, microphone, camera or location. The "More from RaspiHub" menu can check locally whether other apps by the same developer are installed; nothing is sent.</li>
+  <li><b>No ads, no tracking:</b> no advertising, analytics, crash-reporting or tracking tools, first- or third-party; no use of the advertising ID; no account with the developer; no sale or sharing of personal data. Not directed at children under 13.</li>
+  <li><b>Deleting data:</b> remove your computers in the app or uninstall it (everything). Contact: <a href="mailto:contacto@davidsmh.es">contacto@davidsmh.es</a>.</li>
+</ul>
+</main>
+</body>
+</html>

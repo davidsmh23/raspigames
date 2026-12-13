@@ -1,0 +1,382 @@
+{
+  "_": "Biblioteca de DEMOSTRACIÓN para las capturas y el vídeo de la ficha (tools/preview, ?demo). Solo títulos y appids de Steam: el arte (carteles, fondos, logos) se descarga aparte con play-store/tools/fetch-demo-art.py a play-store/out/demo-art/ y NO se versiona.",
+  "hosts": [
+    {
+      "name": "Torre-Salón",
+      "addr": "192.168.1.50:47989",
+      "state": "online",
+      "pair": "paired"
+    },
+    {
+      "name": "Portátil-Estudio",
+      "addr": "192.168.1.62:47989",
+      "state": "online",
+      "pair": "paired"
+    },
+    {
+      "name": "Mini-PC-Cocina",
+      "addr": "192.168.1.70:47989",
+      "state": "offline",
+      "pair": "paired"
+    },
+    {
+      "name": "Torre-Despacho",
+      "addr": "192.168.1.60:47989",
+      "state": "online",
+      "pair": "not_paired"
+    }
+  ],
+  "games": [
+    {
+      "name": "Hades",
+      "steam": 1145360,
+      "hosts": [
+        0,
+        1
+      ],
+      "ago": 3
+    },
+    {
+      "name": "Cyberpunk 2077",
+      "steam": 1091500,
+      "hosts": [
+        0
+      ],
+      "ago": 200
+    },
+    {
+      "name": "Elden Ring",
+      "steam": 1245620,
+      "hosts": [
+        0
+      ],
+      "ago": 90
+    },
+    {
+      "name": "Red Dead Redemption 2",
+      "steam": 1174180,
+      "hosts": [
+        0
+      ],
+      "ago": 400
+    },
+    {
+      "name": "Outer Wilds",
+      "steam": 753640,
+      "hosts": [
+        0
+      ],
+      "ago": 40
+    },
+    {
+      "name": "Disco Elysium",
+      "steam": 632470,
+      "hosts": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Baldur's Gate 3",
+      "steam": 1086940,
+      "hosts": [
+        0
+      ]
+    },
+    {
+      "name": "Portal 2",
+      "steam": 620,
+      "hosts": [
+        0
+      ],
+      "ago": 500
+    },
+    {
+      "name": "Terraria",
+      "steam": 105600,
+      "hosts": [
+        0,
+        1
+      ],
+      "ago": 160
+    },
+    {
+      "name": "Vampire Survivors",
+      "steam": 1794680,
+      "hosts": [
+        0,
+        1
+      ],
+      "ago": 700
+    },
+    {
+      "name": "Celeste · Switch",
+      "steam": 504230,
+      "hosts": [
+        0
+      ],
+      "ago": 30
+    },
+    {
+      "name": "Cuphead · Switch",
+      "steam": 268910,
+      "hosts": [
+        0
+      ],
+      "ago": 120
+    },
+    {
+      "name": "Hollow Knight · Switch",
+      "steam": 367520,
+      "hosts": [
+        0
+      ],
+      "ago": 8
+    },
+    {
+      "name": "Stardew Valley · Switch",
+      "steam": 413150,
+      "hosts": [
+        0
+      ],
+      "ago": 60
+    },
+    {
+      "name": "Dave the Diver · Switch",
+      "steam": 1868140,
+      "hosts": [
+        0
+      ]
+    },
+    {
+      "name": "Balatro · Switch",
+      "steam": 2379780,
+      "hosts": [
+        0
+      ],
+      "ago": 14
+    },
+    {
+      "name": "Pokémon Esmeralda · GBA",
+      "hosts": [
+        0
+      ],
+      "wiki": [
+        "Pokémon Esmeralda",
+        2004,
+        "Rol,Aventura",
+        "Game Freak",
+        "Pokémon Esmeralda es un videojuego de rol desarrollado por Game Freak y publicado por Nintendo para Game Boy Advance. Es la tercera entrega de la tercera generación de la serie Pokémon.",
+        "Pokémon_Esmeralda"
+      ]
+    },
+    {
+      "name": "Super Mario World · SNES",
+      "hosts": [
+        0
+      ],
+      "wiki": [
+        "Super Mario World",
+        1990,
+        "Plataformas",
+        "Nintendo EAD",
+        "Super Mario World es un videojuego de plataformas desarrollado y publicado por Nintendo para Super Nintendo. Se lanzó junto a la consola y presentó a Yoshi.",
+        "Super_Mario_World"
+      ]
+    },
+    {
+      "name": "Super Mario Bros. · NES",
+      "hosts": [
+        0
+      ],
+      "wiki": [
+        "Super Mario Bros.",
+        1985,
+        "Plataformas",
+        "Nintendo",
+        "Super Mario Bros. es un videojuego de plataformas desarrollado y publicado por Nintendo para la Nintendo Entertainment System.",
+        "Super_Mario_Bros."
+      ]
+    },
+    {
+      "name": "Tetris · Game Boy",
+      "hosts": [
+        0
+      ],
+      "wiki": [
+        "Tetris",
+        1989,
+        "Puzles",
+        "Nintendo",
+        "Tetris es un videojuego de puzles creado por Alekséi Pázhitnov. La versión de Game Boy, lanzada con la consola, lo convirtió en un fenómeno mundial.",
+        "Tetris"
+      ]
+    },
+    {
+      "name": "Super Mario 64 · N64",
+      "hosts": [
+        0
+      ],
+      "wiki": [
+        "Super Mario 64",
+        1996,
+        "Plataformas,Aventura",
+        "Nintendo EAD",
+        "Super Mario 64 es un videojuego de plataformas en 3D desarrollado y publicado por Nintendo para Nintendo 64, uno de los títulos de lanzamiento de la consola.",
+        "Super_Mario_64"
+      ]
+    },
+    {
+      "name": "Mario Kart 7 · 3DS",
+      "hosts": [
+        0
+      ],
+      "wiki": [
+        "Mario Kart 7",
+        2011,
+        "Carreras",
+        "Nintendo EAD",
+        "Mario Kart 7 es un videojuego de carreras desarrollado por Nintendo EAD y Retro Studios y publicado por Nintendo para Nintendo 3DS.",
+        "Mario_Kart_7"
+      ]
+    },
+    {
+      "name": "Gran Turismo 4 · PS2",
+      "hosts": [
+        0
+      ],
+      "wiki": [
+        "Gran Turismo 4",
+        2004,
+        "Carreras,Simulación",
+        "Polyphony Digital",
+        "Gran Turismo 4 es un videojuego de carreras desarrollado por Polyphony Digital y publicado por Sony Computer Entertainment para PlayStation 2.",
+        "Gran_Turismo_4"
+      ]
+    },
+    {
+      "name": "Shadow of the Colossus · PS2",
+      "hosts": [
+        0
+      ],
+      "wiki": [
+        "Shadow of the Colossus",
+        2005,
+        "Aventura,Acción",
+        "Team Ico",
+        "Shadow of the Colossus es un videojuego de acción y aventura desarrollado por Team Ico y publicado por Sony Computer Entertainment para PlayStation 2.",
+        "Shadow_of_the_Colossus"
+      ]
+    },
+    {
+      "name": "Demon's Souls · PS3",
+      "hosts": [
+        0
+      ],
+      "wiki": [
+        "Demon's Souls",
+        2009,
+        "Rol,Acción",
+        "FromSoftware",
+        "Demon's Souls es un videojuego de rol de acción desarrollado por FromSoftware y publicado por Sony Computer Entertainment para PlayStation 3.",
+        "Demon's_Souls"
+      ]
+    },
+    {
+      "name": "Sonic The Hedgehog · Mega Drive",
+      "hosts": [
+        2
+      ],
+      "wiki": [
+        "Sonic the Hedgehog",
+        1991,
+        "Plataformas",
+        "Sonic Team",
+        "Sonic the Hedgehog es un videojuego de plataformas desarrollado por Sonic Team y publicado por Sega para la Mega Drive.",
+        "Sonic_the_Hedgehog_(1991)"
+      ]
+    },
+    {
+      "name": "Pitfall! · Atari",
+      "hosts": [
+        2
+      ],
+      "wiki": [
+        "Pitfall!",
+        1982,
+        "Plataformas,Aventura",
+        "Activision",
+        "Pitfall! es un videojuego de plataformas y aventura desarrollado por David Crane y publicado por Activision para la Atari 2600.",
+        "Pitfall!"
+      ]
+    },
+    {
+      "name": "Minecraft (1.20.1 Fabric)",
+      "hosts": [
+        0
+      ],
+      "ago": 2000
+    },
+    {
+      "name": "Desktop",
+      "hosts": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Steam Big Picture",
+      "hosts": [
+        0
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "name": "Con amigos",
+      "keys": [
+        "Cuphead · Switch",
+        "Portal 2",
+        "Terraria",
+        "Vampire Survivors"
+      ]
+    },
+    {
+      "name": "Para relajarse",
+      "keys": [
+        "Stardew Valley · Switch",
+        "Celeste · Switch",
+        "Outer Wilds",
+        "Dave the Diver · Switch"
+      ]
+    },
+    {
+      "name": "Pendientes",
+      "keys": [
+        "Disco Elysium",
+        "Baldur's Gate 3",
+        "Elden Ring",
+        "Red Dead Redemption 2",
+        "Cyberpunk 2077"
+      ]
+    },
+    {
+      "name": "Para rejugar",
+      "keys": [
+        "Hades",
+        "Hollow Knight · Switch",
+        "Balatro · Switch",
+        "Super Mario World · SNES"
+      ]
+    }
+  ],
+  "fav": [
+    "Hades",
+    "Hollow Knight · Switch",
+    "Celeste · Switch",
+    "Outer Wilds",
+    "Elden Ring"
+  ],
+  "daily": "Hades",
+  "running": "Hades"
+}

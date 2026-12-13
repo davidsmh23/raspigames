@@ -1,0 +1,186 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Vídeo de presentación de RaspiGames (1920x1080, 30 s), mismo sistema que los de RaspiMusic y RaspiMovie: una página con línea de tiempo (window.seek(ms), window.READY,
+     window.DURATION) que render.js graba fotograma a fotograma. ?lang=es|en. Este fichero es la PLANTILLA: `python3 build.py` le mete el nº de fotogramas de
+     ../out/video-frames/ y escribe video.html. Las pantallas son capturas REALES de la app (../out/screens y ../out/video-frames) con la biblioteca de demostración. -->
+<style>
+@font-face { font-family: Inter; src: url(../../app/src/main/assets/static/fonts/inter-latin.woff2) format('woff2'); font-weight: 100 900; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #07080f; }
+body { font-family: Inter, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+.abs { position: absolute; }
+.blob { position: absolute; border-radius: 50%; filter: blur(130px); }
+.scene { position: absolute; inset: 0; opacity: 0; overflow: hidden; }
+.rv { opacity: 0; will-change: transform, opacity, filter; }
+.eyebrow { font-size: 38px; font-weight: 700; opacity: .92; display: flex; align-items: center; gap: 16px; }
+.eyebrow img { width: 64px; height: 64px; border-radius: 16px; }
+h1, .big { font-weight: 800; letter-spacing: -.05em; line-height: .98; }
+h1 { font-size: 132px; margin-top: 26px; }
+em { font-style: normal; background: linear-gradient(95deg, #ff8ab8 5%, #ff9a6b 32%, #ffb05c 55%, #b79cff 80%, #7fb8ff 100%); -webkit-background-clip: text; color: transparent; }
+.sub { font-size: 44px; font-weight: 500; line-height: 1.28; opacity: .9; letter-spacing: -.01em; margin-top: 30px; max-width: 880px; }
+.chip { display: inline-flex; align-items: center; gap: 18px; padding: 20px 34px 20px 22px; border-radius: 999px; font-size: 34px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap;
+  background: linear-gradient(160deg, rgba(40,32,62,.72), rgba(14,12,28,.66)); border: 1.5px solid rgba(255,255,255,.26); box-shadow: inset 0 2px 0 rgba(255,255,255,.32), 0 30px 70px rgba(0,0,20,.55); backdrop-filter: blur(24px); }
+.chip i { width: 58px; height: 58px; border-radius: 50%; background: #fff; display: grid; place-items: center; color: #ff3d8a; }
+.chip svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.chips { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 44px; }
+/* móvil vertical con la pantalla real */
+.phone { position: absolute; width: 464px; border-radius: 64px; padding: 12px; background: linear-gradient(150deg, #3a3640, #0c0b0e 40%, #26232a);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.18), 0 60px 120px rgba(0,0,10,.6), 0 0 0 1px rgba(0,0,0,.6); }
+.phone .scr { border-radius: 52px; overflow: hidden; position: relative; background: #000; height: 977px; width: 440px; }
+.phone .scr img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.phone .scr::after { content: ''; position: absolute; left: 50%; top: 14px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: #050505; box-shadow: inset 0 0 0 3px #15141a; z-index: 4; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 40px; z-index: 3; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 36px; font-size: 17px; font-weight: 600; }
+.sb span { display: flex; gap: 7px; align-items: center; } .sb svg { height: 15px; width: auto; fill: #fff; }
+.pill { display: inline-flex; align-items: center; gap: 14px; padding: 12px 26px 12px 18px; border-radius: 14px; background: #000; border: 1px solid rgba(255,255,255,.28); margin-top: 38px; opacity: .85; }
+.pill svg { width: 34px; height: 34px; } .pill small { display: block; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: #c3cad8; } .pill b { font-size: 26px; letter-spacing: -.02em; }
+.dots { position: absolute; display: flex; gap: 18px; }
+.dots span { width: 54px; height: 54px; border-radius: 50%; box-shadow: inset 0 3px 0 rgba(255,255,255,.4), 0 10px 26px rgba(0,0,0,.4); }
+</style></head>
+<body>
+<div id="bg"><div class="blob" id="b1"></div><div class="blob" id="b2"></div><div class="blob" id="b3"></div><div class="blob" id="b4"></div></div>
+
+<!-- 0 · icono y nombre -->
+<div class="scene" id="s0"><div class="abs" style="left:0;right:0;top:250px;text-align:center">
+  <img class="rv" data-d="0" src="../out/graficos/icono-512.png" style="width:250px;height:250px;border-radius:60px;box-shadow:0 40px 100px rgba(255,61,138,.45),0 14px 50px rgba(255,138,61,.35)">
+  <h1 class="rv" data-d="250" style="font-size:190px;margin-top:44px">Raspi<em>Games</em></h1>
+  <p class="sub rv" data-d="600" style="margin:30px auto 0;max-width:1200px;font-size:54px" data-t="tag"></p></div></div>
+<!-- 1 · lema -->
+<div class="scene" id="s1"><div class="abs" style="left:0;right:0;top:300px;text-align:center">
+  <h1 class="rv" data-d="0" style="font-size:170px" data-t="l1"></h1>
+  <h1 class="rv" data-d="350" style="font-size:170px;margin-top:6px" data-t="l2"></h1>
+  <p class="sub rv" data-d="800" style="margin:44px auto 0;max-width:1300px;font-size:50px" data-t="l3"></p></div></div>
+<!-- 2 · Inicio -->
+<div class="scene" id="s2"><div class="abs" style="left:150px;top:200px;width:1000px">
+  <div class="eyebrow rv" data-d="100"><img src="../out/graficos/icono-512.png"><span data-t="e2"></span></div>
+  <h1 class="rv" data-d="250" data-t="h2"></h1><p class="sub rv" data-d="500" data-t="s2"></p>
+  <div class="chips rv" data-d="800"><span class="chip"><i><svg viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></i><span data-t="c2"></span></span></div></div>
+  <div class="phone" data-x="1280" data-side="r"><div class="scr"><div class="sb"><b>22:10</b></div><img data-seq="inicio"></div></div></div>
+<!-- 3 · ficha -->
+<div class="scene" id="s3"><div class="abs" style="left:870px;top:200px;width:1000px">
+  <div class="eyebrow rv" data-d="100"><img src="../out/graficos/icono-512.png"><span data-t="e3"></span></div>
+  <h1 class="rv" data-d="250" data-t="h3"></h1><p class="sub rv" data-d="500" data-t="s3"></p>
+  <div class="chips rv" data-d="800"><span class="chip"><i><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="2"/><rect x="14" y="4" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></i><span data-t="c3"></span></span></div></div>
+  <div class="phone" data-x="190" data-side="l"><div class="scr"><div class="sb"><b>22:10</b></div><img data-seq="ficha"></div></div></div>
+<!-- 4 · Ruleta -->
+<div class="scene" id="s4"><div class="abs" style="left:150px;top:200px;width:1000px">
+  <div class="eyebrow rv" data-d="100"><img src="../out/graficos/icono-512.png"><span data-t="e4"></span></div>
+  <h1 class="rv" data-d="250" data-t="h4"></h1><p class="sub rv" data-d="500" data-t="s4"></p>
+  <div class="chips rv" data-d="800"><span class="chip"><i><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/></svg></i><span data-t="c4"></span></span></div></div>
+  <div class="phone" data-x="1280" data-side="r"><div class="scr"><div class="sb"><b>22:10</b></div><img data-seq="ruleta"></div></div></div>
+<!-- 5 · Colores -->
+<div class="scene" id="s5"><div class="abs" style="left:870px;top:200px;width:1000px">
+  <div class="eyebrow rv" data-d="100"><img src="../out/graficos/icono-512.png"><span data-t="e5"></span></div>
+  <h1 class="rv" data-d="250" data-t="h5"></h1><p class="sub rv" data-d="500" data-t="s5"></p>
+  <div class="chips rv" data-d="800"><span class="chip"><i><svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.9-1 1.5-2-.4-1.1.3-2.2 1.5-2.2H17a3.5 3.5 0 0 0 3.5-3.5C20.5 7.2 16.7 3.5 12 3.5z"/></svg></i><span data-t="c5"></span></span></div></div>
+  <div class="phone" data-x="190" data-side="l"><div class="scr"><div class="sb"><b>22:10</b></div>
+    <img src="../out/screens/colores.png" class="st" data-k="0"><img src="../out/screens/inicio-neon.png" class="st" data-k="1"><img src="../out/screens/inicio-fuego.png" class="st" data-k="2"><img src="../out/screens/enjuego-celeste.png" class="st" data-k="3"></div></div></div>
+<!-- 6 · Colecciones -->
+<div class="scene" id="s6"><div class="abs" style="left:150px;top:200px;width:1000px">
+  <div class="eyebrow rv" data-d="100"><img src="../out/graficos/icono-512.png"><span data-t="e6"></span></div>
+  <h1 class="rv" data-d="250" data-t="h6"></h1><p class="sub rv" data-d="500" data-t="s6"></p>
+  <div class="chips rv" data-d="800"><span class="chip"><i><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></i><span data-t="c6"></span></span></div></div>
+  <div class="phone" data-x="1280" data-side="r"><div class="scr"><div class="sb"><b>22:10</b></div><img data-seq="colecciones"></div></div></div>
+<!-- 7 · widgets y equipos -->
+<div class="scene" id="s7"><div class="abs" style="left:150px;top:230px;width:900px">
+  <div class="eyebrow rv" data-d="100"><img src="../out/graficos/icono-512.png"><span data-t="e7"></span></div>
+  <h1 class="rv" data-d="250" data-t="h7"></h1><p class="sub rv" data-d="500" data-t="s7"></p></div>
+  <div class="phone" data-x="1020" data-side="b" data-rot="-5"><div class="scr"><div class="sb"><b>22:10</b></div><img src="../out/screens/widgets.png"></div></div>
+  <div class="phone" data-x="1400" data-side="b" data-rot="5" data-y="70"><div class="scr"><div class="sb"><b>22:10</b></div><img src="../out/screens/equipos.png"></div></div></div>
+<!-- 8 · cierre -->
+<div class="scene" id="s8"><div class="abs" style="left:0;right:0;top:230px;text-align:center">
+  <img class="rv" data-d="0" src="../out/graficos/icono-512.png" style="width:200px;height:200px;border-radius:48px;box-shadow:0 40px 100px rgba(255,61,138,.45)">
+  <h1 class="rv" data-d="200" style="font-size:116px;margin-top:36px;white-space:nowrap" data-t="end1"></h1>
+  <p class="sub rv" data-d="450" style="margin:26px auto 0;max-width:1400px;font-size:52px" data-t="end2"></p>
+  <div class="rv" data-d="750"><span class="pill"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4.1 2.4c-.3.3-.5.8-.5 1.4v16.4c0 .6.2 1.1.5 1.4l.1.1 9.2-9.2v-.2L4.2 2.3l-.1.1Z"/><path d="m16.4 15.6-3.1-3.1v-.2l3.1-3.1.1.1 3.7 2.1c1 .6 1 1.6 0 2.2l-3.7 2.1-.1-.1Z" opacity=".85"/><path d="m16.5 15.5-3.2-3.2-9.2 9.2c.4.4 1 .4 1.7 0l10.7-6Z" opacity=".7"/><path d="M16.5 9.2 5.8 3.1c-.7-.4-1.3-.4-1.7 0l9.2 9.2 3.2-3.1Z" opacity=".55"/></svg><span><small data-t="soon"></small><b>Google Play</b></span></span></div>
+  <p class="sub rv" data-d="950" style="margin:30px auto 0;font-size:36px;opacity:.7">davidsmh.es/raspigames</p></div></div>
+
+<script>
+const LANG = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'es';
+const FRAMES = /*@@FRAMES@@*/{};
+const T = {
+ es: { tag: 'Los juegos de tu PC, en tu móvil', l1: 'Tus juegos.', l2: '<em>Tu PC. Tu móvil.</em>', l3: 'Streaming con Sunshine y Wolf · Sin anuncios',
+  e2: 'Inicio', h2: 'Tu biblioteca,<br><em>cada día.</em>', s2: '«Juego del día», seguir jugando y propuestas para esta noche.', c2: 'Un juego distinto cada día',
+  e3: 'Ficha del juego', h3: 'Cada juego,<br><em>con su póster.</em>', s3: 'Logo, descripción, datos y capturas, con los colores de su carátula.', c3: 'Steam y Wikipedia, solo con el título',
+  e4: 'Ruleta', h4: '¿A qué<br><em>jugamos?</em>', s4: 'Gira la ruleta y deja que elija por ti.', c4: 'Con filtros: PC, consolas, sin jugar',
+  e5: 'Colores', h5: 'Tu app,<br><em>a tu color.</em>', s5: 'Nueve colores y «Según el juego»: los de la carátula del juego en marcha.', c5: 'Según el juego',
+  e6: 'Colecciones', h6: 'Ordenada<br><em>por consola.</em>', s6: 'Cada consola con su logo y su color, y tus propias colecciones.', c6: 'Se ordena sola',
+  e7: 'Y mucho más', h7: 'Widgets,<br><em>varios PC.</em>', s7: 'Widgets en tu pantalla de inicio, varios equipos por IP, emparejado con PIN y Wake-on-LAN.',
+  end1: 'Sin anuncios. <em>Código abierto.</em>', end2: 'Gratis · Sin cuentas · Sin rastreo · GPLv3', soon: 'Próximamente en' },
+ en: { tag: 'The games on your PC, on your phone', l1: 'Your games.', l2: '<em>Your PC. Your phone.</em>', l3: 'Streaming with Sunshine and Wolf · No ads',
+  e2: 'Home', h2: 'Your library,<br><em>every day.</em>', s2: '"Game of the day", keep playing and picks for tonight.', c2: 'A new game every day',
+  e3: 'Game page', h3: 'Every game,<br><em>with its poster.</em>', s3: 'Logo, description, details and screenshots, in the colours of its cover.', c3: 'Steam & Wikipedia, title only',
+  e4: 'Roulette', h4: 'What shall<br><em>we play?</em>', s4: 'Spin the wheel and let it choose for you.', c4: 'Filters: PC, consoles, unplayed',
+  e5: 'Colours', h5: 'Your app,<br><em>your colour.</em>', s5: 'Nine colours and "Based on the game": those of the cover of the game you\'re playing.', c5: 'Based on the game',
+  e6: 'Collections', h6: 'Sorted<br><em>by console.</em>', s6: 'Each console with its logo and colour, plus your own collections.', c6: 'Sorts itself',
+  e7: 'And much more', h7: 'Widgets,<br><em>several PCs.</em>', s7: 'Home-screen widgets, several computers by IP, PIN pairing and Wake-on-LAN.',
+  end1: 'No ads. <em>Open source.</em>', end2: 'Free · No accounts · No tracking · GPLv3', soon: 'Coming soon to' },
+}[LANG];
+document.querySelectorAll('[data-t]').forEach(e => e.innerHTML = T[e.dataset.t]);
+document.documentElement.lang = LANG;
+// barra de estado simulada en cada móvil (como en las capturas de la ficha)
+const SB = '<span><svg viewBox="0 0 20 14"><rect x="0" y="9" width="3.4" height="5" rx="1"/><rect x="5.5" y="6" width="3.4" height="8" rx="1"/><rect x="11" y="3" width="3.4" height="11" rx="1"/><rect x="16.5" y="0" width="3.4" height="14" rx="1"/></svg><svg viewBox="0 0 20 14"><path d="M10 13.2 7.6 10.6a3.4 3.4 0 0 1 4.8 0zM4.5 7.7a7.2 7.2 0 0 1 11 0l-1.5 1.6a5 5 0 0 0-8 0zM1.6 4.6a11.4 11.4 0 0 1 16.8 0L16.9 6.2a9.2 9.2 0 0 0-13.8 0z"/></svg><svg viewBox="0 0 30 14"><rect x=".7" y=".7" width="25" height="12.6" rx="3.4" fill="none" stroke="#fff" stroke-width="1.4" opacity=".7"/><rect x="2.6" y="2.6" width="17" height="8.8" rx="2"/><rect x="27" y="4.5" width="2.4" height="5" rx="1.2" opacity=".7"/></svg></span>';
+document.querySelectorAll('.sb').forEach(e => e.insertAdjacentHTML('beforeend', SB));
+
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const eo = x => 1 - Math.pow(1 - clamp(x), 3);                       // ease-out
+const eio = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+// escenas: [id, inicio, fin] en ms
+const SC = [['s0', 0, 3000], ['s1', 3000, 5500], ['s2', 5500, 9500], ['s3', 9500, 13500], ['s4', 13500, 18500], ['s5', 18500, 22000], ['s6', 22000, 25500], ['s7', 25500, 27500], ['s8', 27500, 30000]];
+window.DURATION = 30000;
+const seqImg = {}; const pad = n => String(n).padStart(4, '0');
+async function setSeq(img, name, i) {
+  const k = name + ':' + i; if (img._k === k) return; img._k = k;
+  img.src = `../out/video-frames/${name}/${pad(i)}.jpg`;
+  try { await img.decode(); } catch (e) { /* */ }
+}
+const pend = [];
+function seek(ms) {
+  pend.length = 0;
+  // fondo: manchas que derivan despacio y cambian de color según la escena
+  const k = ms / 30000, pal = [['#ff3d8a', '#4f8cff', '#ff8a3d', '#8b6cff'], ['#4f8cff', '#ff3d8a', '#3fd0ff', '#ff8a3d']];
+  const P = (a, b, x) => `translate(${a + Math.sin(x * 6.28) * 90}px, ${b + Math.cos(x * 6.28) * 60}px)`;
+  [['b1', -300, -250, 1000, 850, 0], ['b2', 1150, 100, 950, 800, 1], ['b3', -250, 650, 900, 900, 2], ['b4', 1100, 700, 900, 780, 3]].forEach(([id, x, y, w, h, n]) => {
+    const e = $(id); e.style.width = w + 'px'; e.style.height = h + 'px'; e.style.left = '0'; e.style.top = '0'; e.style.opacity = .66;
+    e.style.transform = P(x, y, k + n * .25); const c = Math.floor(ms / 6000) % 2; e.style.background = pal[c][n];
+  });
+  for (const [id, a, b] of SC) {
+    const el = $(id), t = ms - a, dur = b - a;
+    const fin = clamp(t / 350), fout = clamp((dur - t) / 350);
+    const op = (t < 0 || t > dur) ? 0 : Math.min(eo(fin), eo(fout));
+    el.style.opacity = op; el.style.display = op > 0 ? '' : 'none';
+    if (op <= 0) continue;
+    el.querySelectorAll('.rv').forEach(r => {
+      const d = +r.dataset.d || 0, x = eo((t - d) / 800);
+      r.style.opacity = x; r.style.transform = `translateY(${(1 - x) * 46}px)`; r.style.filter = `blur(${(1 - x) * 10}px)`;
+    });
+    el.querySelectorAll('.phone').forEach(ph => {
+      const side = ph.dataset.side, x0 = +ph.dataset.x, rot = +(ph.dataset.rot || 0), y0 = +(ph.dataset.y || 39), x = eo((t - 150) / 900);
+      const from = side === 'r' ? 400 : side === 'l' ? -400 : 0, dy = side === 'b' ? (1 - x) * 600 : 0;
+      ph.style.left = x0 + 'px'; ph.style.top = y0 + 'px';
+      ph.style.transform = `translate(${(1 - x) * from}px, ${dy}px) rotate(${rot * x}deg) scale(${.94 + .06 * x})`;
+      ph.style.opacity = clamp(t / 300);
+    });
+    // secuencias de fotogramas reales
+    el.querySelectorAll('img[data-seq]').forEach(img => {
+      const name = img.dataset.seq, n = FRAMES[name] || 1; let i = 0;
+      if (name === 'ruleta') { const sp = clamp((t - 700) / 3200); i = t < 700 ? 0 : sp >= 1 ? Math.min(n - 1, n - 1) : Math.round(sp * (n - 2)); if (t > 3900 + 300) i = n - 1; }
+      else i = Math.round(eio((t - 600) / (dur - 1100)) * (n - 1));
+      pend.push(setSeq(img, name, clamp(i, 0, n - 1)));
+    });
+    // colores: cuatro estados fijos que se funden
+    const sts = el.querySelectorAll('img.st');
+    if (sts.length) {
+      const q = clamp((t - 300) / (dur - 600)) * 4;   // 0..4
+      sts.forEach((s, i) => { s.style.opacity = i === 0 ? clamp(Math.min(1, 1.6 - (q - 0.55) * 4)) : clamp((q - (i - .5)) * 2.4) * (i === 3 ? 1 : clamp(1 - (q - (i + .5)) * 2.4)); });
+    }
+  }
+  return Promise.all(pend);
+}
+window.seek = seek;
+(async () => {
+  await document.fonts.ready;
+  await Promise.all([...document.images].filter(i => !i.dataset.seq).map(i => i.decode().catch(() => {})));
+  await seek(0); window.READY = true;
+})();
+</script></body></html>

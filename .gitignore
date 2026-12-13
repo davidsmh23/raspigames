@@ -45,3 +45,7 @@ app/.externalNativeBuild/
 
 # Prebuilt dependencies
 libs/
+# ficha de Google Play: imágenes, vídeo y arte de terceros generados (no se versionan; ver play-store/FICHA.md)
+play-store/out/
+play-store/video/video.html
+play-store/video/node_modules/

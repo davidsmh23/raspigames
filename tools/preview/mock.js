@@ -12,12 +12,13 @@
     [H[0].uuid]: names.map((n, i) => ({ id: 100 + i, name: n, hdr: false })),
     [H[2].uuid]: [{ id: 5, name: 'Heather', hdr: false }, { id: 6, name: 'Pitfall · Atari', hdr: false }],
   };
+  if (window.__DEMO) { H.splice(0, H.length, ...window.__DEMO.hosts); for (const k of Object.keys(APPS)) delete APPS[k]; Object.assign(APPS, window.__DEMO.apps); }   // ?demo: biblioteca de demostración (demo.js)
   const sent = (window.__sent = []);
   const post = (t, d, ms) => setTimeout(() => window.RG && window.RG.ev(t, d), ms || 0);
   const q0 = new URLSearchParams(location.search);
   try { if (!q0.has('tour')) localStorage.setItem('rg:tour', '1'); } catch (e) { /* */ }
   if (q0.has('flows')) window.__RG_FAST = true;   // las pruebas no esperan las pausas reales entre peticiones
-  if (q0.has('running')) H[0].running = 105;   // «Gran Turismo 4 · PS2» en marcha
+  if (q0.has('running')) { if (window.__DEMO) { const r = window.__DEMO.idOf[q0.get('running') || window.__DEMO.running]; if (r) H.find(h => h.uuid === r[0]).running = r[1]; } else H[0].running = 105; }   // «Gran Turismo 4 · PS2» en marcha (?demo: ?running=<título>)
   // --- datos de los juegos: respuestas de Steam y Wikipedia simuladas (con capturas locales en /__shot/N.png)
   const STEAM = { hades: [1145360, 'Hades', 2020, 'Acción,Rol,Indie', 'Supergiant Games', 93, 'Desafía al dios de los muertos y protagoniza una salvaje fuga del Inframundo en este juego de exploración de mazmorras de los creadores de Bastion, Transistor y Pyre.'],
     celeste: [504230, 'Celeste', 2018, 'Aventura,Indie,Plataformas', 'Maddy Makes Games', 88, 'Ayuda a Madeline a sobrevivir a los demonios de su interior en su viaje hasta la cima de la Montaña Celeste, en este plataformas ultrarreñido creado a mano.'],

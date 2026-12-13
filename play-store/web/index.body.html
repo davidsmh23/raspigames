@@ -1,0 +1,301 @@
+<nav class="top" id="nav"><div class="wrap">
+  <a class="brand" href="#"><img src="img/icono.png?v=@@V@@" alt="">RaspiGames</a>
+  <div class="links"><a href="#video">Vídeo</a><a href="#funciones">Inicio</a><a href="#ruleta">Ruleta</a><a href="#colecciones">Colecciones</a><a href="#preguntas">Preguntas</a></div>
+  <a class="pill" href="#gratis">Gratis · GPLv3</a>
+</div></nav>
+
+<header class="hero">
+  <div class="mesh" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="wrap">
+    <img class="icon" src="img/icono-512.png?v=@@V@@" alt="Icono de RaspiGames">
+    <h1>Tus juegos.<br><span class="grad">Tu PC. Tu móvil.</span></h1>
+    <p class="lead">El cliente de streaming para jugar a los juegos de tu PC con Sunshine o Wolf. Biblioteca por consola, Ruleta y colores a tu gusto. Sin anuncios y de código abierto.</p>
+    <div class="ctas">
+      <span class="store soon" aria-disabled="true" title="Muy pronto">
+        <svg viewBox="0 0 24 24" fill="#fff"><path d="M4.1 2.4c-.3.3-.5.8-.5 1.4v16.4c0 .6.2 1.1.5 1.4l.1.1 9.2-9.2v-.2L4.2 2.3l-.1.1Z"/><path d="m16.4 15.6-3.1-3.1v-.2l3.1-3.1.1.1 3.7 2.1c1 .6 1 1.6 0 2.2l-3.7 2.1-.1-.1Z" opacity=".85"/><path d="m16.5 15.5-3.2-3.2-9.2 9.2c.4.4 1 .4 1.7 0l10.7-6Z" opacity=".7"/><path d="M16.5 9.2 5.8 3.1c-.7-.4-1.3-.4-1.7 0l9.2 9.2 3.2-3.1Z" opacity=".55"/></svg>
+        <span><small>Próximamente en</small><b>Google Play</b></span>
+      </span>
+      <a class="btn" href="#video"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.4 0-1.8l-10-6.4C8.9 4.3 8 4.8 8 5.6z"/></svg>Ver el vídeo</a>
+      <a class="btn" href="https://github.com/davidsmh23/raspigames" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Código fuente</a>
+    </div>
+    <div class="phones" id="heroPhones">
+      <div class="phone p2"><div><img src="img/app/ruleta.jpg?v=@@V@@" alt="La Ruleta de RaspiGames"></div></div>
+      <div class="phone p3"><div><img src="img/app/colecciones.jpg?v=@@V@@" alt="Colecciones por consola en RaspiGames"></div></div>
+      <div class="phone p1"><div><img src="img/app/inicio.jpg?v=@@V@@" alt="Inicio de RaspiGames con el juego del día"></div></div>
+    </div>
+  </div>
+</header>
+
+<div class="ticker" aria-hidden="true"><div class="row" id="ticker"></div></div>
+
+<section class="block" id="video">
+  <div class="wrap">
+    <div class="head reveal"><span class="eyebrow">En 30 segundos</span><h2>Míralo en <span class="grad">movimiento.</span></h2></div>
+    <div class="film reveal d1">
+      <video id="film" autoplay muted loop playsinline preload="metadata" poster="img/poster.jpg?v=@@V@@"><source src="media/raspigames-es.mp4?v=@@V@@" type="video/mp4"></video>
+    </div>
+    <div class="lang reveal d2"><button class="on" data-l="es">Español</button><button data-l="en">English</button></div>
+  </div>
+</section>
+
+<section class="block" id="funciones">
+  <div class="wrap feature">
+    <div class="txt reveal">
+      <span class="eyebrow">Inicio</span>
+      <h2>Tu biblioteca, <span class="grad">cada día.</span></h2>
+      <p class="lead">Un «Juego del día» a pantalla completa y, debajo, lo que importa: retoma lo que estabas jugando y descubre a qué jugar esta noche.</p>
+      <ul>
+        <li>@@CK@@«Juego del día», «Seguir jugando» y «Para esta noche»</li>
+        <li>@@CK@@Joyas por descubrir, recién llegados, géneros y viaje por las décadas</li>
+        <li>@@CK@@Barra «En juego» para continuar o terminar la partida de un toque</li>
+      </ul>
+    </div>
+    <div class="vis reveal d2">
+      <div class="glow" style="background:#ff3d8a"></div>
+      <div class="phone"><div><img src="img/app/inicio.jpg?v=@@V@@" alt="" decoding="async"></div></div>
+      <div class="chip" style="left:0;top:58%"><i><svg viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></i><span>Juego del día<small>uno distinto cada día</small></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="ficha">
+  <div class="wrap feature flip">
+    <div class="txt reveal">
+      <span class="eyebrow">Ficha del juego</span>
+      <h2>Cada juego, <span class="grad">con su póster.</span></h2>
+      <p class="lead">Póster vertical, logo, descripción, datos y capturas, con los colores de su carátula. Salen de Steam y de Wikipedia, sin claves ni cuentas.</p>
+      <ul>
+        <li>@@CK@@Solo se envía el título del juego para buscar sus datos</li>
+        <li>@@CK@@Con tu clave gratuita de SteamGridDB, pósters y logos para todos, también los de consola</li>
+        <li>@@CK@@Favoritos, colecciones y elegir equipo desde la propia ficha</li>
+      </ul>
+    </div>
+    <div class="vis reveal d2">
+      <div class="glow" style="background:#ff8a3d"></div>
+      <div class="phone"><div><img src="img/app/ficha.jpg?v=@@V@@" alt="" decoding="async" loading="lazy"></div></div>
+      <div class="chip" style="right:0;top:60%;animation-delay:-2s"><i><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5zm0 12.5L4.2 11.6 2 12.7l10 5 10-5-2.2-1.1L12 15.5z"/></svg></i><span>Steam y Wikipedia<small>sin claves ni cuentas</small></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="ruleta">
+  <div class="wrap feature">
+    <div class="txt reveal">
+      <span class="eyebrow">La Ruleta</span>
+      <h2>¿A qué <span class="grad">jugamos?</span></h2>
+      <p class="lead">Gira la ruleta y deja que elija por ti: una cinta de carátulas que frena en el juego de esta noche.</p>
+      <ul>
+        <li>@@CK@@Filtra por PC o consolas</li>
+        <li>@@CK@@«Sin jugar» y «Favoritos» para no darle más vueltas</li>
+        <li>@@CK@@Elige «Jugar» o abre su ficha</li>
+      </ul>
+    </div>
+    <div class="vis reveal d2">
+      <div class="glow" style="background:#4f8cff"></div>
+      <div class="phone"><div><img src="img/app/ruleta.jpg?v=@@V@@" alt="" decoding="async" loading="lazy"></div></div>
+      <div class="chip" style="right:0;top:24%;animation-delay:-2s"><i><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM7.5 18c-.83 0-1.5-.67-1.5-1.5S6.67 15 7.5 15s1.5.67 1.5 1.5S8.33 18 7.5 18zm0-9C6.67 9 6 8.33 6 7.5S6.67 6 7.5 6 9 6.67 9 7.5 8.33 9 7.5 9zm4.5 4.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4.5 4.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm0-9c-.83 0-1.5-.67-1.5-1.5S15.67 6 16.5 6s1.5.67 1.5 1.5S17.33 9 16.5 9z"/></svg></i><span>Elige por ti<small>con tus filtros</small></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="colecciones">
+  <div class="wrap feature flip">
+    <div class="txt reveal">
+      <span class="eyebrow">Colecciones</span>
+      <h2>Ordenada <span class="grad">por consola.</span></h2>
+      <p class="lead">Tus juegos se ordenan solos según su título, cada consola con su logo sobre el color de su marca. Y tú puedes crear las tuyas.</p>
+      <ul>
+        <li>@@CK@@Colecciones propias («Con amigos», «Pendientes»…) y favoritos</li>
+        <li>@@CK@@Corrige a mano la consola de un juego; la sincronización nunca lo pisa</li>
+        <li>@@CK@@Oculta lo que no quieras ver y busca al instante</li>
+      </ul>
+      <div class="genres"><div class="row" id="consoles"></div></div>
+    </div>
+    <div class="vis reveal d2">
+      <div class="glow" style="background:#8b6cff"></div>
+      <div class="phone"><div><img src="img/app/colecciones.jpg?v=@@V@@" alt="" decoding="async" loading="lazy"></div></div>
+      <div class="chip" style="right:0;top:56%;animation-delay:-2s"><i><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg></i><span>Se ordena sola<small>según el título del juego</small></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="colores">
+  <div class="wrap">
+    <div class="head reveal"><span class="eyebrow">Colores</span><h2>Tu app, <span class="grad">a tu color.</span></h2>
+      <p class="lead">Nueve colores para botones, degradados y la malla del Inicio. Y «Según el juego»: la app toma los colores de la carátula del juego que tienes en marcha.</p></div>
+    <div class="duo reveal d1">
+      <div class="glow" style="background:#ff3d8a;left:50%;top:10%;width:60%;transform:translateX(-50%)"></div>
+      <div class="fig">
+        <div class="phone"><div><img src="img/app/colores.jpg?v=@@V@@" alt="Elegir el color de la app" loading="lazy" decoding="async"></div></div>
+        <div class="chip"><i><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.3-.5-.8-.5-1.2 0-1.1.9-2 2-2h2.4a4.1 4.1 0 0 0 4.1-4.1C21.5 6.7 17.2 3 12 3zM6.5 12a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg></i><span>Nueve colores<small>y «Según el juego»</small></span></div>
+      </div>
+      <div class="fig">
+        <div class="phone"><div><img src="img/app/enjuego.jpg?v=@@V@@" alt="Inicio con los colores del juego en marcha" loading="lazy" decoding="async"></div></div>
+        <div class="chip"><i><svg viewBox="0 0 24 24"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.4 0-1.8l-10-6.4C8.9 4.3 8 4.8 8 5.6z"/></svg></i><span>En juego<small>continúa o termina de un toque</small></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="widgets" style="padding-top:20px">
+  <div class="wrap feature">
+    <div class="txt reveal">
+      <span class="eyebrow">Widgets</span>
+      <h2>En tu pantalla <span class="grad">de inicio.</span></h2>
+      <p class="lead">Tres widgets con las carátulas de tus propios juegos, a un toque de jugar.</p>
+      <ul>
+        <li>@@CK@@<span><b>Seguir jugando</b>: tus últimos juegos</span></li>
+        <li>@@CK@@<span><b>Juego del día</b>: el que te proponemos hoy</span></li>
+        <li>@@CK@@<span><b>En juego</b>: lo que se ejecuta ahora en tu equipo; toca para volver</span></li>
+      </ul>
+    </div>
+    <div class="vis reveal d2">
+      <div class="glow" style="background:#4f8cff"></div>
+      <div class="phone"><div><img src="img/app/widgets.jpg?v=@@V@@" alt="" decoding="async" loading="lazy"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="equipos" style="padding-top:20px">
+  <div class="wrap feature flip">
+    <div class="txt reveal">
+      <span class="eyebrow">Equipos</span>
+      <h2>Tu PC, <span class="grad">donde estés.</span></h2>
+      <p class="lead">Añade tus equipos por IP, empareja con un PIN y juega. El vídeo, el sonido y los mandos van directamente de tu móvil a tu PC.</p>
+      <ul>
+        <li>@@CK@@Varios equipos a la vez y estado en línea o apagado</li>
+        <li>@@CK@@Wake-on-LAN: despierta desde la app el PC apagado</li>
+        <li>@@CK@@Resolución, fps, bitrate, HDR, códec y mandos en Ajustes → Streaming</li>
+      </ul>
+    </div>
+    <div class="vis reveal d2">
+      <div class="glow" style="background:#3fd0ff"></div>
+      <div class="phone"><div><img src="img/app/equipos.jpg?v=@@V@@" alt="" decoding="async" loading="lazy"></div></div>
+      <div class="chip" style="left:0;top:50%;animation-delay:-2s"><i><svg viewBox="0 0 24 24"><path d="M13 3h-2v10h2V3zm4.8 2.2-1.4 1.4A6.9 6.9 0 0 1 19 12a7 7 0 1 1-11.4-5.4L6.2 5.2A9 9 0 1 0 17.8 5.2z"/></svg></i><span>Wake-on-LAN<small>despierta el PC apagado</small></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" style="padding-top:40px">
+  <div class="head reveal wrap"><span class="eyebrow">Capturas</span><h2>Mírala <span class="grad">de cerca.</span></h2></div>
+  <div class="shots reveal d1"><div class="row" id="shots"></div></div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <div class="head reveal"><span class="eyebrow">Y mucho más</span><h2>Todo lo que <span class="grad">necesitas.</span></h2></div>
+    <div class="bento" id="bento"></div>
+  </div>
+</section>
+
+<section class="block" style="padding-top:20px">
+  <div class="wrap">
+    <div class="head reveal"><span class="eyebrow">Compatible</span><h2>Con tu propio <span class="grad">servidor.</span></h2>
+      <p class="lead">Sunshine o Wolf en tu PC, y tu móvil como mando y pantalla. Usa el motor de Moonlight, sin tocar.</p></div>
+    <div class="compat reveal d1"><span>Sunshine</span><span>Wolf</span><span>Motor de Moonlight</span><span>HDR y mandos</span><span>Wake-on-LAN</span><span>Android 8 o superior</span></div>
+  </div>
+</section>
+
+<section class="block" id="gratis">
+  <div class="wrap">
+    <div class="head reveal"><span class="eyebrow">Precio</span><h2>Gratis, sin anuncios <span class="grad">y libre.</span></h2><p class="lead">Todo es gratis, sin versión Pro ni suscripciones. Si te gusta, una propina voluntaria ayuda a mantenerla.</p></div>
+    <div class="plans">
+      <div class="plan free reveal d1"><h3>RaspiGames</h3><div class="price">Gratis</div>
+        <ul><li>Todas las funciones, sin anuncios</li><li>Inicio, Ruleta, colecciones y fichas de juego</li><li>Varios equipos, PIN y Wake-on-LAN</li><li>Nueve colores y widgets</li><li>Sin cuentas, sin analítica, sin rastreo</li><li>Propinas voluntarias en Google Play (no desbloquean nada)</li></ul></div>
+      <div class="plan reveal d2"><h3>Software libre</h3><div class="price">GPLv3</div>
+        <ul><li>Código fuente público en GitHub</li><li>Basada en Moonlight (también GPLv3)</li><li>APK y AAB firmados en cada Release</li><li>Puedes revisar qué hace y qué envía</li><li><a href="https://github.com/davidsmh23/raspigames" rel="noopener" style="color:var(--tint)">github.com/davidsmh23/raspigames</a></li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="preguntas">
+  <div class="wrap">
+    <div class="head reveal"><span class="eyebrow">Preguntas</span><h2>Lo que <span class="grad">te preguntas.</span></h2></div>
+    <div class="faq reveal d1">
+      <details><summary>¿Necesito un PC con Sunshine o Wolf?</summary><p>Sí: RaspiGames es el cliente, y el juego se ejecuta en tu propio PC (con Sunshine o Wolf). La app no incluye juegos ni los vende.</p></details>
+      <details><summary>¿Mis partidas pasan por algún servidor de RaspiGames?</summary><p>No. El vídeo, el sonido y los mandos van directamente entre tu móvil y tu PC. No hay cuentas, ni anuncios, ni analítica. Lee la <a href="privacidad/" style="color:var(--tint)">política de privacidad</a>.</p></details>
+      <details><summary>¿De dónde salen los pósters y las descripciones?</summary><p>De Steam y de Wikipedia, enviando solo el título del juego; con tu propia clave gratuita de SteamGridDB (opcional) también sus pósters y logos. La clave se guarda solo en tu móvil. Las marcas, logos y carátulas pertenecen a sus propietarios.</p></details>
+      <details><summary>¿Cuánto cuesta?</summary><p>Es gratis, sin anuncios ni versión Pro. Puedes dejar una propina voluntaria en la versión de Google Play, y no desbloquea nada.</p></details>
+      <details><summary>¿Es la app oficial de Moonlight?</summary><p>No. RaspiGames es una app independiente basada en Moonlight (software libre GPLv3), con otra interfaz. No está afiliada a NVIDIA, Moonlight, Sunshine ni Valve.</p></details>
+      <details><summary>¿Funciona fuera de casa?</summary><p>Funciona donde tu móvil pueda llegar a tu PC: en tu red de casa, o por Internet si tu equipo es accesible (por ejemplo, con una VPN).</p></details>
+      <details><summary>¿En qué idioma está?</summary><p>De momento la interfaz está solo en español.</p></details>
+      <details><summary>¿Está en iPhone?</summary><p>De momento solo para Android (8 o superior).</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="block final">
+  <div class="wrap reveal">
+    <img src="img/icono-512.png?v=@@V@@" alt="">
+    <h2>Esta noche <span class="grad">se juega.</span></h2>
+    <div class="ctas" style="animation:none">
+      <span class="store soon" aria-disabled="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4.1 2.4c-.3.3-.5.8-.5 1.4v16.4c0 .6.2 1.1.5 1.4l.1.1 9.2-9.2v-.2L4.2 2.3l-.1.1Z"/><path d="m16.4 15.6-3.1-3.1v-.2l3.1-3.1.1.1 3.7 2.1c1 .6 1 1.6 0 2.2l-3.7 2.1-.1-.1Z" opacity=".85"/><path d="m16.5 15.5-3.2-3.2-9.2 9.2c.4.4 1 .4 1.7 0l10.7-6Z" opacity=".7"/><path d="M16.5 9.2 5.8 3.1c-.7-.4-1.3-.4-1.7 0l9.2 9.2 3.2-3.1Z" opacity=".55"/></svg><span><small>Próximamente en</small><b>Google Play</b></span></span>
+      <a class="btn" href="https://github.com/davidsmh23/raspigames" rel="noopener">Código fuente</a>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap">
+  <p><a href="privacidad/">Privacidad</a> · <a href="terminos/">Términos</a> · <a href="https://github.com/davidsmh23/raspigames" rel="noopener">Código fuente</a> · <a href="mailto:contacto@davidsmh.es">contacto@davidsmh.es</a></p>
+  <p>RaspiGames es una app independiente basada en Moonlight (GPLv3): no está afiliada a NVIDIA, Moonlight, Sunshine ni Valve. Todas las marcas, logos y carátulas pertenecen a sus propietarios.</p>
+</div></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const dup = (el, html) => { el.innerHTML = html + html; };   // carruseles infinitos: el contenido dos veces
+dup($('ticker'), ['Sunshine', 'Wolf', 'Juego del día', 'La Ruleta', 'Colecciones por consola', 'Fichas con póster', 'Seguir jugando', 'Wake-on-LAN', 'Varios equipos', 'Nueve colores', 'Según el juego', 'Widgets', 'Código abierto', 'Sin anuncios', 'Sin rastreo'].map(w => `<span>${w}</span>`).join(''));
+dup($('consoles'), [['PC', '#171a21', '#2b2f3a'], ['Nintendo Switch', '#e60012', '#a3000d'], ['PlayStation 2', '#0c3fa5', '#13226b'], ['PlayStation 3', '#15171d', '#2a2f3c'], ['Game Boy Advance', '#8b5cf6', '#2a1659'], ['Super Nintendo', '#b79cff', '#2b2350'], ['Nintendo 64', '#2fb36a', '#0b3a21'], ['Mega Drive', '#0a4aa8', '#12151c']].map(([n, a, b]) => `<div class="gt" style="--a:${a};--b:${b}"><b>${n}</b></div>`).join(''));
+dup($('shots'), ['1-presentacion', '2-inicio', '3-ficha', '4-ruleta', '5-colecciones', '6-colores', '7-widgets', '8-equipos'].map(n => `<img src="img/cap/${n}.jpg?v=@@V@@" alt="" loading="lazy">`).join(''));
+const ic = p => `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`;
+const P = {
+  star: 'm12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z',
+  tv: 'M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z',
+  wifi: 'M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3a4.237 4.237 0 0 0-6 0zm-4-4l2 2a7.074 7.074 0 0 1 10 0l2-2C15.14 9.14 8.87 9.14 5 13z',
+  heart: 'M12 20.3s-7.6-4.6-9.3-9.4C1.5 7.4 3.8 4 7.3 4c2 0 3.6 1.1 4.7 2.7C13.1 5.1 14.7 4 16.7 4c3.5 0 5.8 3.4 4.6 6.9-1.7 4.8-9.3 9.4-9.3 9.4z',
+  search: 'M10.5 3a7.5 7.5 0 0 1 6 12l4.2 4.3a1.1 1.1 0 0 1-1.5 1.5L15 16.5A7.5 7.5 0 1 1 10.5 3zm0 2.2a5.3 5.3 0 1 0 0 10.6 5.3 5.3 0 0 0 0-10.6z',
+  code: 'M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z',
+  noad: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2.4a7.6 7.6 0 0 0-6 12.3L16.7 6A7.6 7.6 0 0 0 12 4.4zm6 3L7.3 18A7.6 7.6 0 0 0 18 7.3z',
+  pad: 'M6 9h12a4 4 0 0 1 4 4.3l-.5 4a2.5 2.5 0 0 1-4.3 1.4L15 17H9l-2.2 1.7a2.5 2.5 0 0 1-4.3-1.4l-.5-4A4 4 0 0 1 6 9zm1 2v1.5H5.5V14H7v1.5h1.5V14H10v-1.5H8.5V11H7z',
+  grid: 'M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z',
+  lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM9 8V6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9z',
+};
+$('bento').innerHTML = [
+  ['star', 'Juego del día', 'Una propuesta distinta cada día, con su portada a pantalla completa.', 'w2 hl'],
+  ['pad', 'Streaming a tu medida', 'Resolución, fps, bitrate, HDR, códec y mandos, con la interfaz de la app.', 'w2 hl'],
+  ['tv', 'Varios equipos', 'Añade tus PC por IP y cambia de uno a otro.'],
+  ['wifi', 'Wake-on-LAN', 'Despierta desde la app el equipo apagado.'],
+  ['lock', 'Emparejado con PIN', 'Seguro y de una sola vez con cada equipo.'],
+  ['heart', 'Favoritos y colecciones', 'Tus listas, guardadas en el móvil.'],
+  ['search', 'Búsqueda instantánea', 'Encuentra cualquier juego de todos tus equipos.'],
+  ['grid', 'Biblioteca unida', 'Si un juego está en dos equipos, aparece una sola vez.'],
+  ['star', 'Tutorial', 'Un recorrido corto la primera vez, y cuando quieras desde Ajustes.'],
+  ['code', 'Código abierto', 'GPLv3. Revisa el código, propón mejoras o compílala tú.'],
+  ['pad', 'Barra «En juego»', 'Continúa o termina la partida en marcha desde el Inicio.', 'w2'],
+  ['noad', 'Sin anuncios ni rastreo', 'Tus juegos van de tu PC a tu móvil. Nada más.', 'w2'],
+].map(([i, t, d, c]) => `<div class="reveal ${c || ''}">${ic(P[i])}<b>${t}</b><p>${d}</p></div>`).join('');
+
+// aparecer al hacer scroll
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+// barra superior sólida al bajar + móviles de la portada que se abren con el scroll
+const nav = $('nav'), ph = [...document.querySelectorAll('#heroPhones .phone')];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let ticking = false;
+addEventListener('scroll', () => {
+  if (ticking) return; ticking = true;
+  requestAnimationFrame(() => {
+    ticking = false;
+    const y = scrollY; nav.classList.toggle('solid', y > 20);
+    if (reduce) return;
+    const k = Math.min(1, y / 600);
+    ph[0].style.transform = `translateX(${-118 - 14 * k}%) translateY(${9 - 4 * k}%) rotate(${-8 - 4 * k}deg)`;
+    ph[1].style.transform = `translateX(${18 + 14 * k}%) translateY(${9 - 4 * k}%) rotate(${8 + 4 * k}deg)`;
+    ph[2].style.transform = `translateX(-50%) translateY(${-6 * k}%) scale(${1 + .04 * k})`;
+  });
+}, { passive: true });
+// vídeo en dos idiomas (sin sonido: suena la animación)
+document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.lang button').forEach(x => x.classList.toggle('on', x === b));
+  const v = $('film'); v.src = b.dataset.l === "en" ? "media/raspigames-en.mp4?v=@@V@@" : "media/raspigames-es.mp4?v=@@V@@"; v.play().catch(() => {});
+}));
+</script>
