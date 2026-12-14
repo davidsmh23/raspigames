@@ -724,14 +724,14 @@ window.__pbStart = () => {
 };
 window.__pbProgress = p => {
   if (!PB.on) return;
-  const e = 1 - (1 - Math.max(0, Math.min(1, p))) ** 2;   // sale rápido al principio y se suaviza
+  const x = Math.max(0, Math.min(1, p)), e = x * x * (3 - 2 * x);   // suave al empezar y al acabar (antes salía de golpe)
   PB.from.el.style.opacity = 1 - e; PB.to.el.style.opacity = e;
 };
 window.__pbCancel = async () => {
   if (!PB.on) return;
   const { from, to } = PB; PB.on = false;
-  const runs = [from.el.animate([{ opacity: +from.el.style.opacity }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }),
-    to.el.animate([{ opacity: +to.el.style.opacity }, { opacity: 0 }], { duration: 220, easing: 'ease-out' })];
+  const runs = [from.el.animate([{ opacity: +from.el.style.opacity }, { opacity: 1 }], { duration: 420, easing: 'ease-in-out' }),
+    to.el.animate([{ opacity: +to.el.style.opacity }, { opacity: 0 }], { duration: 420, easing: 'ease-in-out' })];
   from.el.style.opacity = 1; to.el.style.opacity = 0;
   await Promise.all(runs.map(r => r.finished.catch(() => {})));
   if (PB.on || topPage() === to) return;   // mientras tanto empezó otro gesto o ya se navegó
@@ -742,8 +742,8 @@ async function transition(from, to, kind, dir = 1) {
     const { from: f, to: t } = PB; PB.on = false;
     if (f === from && t === to) {
       to.el.classList.remove('off');
-      const runs = [from.el.animate([{ opacity: +from.el.style.opacity }, { opacity: 0 }], { duration: 200, easing: 'ease-out' }),
-        to.el.animate([{ opacity: +to.el.style.opacity }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })];
+      const runs = [from.el.animate([{ opacity: +from.el.style.opacity }, { opacity: 0 }], { duration: 380, easing: 'ease-in-out' }),
+        to.el.animate([{ opacity: +to.el.style.opacity }, { opacity: 1 }], { duration: 380, easing: 'ease-in-out' })];
       from.el.style.opacity = 0; to.el.style.opacity = 1;
       await Promise.all(runs.map(r => r.finished.catch(() => {})));
       hidePage(from); pbClear(from); pbClear(to);
