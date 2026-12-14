@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- APK de casa: el mando en dorado sobre fondo oscuro, como los iconos dorados de RaspiMusic y RaspiMovie (la de Play sigue con el normal) -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/rg_gold_bg"/>
+    <foreground android:drawable="@drawable/rg_gold_fg"/>
+    <monochrome android:drawable="@drawable/rg_icon_mono"/>
+</adaptive-icon>
