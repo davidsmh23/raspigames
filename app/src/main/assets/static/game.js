@@ -37,7 +37,7 @@ function vGame(key, _b, view) {
     : isG ? `<p class="d-none">Aún no hay información de este juego. La app lo vuelve a buscar sola.</p>`
     : `<p class="d-none">${esc(pl.id === 'minecraft' ? 'Un mundo de Minecraft de tu catálogo.' : 'Una aplicación de tu equipo.')}</p>`;
   const facts = m ? [fact('Año', m.year ? String(m.year) : ''), fact('Género', (m.genres || []).join(', ')), fact('Desarrollador', m.dev), fact('Editor', m.pub && m.pub !== m.dev ? m.pub : ''), fact('Valoración', m.rating ? `${m.rating}/100 · Metacritic` : ''), fact('Consola', pl.name)].filter(Boolean).join('') : fact('Consola', pl.name);
-  const shots = (m?.shots || []).length ? `<section class="d-sec"><h3>Capturas</h3><div class="d-shots">${m.shots.map(s => `<img src="${esc(s.t)}" alt="" loading="lazy">`).join('')}</div></section>` : '';
+  const shots = (m?.shots || []).length ? `<section class="d-sec"><h3>Capturas</h3><div class="d-shots">${m.shots.map(s => `<img src="${esc(xi(s.t))}" alt="" loading="lazy">`).join('')}</div></section>` : '';
   const sim = similarTo(g, 12);
   view.innerHTML = `<div class="d-wrap" style="--ga:${c[0]};--gb:${c[1]}">
     <section class="m-hero g-hero d-hero${hm.cls}"><div class="m-hero-bg">${hm.html}</div><div class="m-hero-sh"></div><div class="m-hero-fill"></div>
@@ -90,13 +90,13 @@ function vEdit(key, _b, view) {
     addP(host, false); addP(m?.poster, false); addP(m?.art, false); if (a) { addP(a.nl, true); addP(a.poster, false); }
     for (const x of (ED.sgdb && ED.sgdb.posters) || []) addP(x.u, x.nl, x.t);
     const curP = e.poster?.u || '';
-    const pTile = (u, t, on, lbl) => `<button class="ed-pk${on ? ' on' : ''}" data-a="${u ? 'pp:' + esc(u) : 'pp'}" style="--ga:${c[0]};--gb:${c[1]}">${t ? `<img src="${esc(t)}" alt="" loading="lazy">` : `<span>${esc(lbl)}</span>`}<i>${I('check')}</i></button>`;
+    const pTile = (u, t, on, lbl) => `<button class="ed-pk${on ? ' on' : ''}" data-a="${u ? 'pp:' + esc(u) : 'pp'}" style="--ga:${c[0]};--gb:${c[1]}">${t ? `<img src="${esc(xi(t))}" alt="" loading="lazy">` : `<span>${esc(lbl)}</span>`}<i>${I('check')}</i></button>`;
     const pRow = pTile('', '', !curP, 'Automática') + posters.map(p => pTile(p.u, p.t, p.u === curP)).join('');
     // logo: automático, ninguno (el nombre en grande), el de los datos y los de SteamGridDB
     const logos = [], seenL = new Set(), addL = (u, t) => { if (u && !seenL.has(u)) { seenL.add(u); logos.push({ u, t: t || u }); } };
     addL(m?.logo); addL(a?.logo); for (const x of (ED.sgdb && ED.sgdb.logos) || []) addL(x.u, x.t);
     const curL = e.logo || '';
-    const lTile = (v, t, lbl) => `<button class="ed-lg${(curL || '') === v ? ' on' : ''}" data-a="lg:${esc(v)}">${t ? `<img src="${esc(t)}" alt="" loading="lazy">` : `<span>${esc(lbl)}</span>`}<i>${I('check')}</i></button>`;
+    const lTile = (v, t, lbl) => `<button class="ed-lg${(curL || '') === v ? ' on' : ''}" data-a="lg:${esc(v)}">${t ? `<img src="${esc(xi(t))}" alt="" loading="lazy">` : `<span>${esc(lbl)}</span>`}<i>${I('check')}</i></button>`;
     const lRow = lTile('', '', 'Automático') + lTile('none', '', 'Sin logo') + logos.map(l => lTile(l.u, l.t)).join('');
     const res = ED.res, resHtml = ED.busy ? `<div class="d-skel" aria-label="Buscando"><i></i><i></i><i style="width:62%"></i></div>`
       : !res ? '' : !res.length ? `<p class="d-none">Sin resultados. Prueba con otro nombre (en inglés suele haber más).</p>`

@@ -317,6 +317,14 @@
     ok(EDIT[ek] && EDIT[ek].poster && coverSrc(LIB.get(ek)).u === EDIT[ek].poster.u, 'portada elegida a mano: la usan las tarjetas');
     [...ep.querySelectorAll('.ed-lg')].find(b => b.dataset.a === 'lg:none').click(); await wait(50);
     ok(logoOf(LIB.get(ek)) === null, '«Sin logo»: la ficha enseña el nombre en grande');
+    // Ajustes → Logos de los títulos: apagado, solo letras (salvo un logo elegido a mano)
+    setEdit(ek, { logo: null }); META[ek].logo = 'https://cdn.cloudflare.steamstatic.com/steam/apps/1/logo.png'; META[ek].src = 'Steam';
+    ok(!!logoOf(LIB.get(ek)), 'con los logos activados, el juego usa su logo');
+    store.set('logos', false); ok(logoOf(LIB.get(ek)) === null, 'Logos de los títulos apagado: el nombre en letras');
+    setEdit(ek, { logo: 'https://cdn2.steamgriddb.com/logo/x.png' }); ok(!!logoOf(LIB.get(ek)), '…salvo el logo elegido a mano para ese juego');
+    store.set('logos', true); setEdit(ek, { logo: null });
+    await nav('#/settings'); await wait(300); ok(!!topPage().el.querySelector('[data-a="logos"] .switch.on'), 'Ajustes: interruptor «Logos de los títulos»');
+    await nav('#/edit/' + encodeURIComponent(ek)); await wait(300);
     const resetDone = confirmDialog; confirmDialog = async () => true; ep.querySelector('[data-a="reset"]').click(); await wait(400); confirmDialog = resetDone;
     ok(!EDIT[ek] && !(META[ek] && META[ek].pin) && LIB.get(ek).name !== 'Celeste', 'Restablecer: se quitan los cambios y vuelve el nombre del equipo');
 

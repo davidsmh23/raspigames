@@ -138,6 +138,9 @@ window.RG_EN = {
   'Escribe un año entre 1970 y 2040': 'Type a year between 1970 and 2040', 'Restablecer datos': 'Restore details', 'Restablecer': 'Restore', 'Datos restablecidos': 'Details restored', 'Los de los datos': 'The ones from the details',
   'Como mucho 4 géneros': 'At most 4 genres', 'Buscando': 'Searching',
   'Se borran tus cambios (nombre, portada, logo, año, género y el juego elegido) y se vuelven a buscar solos': 'Your changes (name, cover, logo, year, genre and the chosen game) are removed and the details are looked up again automatically',
+  'Logos de los títulos': 'Title logos', 'Apagado: el nombre de cada juego en letras': 'Off: each game\'s name in plain letters', 'Logos de los títulos activados': 'Title logos on', 'Títulos en letras': 'Titles in plain letters',
+  'Para un solo juego: su ficha → Más → Editar datos → Logo': 'For a single game: its page → More → Edit details → Logo',
+  'Con tu clave (gratis) cada juego tiene su póster vertical sin título y su logo, también los de Nintendo, Switch o VTech. Cada persona usa la suya. Para un solo juego: su ficha → Más → Editar datos → Logo': 'With your (free) key every game gets its vertical poster without title and its logo, Nintendo, Switch and VTech ones too. Everyone uses their own. For a single game: its page → More → Edit details → Logo',
 };
 /** Frases con números o nombres propios: [expresión regular, plantilla con $1…, opcional: función que traduce cada grupo]. */
 window.RG_RULES = [

@@ -43,6 +43,7 @@ app/src/main/java/es/davidsmh/raspigames/
   RaspiActivity.java   WebView (https://appassets.androidplatform.net), bordes del sistema, puente JS «RaspiNative» (equipos, ajustes de streaming, datos)
   Hosts.java           envoltorio de ComputerManagerService: equipos, emparejar, apps, lanzar, cerrar, Wake-on-LAN
   Covers.java          carátulas de los juegos para el WebView (/__cover/<uuid>/<appId>), con caché
+  ImgCache.java        imágenes de Steam/Wikipedia/SteamGridDB guardadas en el móvil (/__img?u=…; tope 300 MB, borra las menos vistas)
   Widgets.java         widgets de la pantalla de inicio (carátulas de la caché de Covers)
   Updater.java         actualización desde davidsmh.es (como la app de davidsmh.es)   AppLogin.java  login de Pocket ID en Chrome
 app/src/main/assets/                              interfaz web: index.html + static/{style,escena}.css (base común de la suite),

@@ -181,8 +181,9 @@ function vSettings(_a, _b, view) {
   setHeader(view, tr('Ajustes'));
   const nh = USER.hidden.length, no = Object.keys(USER.ov).length;
   view.innerHTML = lt(tr('Ajustes')) +
-    (NATIVE?.sgdb ? sec(tr('Imágenes de los juegos'), row('sgdb', 'palette', tr('Clave de SteamGridDB'), meta(esc(hasSgdbKey() ? (store.get('sgdbBad', 0) ? 'No válida' : 'Configurada') : 'Sin clave')) + chev),
-      'Con tu clave (gratis) cada juego tiene su póster vertical sin título y su logo, también los de Nintendo, Switch o VTech. Cada persona usa la suya.') : '') +
+    sec(tr('Imágenes de los juegos'), (NATIVE?.sgdb ? row('sgdb', 'palette', tr('Clave de SteamGridDB'), meta(esc(hasSgdbKey() ? (store.get('sgdbBad', 0) ? 'No válida' : 'Configurada') : 'Sin clave')) + chev) : '') +
+      row('logos', 'star', tr('Logos de los títulos'), sw(logosOn()), '', 'Apagado: el nombre de cada juego en letras'),
+      (NATIVE?.sgdb ? 'Con tu clave (gratis) cada juego tiene su póster vertical sin título y su logo, también los de Nintendo, Switch o VTech. Cada persona usa la suya. ' : '') + 'Para un solo juego: su ficha → Más → Editar datos → Logo.') +
     sec(tr('Streaming'), row('stream', 'screen', tr('Streaming'), meta(esc(streamSummary())) + chev),
       'Son los ajustes del motor de streaming. Si el juego va a tirones, baja la resolución o el bitrate; con Wi-Fi 5 GHz o cable, súbelos.') +
     sec(tr('Biblioteca'),
@@ -210,6 +211,7 @@ function vSettings(_a, _b, view) {
       'RaspiGames es software libre (GPLv3): su código está en GitHub, con el aviso de licencias. Usa el motor de streaming de Moonlight y funciona con servidores Sunshine y Wolf. No está afiliada a NVIDIA, Moonlight ni Sunshine.') +
     '<div style="height:28px"></div>';
   wireActions(view, {
+    logos: b => { const on = !logosOn(); store.set('logos', on); b.querySelector('.switch')?.classList.toggle('on', on); toast(on ? 'Logos de los títulos activados' : 'Títulos en letras', 'check'); staleOthers(); },
     accent: () => accentSheet(), lang: () => langSheet(), widgets: () => go('#/widgets'), sgdb: () => sgdbSheet(),
     stream: () => go('#/streaming'), hosts: () => go('#/hosts'), support: () => supportSheet(), privacy: () => privacySheet(), update: () => NATIVE?.checkUpdate(), tour: () => { haptic(); tour(true); },
     unhide: () => { if (!USER.hidden.length) return toast('No hay juegos ocultos', 'eye'); USER.unhideAll(); toast('Juegos mostrados', 'eye'); repaint(); },

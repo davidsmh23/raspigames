@@ -368,12 +368,20 @@ function nativeGet(url, via = 'http') {
 const sgdbGet = path => nativeGet(path, 'sgdb');
 const hasSgdbKey = () => { try { return !!NATIVE?.hasSgdbKey?.(); } catch { return false; } };
 /** Logo del título de un juego → {src, ck}: el oficial de Steam; si no, el de SteamGridDB; si no, el de Wikipedia/Commons (ck = hay que comprobar si es oscuro). */
+/* Imágenes de Steam, Wikipedia y SteamGridDB guardadas EN EL MÓVIL (ImgCache.java: /__img?u=…): se bajan una vez y luego salen del disco,
+   sin conexión y sin volver a pedirlas. En el navegador (pruebas) se usan tal cual. */
+const IMGC = (() => { try { return !!NATIVE?.imgCache?.(); } catch { return false; } })();
+const xi = u => (IMGC && u && /^https:\/\//.test(u)) ? '/__img?u=' + encodeURIComponent(u) : (u || '');
+/** Ajustes → «Logos de los títulos»: apagado, todos los juegos muestran su nombre en letras (salvo el logo que elijas a mano en «Editar datos»). */
+const logosOn = () => store.get('logos', true) !== false;
 function logoOf(g) {
   const m = metaOf(g), a = artOf(g), e = editOf(g);
   const r = e && e.logo === 'none' ? null : e && e.logo ? { src: e.logo, ck: true }
+    : !logosOn() ? null
     : m && m.src === 'Steam' && m.logo ? { src: m.logo, ck: false }
     : a && a.logo ? { src: a.logo, ck: true }
     : m && m.logo ? { src: m.logo, ck: !!m.logoCk } : null;
+  if (r) r.src = xi(r.src);
   if (r && r.ck && r.src in LOGO_INV) { r.inv = LOGO_INV[r.src]; r.ck = false; }   // ya comprobado: se pinta directamente bien (sin cambiar de color al cargar)
   return r;
 }
@@ -382,7 +390,7 @@ const logoImg = (lg, alt, d) => lg ? `<img class="m-logo e-in${lg.inv ? ' inv' :
 /** Logo → ¿hay que pasarlo a blanco? Solo los NEGROS o grises oscuros (sobre la portada oscura no se verían); un logo en color (rojo, azul…) se deja como es. */
 let LOGO_INV = store.get('logoInv', {}) || {};
 function logoCheck(img) {
-  const src = img.src, done = inv => {
+  const src = img.getAttribute('src'), done = inv => {
     LOGO_INV[src] = inv; const k = Object.keys(LOGO_INV); if (k.length > 400) delete LOGO_INV[k[0]]; store.set('logoInv', LOGO_INV);
     img.classList.toggle('inv', !!inv); img.classList.add('ok');
   };
@@ -810,7 +818,7 @@ function bestSource(g) {
 /** Imagen de portada de un juego: el póster VERTICAL oficial de Steam si lo hay (con la carátula del equipo como respaldo si no carga) o, si no, la carátula del equipo. */
 function coverSrc(g) {
   const b = bestSource(g), host = b ? `/__cover/${enc(b.s.uuid)}/${b.s.id}` : '', m = metaOf(g), a = artOf(g), e = editOf(g);
-  const poster = (e && e.poster && e.poster.u) || (m && m.poster) || (a && (a.poster || a.nl)) || '';
+  const poster = xi((e && e.poster && e.poster.u) || (m && m.poster) || (a && (a.poster || a.nl)) || '');
   const u = poster || host;
   return { u, alt: poster && host ? ` data-alt="${host}"` : '' };
 }
@@ -823,15 +831,15 @@ function cover(g, plain) {
     - encima, si es de Steam: su póster vertical oficial a pantalla completa (ya lleva el logo del juego: al cargar, se quita el título duplicado, ver .poster).
     Devuelve {html, cls}: cls = ' nocap' si solo hay la carátula del equipo. */
 function heroMedia(g) {
-  const m = metaOf(g), a = artOf(g), land = (m && (m.hero || m.hero2)) || (a && a.hero) || '', c = coverSrc(g);
+  const m = metaOf(g), a = artOf(g), land = xi((m && (m.hero || m.hero2)) || (a && a.hero) || ''), c = coverSrc(g);
   let html = '';
-  if (land) html = `<img class="hb" src="${esc(land)}" alt="" decoding="async"><img class="hf land" src="${esc(land)}"${m.hero && m.hero2 && m.hero2 !== m.hero ? ` data-alt="${esc(m.hero2)}"` : ''} alt="" decoding="async">`;
+  if (land) html = `<img class="hb" src="${esc(land)}" alt="" decoding="async"><img class="hf land" src="${esc(land)}"${m.hero && m.hero2 && m.hero2 !== m.hero ? ` data-alt="${esc(xi(m.hero2))}"` : ''} alt="" decoding="async">`;
   else html = heroCover(g);
   // póster vertical SIN título (SteamGridDB): el logo/título del juego va encima. Si no, el de Steam (ya lleva el título: al cargar se quita el duplicado).
   const ep = editOf(g)?.poster;
-  if (ep && ep.u) html += `<img class="hp${ep.nl ? ' nl' : ''}" src="${esc(ep.u)}" alt="" decoding="async">`;   // la portada elegida a mano
-  else if (a && a.nl) html += `<img class="hp nl" src="${esc(a.nl)}" alt="" decoding="async">`;
-  else if (m && m.poster) html += `<img class="hp" src="${esc(m.poster.replace('library_600x900', 'library_600x900_2x'))}" data-alt="${esc(m.poster)}" alt="" decoding="async">`;
+  if (ep && ep.u) html += `<img class="hp${ep.nl ? ' nl' : ''}" src="${esc(xi(ep.u))}" alt="" decoding="async">`;   // la portada elegida a mano
+  else if (a && a.nl) html += `<img class="hp nl" src="${esc(xi(a.nl))}" alt="" decoding="async">`;
+  else if (m && m.poster) html += `<img class="hp" src="${esc(xi(m.poster.replace('library_600x900', 'library_600x900_2x')))}" data-alt="${esc(xi(m.poster))}" alt="" decoding="async">`;
   return { html, cls: land ? '' : ' nocap' };
 }
 /** Fondo de la portada (Inicio y ficha) cuando el juego no tiene imagen panorámica: su carátula sin recortar, a todo el ancho y desde arriba del todo,

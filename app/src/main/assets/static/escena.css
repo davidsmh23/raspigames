@@ -244,7 +244,7 @@ html, body, #app { background: #0a070c; }
 body.player-open .e-mesh i, body.player-open .e-track, body.player-open .e-flow-i { animation-play-state: paused !important; }
 body.player-open .e-home { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  .e-rv, .e-rv .e-st > *, .e-title .w, .e-in, .page > .pbody > * { opacity: 1 !important; transform: none !important; animation: none !important; transition: none !important; }
+  .e-rv, .e-rv .e-st > *, .e-title .w, .e-in, .page > .pbody > *:not(.spinner) { opacity: 1 !important; transform: none !important; animation: none !important; transition: none !important; }
   .e-mesh i, .e-track, .e-flow-i { animation: none !important; }
 }
 

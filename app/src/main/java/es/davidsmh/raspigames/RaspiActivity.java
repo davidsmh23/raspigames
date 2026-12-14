@@ -240,6 +240,7 @@ public class RaspiActivity extends Activity {
                 Uri u = r.getUrl();
                 String p = u.getPath();
                 if (HOST.equals(u.getHost()) && p != null && p.startsWith("/__cover/")) return Covers.serve(RaspiActivity.this, hosts, p);
+                if (HOST.equals(u.getHost()) && "/__img".equals(p)) return ImgCache.serve(RaspiActivity.this, u);   // imágenes de los juegos guardadas en el móvil
                 return assets.shouldInterceptRequest(u);
             }
 
@@ -342,6 +343,7 @@ public class RaspiActivity extends Activity {
         // SteamGridDB: la web nunca ve la clave, solo si hay una; las consultas las hace la parte nativa con ella
         // idioma elegido en Ajustes (para los widgets y los avisos nativos); los widgets se repintan con él
         @JavascriptInterface public void setLang(String l) { Lang.set(RaspiActivity.this, l); try { Widgets.refreshAll(RaspiActivity.this); } catch (Exception ignored) { } }
+        @JavascriptInterface public boolean imgCache() { return true; }   // la web pide las imágenes por /__img (ImgCache)
         @JavascriptInterface public boolean hasSgdbKey() { return !keyPrefs().getString("sgdb", "").isEmpty(); }
         @JavascriptInterface public boolean setSgdbKey(String k) {
             k = k == null ? "" : k.trim();
