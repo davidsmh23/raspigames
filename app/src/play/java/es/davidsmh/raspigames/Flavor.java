@@ -35,7 +35,7 @@ import java.util.Map;
  */
 final class Flavor {
     private Flavor() { }
-    static final boolean HAS_UPDATER = false;
+    static final boolean HAS_UPDATER = true;   // «Buscar actualizaciones» = consulta a Google Play (In-App Updates, PlayUpdate)
     static final boolean CAN_TIP = true;
 
     private static final String[] TIPS = { "tip_small", "tip_medium", "tip_large", "tip_099", "tip_299", "tip_1999", "tip_4999" };
@@ -51,7 +51,7 @@ final class Flavor {
     static void onResume(Activity a) { if (billing != null && billing.isReady()) refreshPurchases(); PlayUpdate.check(a); }   // Play: ¿versión nueva? (In-App Updates)
     static void onDestroy(RaspiActivity a) { if (act == a) act = null; }
     static void onStart(Activity a) { }
-    static void checkUpdate(Activity a, boolean manual) { }
+    static void checkUpdate(Activity a, boolean manual) { PlayUpdate.check(a, manual); }
     static boolean handleLogin(Activity a, Intent i) { return false; }
 
     private static void setupBilling(Context c) {
