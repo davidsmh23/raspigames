@@ -108,8 +108,7 @@ public class RaspiActivity extends Activity {
         root.addView(spinner, sp);
         setContentView(root);
         setupEdgeToEdge(root);
-        if (Build.VERSION.SDK_INT >= 33)
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
+        PredictiveBack.register(this, s -> web.evaluateJavascript(s, null), () -> web.canGoBack(), this::goBack);   // Android 14+: fundido mientras se mantiene el gesto
 
         assets = new WebViewAssetLoader.Builder().setDomain(HOST).setHttpAllowed(false)
                 .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
