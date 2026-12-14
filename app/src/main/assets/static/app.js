@@ -708,49 +708,7 @@ function repaint() {
 }
 
 function anim(el, kf, o = {}) { return el.animate(kf, Object.assign({ duration: 460, easing: EASE, fill: 'both' }, o)); }
-/* Atrás predictivo (Android 14+, mientras se mantiene el gesto de atrás): la página a la que se volvería aparece con un fundido que sigue
- * al dedo; si se suelta sin completar, todo vuelve con otro fundido. La parte nativa (PredictiveBack.java) llama a __pbStart, __pbProgress
- * y __pbCancel; al completar el gesto llega el «atrás» de siempre y transition() acaba el fundido en vez de deslizar. */
-const PB = { on: false, from: null, to: null };
-function pbClear(pg) { if (pg) { pg.el.style.opacity = ''; pg.el.style.zIndex = ''; } }
-window.__pbStart = () => {
-  if (PB.on || overlays.length || pendingTab) return;   // con un panel o el reproductor abiertos, «atrás» los cierra: sin vista previa
-  const st = STACKS[curTab], from = topPage();
-  const to = st.length > 1 ? st[st.length - 2] : curTab !== 'home' ? topPage('home') : null;   // igual que el «atrás» de verdad
-  if (!from || !to || to === from) return;
-  Object.assign(PB, { on: true, from, to });
-  to.el.classList.remove('off'); if (to.scroll) to.el.scrollTop = to.scroll;
-  to.el.style.zIndex = 1; from.el.style.zIndex = 2; to.el.style.opacity = 0;
-};
-window.__pbProgress = p => {
-  if (!PB.on) return;
-  const x = Math.max(0, Math.min(1, p)), e = x * x * (3 - 2 * x);   // suave al empezar y al acabar (antes salía de golpe)
-  PB.from.el.style.opacity = 1 - e; PB.to.el.style.opacity = e;
-};
-window.__pbCancel = async () => {
-  if (!PB.on) return;
-  const { from, to } = PB; PB.on = false;
-  const runs = [from.el.animate([{ opacity: +from.el.style.opacity }, { opacity: 1 }], { duration: 420, easing: 'ease-in-out' }),
-    to.el.animate([{ opacity: +to.el.style.opacity }, { opacity: 0 }], { duration: 420, easing: 'ease-in-out' })];
-  from.el.style.opacity = 1; to.el.style.opacity = 0;
-  await Promise.all(runs.map(r => r.finished.catch(() => {})));
-  if (PB.on || topPage() === to) return;   // mientras tanto empezó otro gesto o ya se navegó
-  pbClear(from); pbClear(to); hidePage(to);
-};
 async function transition(from, to, kind, dir = 1) {
-  if (PB.on) {   // gesto de atrás completado: acabar el fundido que ya va por la mitad
-    const { from: f, to: t } = PB; PB.on = false;
-    if (f === from && t === to) {
-      to.el.classList.remove('off');
-      const runs = [from.el.animate([{ opacity: +from.el.style.opacity }, { opacity: 0 }], { duration: 380, easing: 'ease-in-out' }),
-        to.el.animate([{ opacity: +to.el.style.opacity }, { opacity: 1 }], { duration: 380, easing: 'ease-in-out' })];
-      from.el.style.opacity = 0; to.el.style.opacity = 1;
-      await Promise.all(runs.map(r => r.finished.catch(() => {})));
-      hidePage(from); pbClear(from); pbClear(to);
-      return;
-    }
-    pbClear(f); pbClear(t); if (t !== to) hidePage(t);   // fue a otro sitio: se quita la vista previa
-  }
   to.el.classList.remove('off');
   if (to.scroll) to.el.scrollTop = to.scroll;
   if (!from || from === to) return;
