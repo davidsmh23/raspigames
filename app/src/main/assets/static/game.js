@@ -23,6 +23,7 @@ function vGame(key, _b, view) {
   if (!g) { setHeader(view, ''); view.innerHTML = emptyBox('alert', 'Juego no encontrado', 'Puede que ya no esté en tu equipo.'); return; }
   const m = metaOf(g), pl = L.platformOf(g.platform), c = pl.c, isG = playable(g);
   setHeader(view, g.name, { right: '' });   // en la ficha no va el botón de Ajustes
+  view._page.nav.classList.add('pnav-game');   // barra propia: atrás redondo (sin texto) y el nombre centrado en dos líneas
   const srcs = g.sources.map(s => ({ s, h: HOSTS.get(s.uuid) })).filter(x => x.h);
   const searching = isG && !m && wantMeta(g) && !!NATIVE?.http;
   if (isG && NATIVE?.http && wantMeta(g)) enrich([g], true);   // ver la ficha pasa el juego al principio de la cola de datos

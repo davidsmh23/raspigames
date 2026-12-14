@@ -784,7 +784,8 @@ function onPageScroll(pg, reset) {
   const el = pg.el, y = el.scrollTop;
   // El título pequeño de la barra solo sale cuando el título grande ya pasó por debajo de la barra, y nunca arriba del todo. Se mide en vivo
   // (no con medidas guardadas: si se tomaban con la página oculta quedaban en 0 y la barra salía sólida con el scroll en 0).
-  const t = pg.body.querySelector('.lt h1, .e-title, .d-title, .col-t');
+  // el primer título VISIBLE (en la ficha, si carga el logo, el texto está oculto y medía 0: la barra salía sólida nada más bajar)
+  const t = [...pg.body.querySelectorAll('.lt h1, .e-title, .d-title, .col-t, .d-hero .m-logo.ok, .d-hero .d-tags')].find(e => e.getClientRects().length);
   let solid = y > 2;
   if (solid && t) solid = t.getBoundingClientRect().bottom < pg.nav.getBoundingClientRect().bottom + 2;
   else if (solid) solid = y > 4;
