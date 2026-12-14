@@ -390,3 +390,11 @@ html, body, #app { background: var(--bg); }
 .ed-pk.on, .ed-lg.on { border-color: var(--tint); }
 .ed-pk.on i, .ed-lg.on i { display: grid; }
 .ed-pk:active, .ed-lg:active { transform: scale(.96); }
+
+/* ---------- aparición de las filas con desplazamiento lateral (carruseles con scroll-snap) ----------
+   Antes cada tarjeta entraba desde la derecha con transform; el scroll-snap del carrusel cuenta esa posición desplazada, movía la fila
+   y al acabar la animación la recolocaba de golpe (se pasaba de largo y saltaba). Ahora se desplaza la FILA entera (su transform no
+   cambia sus propios puntos de anclaje) y las tarjetas solo aparecen con opacidad, una tras otra. */
+.e-rv .hscroll.e-st, .e-rv .e-snap.e-st { transform: translateX(26px); transition: transform .8s var(--e-ease); }
+.e-rv.in .hscroll.e-st, .e-rv.in .e-snap.e-st { transform: none; }
+.e-rv .hscroll.e-st > *, .e-rv .e-snap.e-st > * { transform: none; transition: opacity .6s var(--e-ease); transition-delay: calc(var(--i, 0) * 60ms + .05s); }
