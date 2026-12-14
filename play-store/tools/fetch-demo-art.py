@@ -35,6 +35,11 @@ for sid in ids:
         b = get('https://store.steampowered.com/api/appdetails?appids=%d&l=spanish&cc=ES' % sid)
         if b: open(p, 'wb').write(b)
         time.sleep(0.6)
+    pe = os.path.join(d, 'appdetails.en.json')   # la misma ficha en inglés (para las capturas y el vídeo en inglés)
+    if not os.path.isfile(pe):
+        b = get('https://store.steampowered.com/api/appdetails?appids=%d&l=english&cc=ES' % sid)
+        if b: open(pe, 'wb').write(b)
+        time.sleep(0.6)
     try:
         data = json.load(open(p, encoding='utf-8'))[str(sid)]['data']
     except Exception as e:

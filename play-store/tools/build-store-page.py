@@ -68,8 +68,8 @@ for l, L in LANGS.items():
         for arc, s in files.items(): z.write(s, arc)
     zmb = (D / 'zip' / zname).stat().st_size / 1e6
     nota = ('Las pantallas de la app son capturas reales de la interfaz con una biblioteca de demostración (equipos ficticios; arte de Steam de juegos conocidos; carátulas retro dibujadas). El streaming nativo no se puede capturar en la Pi. '
-            'La interfaz de la app está solo en español: las capturas en inglés llevan el texto de marketing traducido.') if l == 'es' else \
-           ('App screens are real captures of the interface with a demo library (fictional computers, Steam artwork of well-known games, drawn retro covers). Native streaming can\'t be captured on the Pi. The app UI is Spanish-only for now, so the English screenshots only translate the marketing text.')
+            'Las capturas y el vídeo en inglés enseñan la interfaz real de la app en inglés (la app está en español e inglés).') if l == 'es' else \
+           ('App screens are real captures of the interface with a demo library (fictional computers, Steam artwork of well-known games, drawn retro covers). Native streaming can\'t be captured on the Pi. The screenshots and the video show the real interface in English (the app is available in Spanish and English).')
     secs.append(
         f'<section id="{l}"><h2>{L["titulo"]}</h2><p class="sub">{L["sub"]}</p>'
         f'<div class="btns"><a class="btn main" href="zip/{zname}" download>{"Descargar todo" if l == "es" else "Download everything"} (ZIP, {zmb:.0f} MB)</a>'

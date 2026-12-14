@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gw_continue_label">Continue playing</string>
+    <string name="gw_daily_label">Game of the day</string>
+    <string name="gw_running_label">Now playing</string>
+    <string name="gw_continue_desc">Your latest games with their covers; tap one to open its page.</string>
+    <string name="gw_daily_desc">The game we suggest today.</string>
+    <string name="gw_running_desc">What is running on your PC right now; tap to go back.</string>
+</resources>

@@ -10,8 +10,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const tr = s => s;   // sin traducciones aún: la app está en español
-const plural = (n, a, b) => `${n.toLocaleString('es')} ${n === 1 ? a : b}`;
+// tr() y LANG vienen de i18n.js (Automático / Español / English); los textos se escriben en español y se traducen al pintarlos
+const plural = (n, a, b) => `${n.toLocaleString(LANG)} ${n === 1 ? a : b}`;
 const LS = {   // el almacenamiento puede fallar (modo privado, datos borrados): nunca debe romper la app
   getItem(k) { try { return localStorage.getItem(k); } catch { return null; } },
   setItem(k, v) { try { localStorage.setItem(k, v); } catch { /* */ } },
@@ -21,6 +21,7 @@ const store = {
   set(k, v) { LS.setItem('rg:' + k, JSON.stringify(v)); },
 };
 const NATIVE = window.RaspiNative || null;
+try { NATIVE?.setLang?.(LANG); } catch { /* sin parte nativa */ }   // los widgets y avisos de Android siguen el idioma de la app
 const APP = 'RaspiGames';
 const L = window.RGLib;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -385,7 +386,8 @@ async function politeGet(url) {
 }
 const ENR = { queue: [], on: false, pausedUntil: 0 };
 const META_VER = 3;   // 3 = póster vertical de Steam; captura y logo de Wikipedia (es+en) (los datos antiguos se mejoran solos: upgradeMeta + imgPass)
-const wantMeta = g => { const m = META[g.key]; if (!m) return true; const age = (Date.now() - (m.t || 0)) / 864e5; return m.none ? age > META_NONE_DAYS : age > META_OK_DAYS; };
+const wantMeta = g => { const m = META[g.key]; if (!m) return true; if (!m.none && m.src && (m.lg || 'es') !== LANG && m.lgTried !== LANG) return true;   // otro idioma de la app: se vuelven a pedir los textos (una vez)
+  const age = (Date.now() - (m.t || 0)) / 864e5; return m.none ? age > META_NONE_DAYS : age > META_OK_DAYS; };
 /** Mejora los datos de versiones anteriores SIN red: los de Steam sacan su póster del propio ID; los de Wikipedia se marcan para pedir sus imágenes en lotes (imgPass). */
 function upgradeMeta() {
   let ch = false;
@@ -477,7 +479,7 @@ async function runEnrich() {
       try {
         const m = await RGMeta.lookup(g, politeGet), old = META[g.key];
         if (m) META[g.key] = { ...m, t: Date.now() };
-        else if (old && !old.none) META[g.key] = { ...old, t: Date.now() };   // al refrescar, un «no encontrado» no borra lo que ya había
+        else if (old && !old.none) META[g.key] = { ...old, t: Date.now(), lgTried: LANG };   // al refrescar, un «no encontrado» no borra lo que ya había (y no se insiste con este idioma)
         else META[g.key] = { none: 1, t: Date.now() };
         saveMeta();
         if (m || ++sinceRepaint >= 8) { sinceRepaint = 0; repaintMeta(); }
@@ -603,7 +605,7 @@ function patchChildren(a, b) {
   result.forEach((n, i) => { if (a.childNodes[i] !== n) a.insertBefore(n, a.childNodes[i] || null); });
   while (a.childNodes.length > result.length) a.lastChild.remove();
 }
-function morphInto(el, html) { const tmp = document.createElement('div'); tmp.innerHTML = html; patchChildren(el, tmp); }
+function morphInto(el, html) { const tmp = document.createElement('div'); tmp.innerHTML = html; if (window.RGI18n) RGI18n.tree(tmp); patchChildren(el, tmp); }   // el HTML nuevo ya en el idioma elegido: así el repintado no ve «cambios» inexistentes
 const NAT_HTML = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
 
 function makePage(hash, tab) {

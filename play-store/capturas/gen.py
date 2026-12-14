@@ -91,7 +91,7 @@ def build(L):
         f = ' class="f"' if ic in FILLED else ''
         return f'<div class="abs glass chip" style="left:{x}px;top:{y}px;transform:rotate({rot}deg)"><span class="ic"><svg viewBox="0 0 24 24"{f}>{IC[ic]}</svg></span><div>{a}{sm}</div></div>'
     def phone(img, x=160, y=700, rot=0, w=760, z=1):
-        return f'<div class="abs phone" style="left:{x}px;top:{y}px;width:{w}px;transform:rotate({rot}deg);z-index:{z}"><div class="scr">{SB}<img src="../../out/screens/{img}.png"></div></div>'
+        return f'<div class="abs phone" style="left:{x}px;top:{y}px;width:{w}px;transform:rotate({rot}deg);z-index:{z}"><div class="scr">{SB}<img src="../../out/{"screens-en" if L == "en" else "screens"}/{img}.png"></div></div>'
     def blobs(cs):
         pos = [(-340, -300, 900, 800), (560, 240, 900, 760), (-280, 1120, 820, 820), (520, 1340, 820, 720)]
         return ''.join(f'<div class="abs blob" style="left:{x}px;top:{y}px;width:{w}px;height:{h}px;background:{c};opacity:.72"></div>' for (x, y, w, h), c in zip(pos, cs))

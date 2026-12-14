@@ -4,7 +4,8 @@
 // Antes, una vez: python3 play-store/tools/fetch-demo-art.py.   Uso: NODE_PATH=<carpeta con node_modules de puppeteer-core> node play-store/tools/screens.js [nombre ...]
 const { spawn } = require('child_process'); const path = require('path'); const fs = require('fs');
 const puppeteer = require('puppeteer-core');
-const ROOT = path.resolve(__dirname, '..', '..'), OUT = path.join(ROOT, 'play-store', 'out', 'screens');
+const ROOT = path.resolve(__dirname, '..', '..'), OUT = path.join(ROOT, 'play-store', 'out', process.env.SCREENS_LANG === 'en' ? 'screens-en' : 'screens');
+const LX = process.env.SCREENS_LANG === 'en' ? 'en' : 'es';   // idioma de la interfaz: SCREENS_LANG=en node screens.js → out/screens-en/
 const Q = '?demo&nounpaired';
 // Ruleta: la primera llamada a Math.random decide el juego de la tirada; las demás siguen al azar con semilla (demo.js)
 const spin = (title, kind = 'both') => `localStorage.setItem('rg:rl:kind','${kind}');localStorage.setItem('rg:rl:unseen','0');surpriseSheet();setTimeout(()=>{const g=games().filter(playable);const i=g.findIndex(x=>x.name==='${title}');const r=Math.random;let n=0;Math.random=()=>n++?r():(i+.5)/g.length;SH.querySelector('[data-a=spin]').click();},700)`;
@@ -54,7 +55,7 @@ async function main(names) {
       const ctx = await b.createBrowserContext(), p = await ctx.newPage();   // contexto limpio: nada de lo guardado en una pantalla pasa a la siguiente
       await p.setViewport({ width: s.w || 412, height: s.h2 || 915, deviceScaleFactor: 2 });
       await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
-      await p.goto(`http://127.0.0.1:${port}/${s.q || Q}${s.h}`, { waitUntil: 'load' });
+      await p.goto(`http://127.0.0.1:${port}/${s.q || Q}&lang=${LX}${s.h}`, { waitUntil: 'load' });
       await sleep(1800); await settle(p);
       if (s.go) { await p.evaluate(c => (0, eval)(c), s.go); await sleep(900); await settle(p); }
       await sleep(500);

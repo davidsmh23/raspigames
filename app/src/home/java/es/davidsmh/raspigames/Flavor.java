@@ -32,7 +32,7 @@ final class Flavor {
         if (!AppLogin.isCallback(d, LOGIN_SCHEME)) return false;
         AppLogin.finish(a, d, Updater.BASE, (ok, msg) -> {
             if (ok) Updater.resumePending(a, true);
-            else Toast.makeText(a, msg == null ? "No se pudo iniciar sesión" : msg, Toast.LENGTH_LONG).show();
+            else Toast.makeText(a, msg == null ? Lang.t(a, "No se pudo iniciar sesión", "Couldn't sign in") : msg, Toast.LENGTH_LONG).show();
         });
         return true;
     }

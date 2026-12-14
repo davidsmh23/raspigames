@@ -78,15 +78,15 @@ final class Updater {
             if (code == 200) {
                 try {
                     final String remote = new JSONObject(body).getString("version"), cur = current(a);
-                    if (!isNewer(remote, cur)) { if (manual) toast(a, "RaspiGames está al día (" + cur + ")", Toast.LENGTH_SHORT); return; }
+                    if (!isNewer(remote, cur)) { if (manual) toast(a, Lang.t(a, "RaspiGames está al día (", "RaspiGames is up to date (") + cur + ")", Toast.LENGTH_SHORT); return; }
                     a.runOnUiThread(() -> prompt(a, remote));
-                } catch (Exception e) { if (manual) toast(a, "No se pudo leer la versión del servidor", Toast.LENGTH_SHORT); }
+                } catch (Exception e) { if (manual) toast(a, Lang.t(a, "No se pudo leer la versión del servidor", "Couldn't read the version from the server"), Toast.LENGTH_SHORT); }
                 return;
             }
             if (!manual) return;   // al abrir la app: sin sesión o sin red, no molestar
-            if (code == -1 && hasSession()) { toast(a, "No se pudo comprobar si hay versión nueva (¿sin conexión?)", Toast.LENGTH_SHORT); return; }
+            if (code == -1 && hasSession()) { toast(a, Lang.t(a, "No se pudo comprobar si hay versión nueva (¿sin conexión?)", "Couldn't check for a new version (offline?)"), Toast.LENGTH_SHORT); return; }
             // sin sesión (o caducada, o no es el administrador: el servidor responde 404 a cualquier otro)
-            if (afterLogin) { toast(a, "Esta cuenta no puede descargar RaspiGames: solo su propietario.", Toast.LENGTH_LONG); return; }
+            if (afterLogin) { toast(a, Lang.t(a, "Esta cuenta no puede descargar RaspiGames: solo su propietario.", "This account can't download RaspiGames: only its owner can."), Toast.LENGTH_LONG); return; }
             login(a, "check");
         }).start();
     }
@@ -94,7 +94,7 @@ final class Updater {
     private static void login(Activity a, String then) {
         a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(PENDING, then).apply();
         a.runOnUiThread(() -> {
-            Toast.makeText(a, "Inicia sesión en la pestaña que se abre; al volver, RaspiGames sigue sola", Toast.LENGTH_LONG).show();
+            Toast.makeText(a, Lang.t(a, "Inicia sesión en la pestaña que se abre; al volver, RaspiGames sigue sola", "Sign in on the tab that opens; when you come back, RaspiGames carries on by itself"), Toast.LENGTH_LONG).show();
             AppLogin.start(a, BASE);
         });
     }
@@ -114,9 +114,9 @@ final class Updater {
     private static void prompt(Activity a, String remote) {
         if (a.isFinishing()) return;
         new AlertDialog.Builder(a)
-                .setTitle("Actualización disponible")
-                .setMessage("Hay una versión nueva de RaspiGames (" + remote + "). ¿Descargarla e instalarla ahora?")
-                .setNegativeButton("Más tarde", null)
+                .setTitle(Lang.t(a, "Actualización disponible", "Update available"))
+                .setMessage(Lang.t(a, "Hay una versión nueva de RaspiGames (", "There is a new version of RaspiGames (") + remote + Lang.t(a, "). ¿Descargarla e instalarla ahora?", "). Download and install it now?"))
+                .setNegativeButton(Lang.t(a, "Más tarde", "Later"), null)
                 .setPositiveButton("Actualizar", (d, w) -> download(a))
                 .show();
     }
@@ -124,7 +124,7 @@ final class Updater {
     private static void download(Activity a) {
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
             a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(PENDING, "download").apply();
-            Toast.makeText(a, "Permite instalar apps desde RaspiGames y vuelve atrás: seguirá sola", Toast.LENGTH_LONG).show();
+            Toast.makeText(a, Lang.t(a, "Permite instalar apps desde RaspiGames y vuelve atrás: seguirá sola", "Allow installing apps from RaspiGames and go back: it will carry on by itself"), Toast.LENGTH_LONG).show();
             a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
             return;
         }
@@ -139,7 +139,7 @@ final class Updater {
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalFilesDir(a, Environment.DIRECTORY_DOWNLOADS, UPDATE_FILE);
         final long id = dm.enqueue(r);
-        Toast.makeText(a, "Descargando la actualización…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(a, Lang.t(a, "Descargando la actualización…", "Downloading the update…"), Toast.LENGTH_SHORT).show();
         BroadcastReceiver rc = new BroadcastReceiver() {
             @Override public void onReceive(Context ctx, Intent i) {
                 if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return;
@@ -147,11 +147,11 @@ final class Updater {
                 Uri u = dm.getUriForDownloadedFile(id);
                 String mime = dm.getMimeTypeForDownloadedFile(id);
                 if (u == null || mime == null || !mime.contains("android.package-archive")) {   // sin sesión válida el servidor responde otra cosa (404)
-                    Toast.makeText(ctx, "La descarga falló (¿sesión caducada?): usa Ajustes → Buscar actualizaciones", Toast.LENGTH_LONG).show();
+                    Toast.makeText(ctx, Lang.t(ctx, "La descarga falló (¿sesión caducada?): usa Ajustes → Buscar actualizaciones", "The download failed (expired session?): use Settings → Check for updates"), Toast.LENGTH_LONG).show();
                     return;
                 }
                 if (!sameSigner(ctx, dest)) {
-                    Toast.makeText(ctx, "La APK descargada no está firmada con la clave de RaspiGames; instalación cancelada", Toast.LENGTH_LONG).show();
+                    Toast.makeText(ctx, Lang.t(ctx, "La APK descargada no está firmada con la clave de RaspiGames; instalación cancelada", "The downloaded APK isn't signed with RaspiGames' key; installation cancelled"), Toast.LENGTH_LONG).show();
                     dest.delete();
                     return;
                 }

@@ -4,7 +4,7 @@
 // de ../out/screens/.   Uso: NODE_PATH=<node_modules con puppeteer-core> node capture.js [escena ...]
 const { spawn } = require('child_process'); const path = require('path'); const fs = require('fs');
 const puppeteer = require('puppeteer-core');
-const ROOT = path.resolve(__dirname, '..', '..'), OUT = path.join(ROOT, 'play-store', 'out', 'video-frames');
+const ROOT = path.resolve(__dirname, '..', '..'), OUT = path.join(ROOT, 'play-store', 'out', process.env.VIDEO_LANG === 'en' ? 'video-frames-en' : 'video-frames'), LX = process.env.VIDEO_LANG === 'en' ? 'en' : 'es';   // VIDEO_LANG=en → fotogramas con la interfaz en inglés
 const Q = '?demo&nounpaired', SCALE = 1.5, Q82 = 82;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -32,7 +32,7 @@ async function main(names) {
       const ctx = await b.createBrowserContext(), p = await ctx.newPage();
       await p.setViewport({ width: 412, height: 915, deviceScaleFactor: SCALE });
       if (!s.roulette) await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
-      await p.goto(`http://127.0.0.1:${port}/${Q}${s.hash}`, { waitUntil: 'load' });
+      await p.goto(`http://127.0.0.1:${port}/${Q}&lang=${LX}${s.hash}`, { waitUntil: 'load' });
       await sleep(1800); await settle(p);
       const shot = i => p.screenshot({ path: path.join(dir, String(i).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: Q82 });
       if (s.roulette) {

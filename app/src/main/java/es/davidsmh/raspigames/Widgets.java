@@ -212,12 +212,12 @@ public final class Widgets {
     private static RemoteViews buildContinue(Context c, Data d, int w, int h) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.gw_continue);
         v.setOnClickPendingIntent(android.R.id.background, open(c, 100, null));
-        if (d.cont.isEmpty()) return empty(v, "Nada reciente", "Juega a algo y aparecerá aquí");
+        if (d.cont.isEmpty()) return empty(v, Lang.t(c, "Nada reciente", "Nothing recent"), Lang.t(c, "Juega a algo y aparecerá aquí", "Play something and it will show up here"));
         boolean wide = w >= 200;
         int cols = wide ? 3 : 2;
         boolean titles = wide, subs = wide && h >= 180;
         v.setViewVisibility(R.id.gw_head, h >= 140 ? View.VISIBLE : View.GONE);
-        v.setTextViewText(R.id.gw_title, "Seguir jugando");
+        v.setTextViewText(R.id.gw_title, Lang.t(c, "Seguir jugando", "Continue playing"));
         v.setInt(R.id.gw_dot, "setColorFilter", d.t1);
         for (int i = 0; i < 3; i++) {
             if (i >= cols) { v.setViewVisibility(CELL[i], View.GONE); continue; }
@@ -238,8 +238,8 @@ public final class Widgets {
     private static RemoteViews buildDaily(Context c, Data d) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.gw_daily);
         v.setOnClickPendingIntent(android.R.id.background, open(c, 110, d.daily == null ? null : d.daily.href));
-        if (d.daily == null) return empty(v, "Sin propuesta", "Añade un equipo y te recomendaremos algo");
-        v.setTextViewText(R.id.gw_label, "Juego del día");
+        if (d.daily == null) return empty(v, Lang.t(c, "Sin propuesta", "No suggestion"), Lang.t(c, "Añade un equipo y te recomendaremos algo", "Add a PC and we will suggest something"));
+        v.setTextViewText(R.id.gw_label, Lang.t(c, "Juego del día", "Game of the day"));
         v.setTextColor(R.id.gw_label, d.t1);
         v.setImageViewBitmap(R.id.gw_img, cover(c, d.daily, false));
         v.setContentDescription(R.id.gw_img, d.daily.title);
@@ -252,11 +252,11 @@ public final class Widgets {
     private static RemoteViews buildRunning(Context c, Data d) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.gw_running);
         v.setOnClickPendingIntent(android.R.id.background, open(c, 120, d.running == null ? null : d.running.href));
-        if (d.running == null) return empty(v, "Nada en marcha", "Cuando abras un juego saldrá aquí");
-        v.setTextViewText(R.id.gw_label, "En juego");
+        if (d.running == null) return empty(v, Lang.t(c, "Nada en marcha", "Nothing running"), Lang.t(c, "Cuando abras un juego saldrá aquí", "When you open a game it will show up here"));
+        v.setTextViewText(R.id.gw_label, Lang.t(c, "En juego", "Now playing"));
         v.setImageViewBitmap(R.id.gw_img, cover(c, d.running, false));
         v.setTextViewText(R.id.gw_name, d.running.title);
-        v.setTextViewText(R.id.gw_sub, d.running.host.isEmpty() ? "Toca para volver" : d.running.host + " · toca para volver");
+        v.setTextViewText(R.id.gw_sub, d.running.host.isEmpty() ? Lang.t(c, "Toca para volver", "Tap to go back") : d.running.host + Lang.t(c, " · toca para volver", " · tap to go back"));
         return v;
     }
 

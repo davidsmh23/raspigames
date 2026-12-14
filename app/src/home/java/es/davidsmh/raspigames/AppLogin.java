@@ -63,9 +63,9 @@ final class AppLogin {
         final String code = d.getQueryParameter("code");
         new Thread(() -> {
             boolean ok = false;
-            String msg = "No se pudo iniciar sesión";
+            String msg = Lang.t(a, "No se pudo iniciar sesión", "Couldn't sign in");
             try {
-                if (verifier == null) throw new IllegalStateException("Vuelve a pulsar «Actualizar»");
+                if (verifier == null) throw new IllegalStateException(Lang.t(a, "Vuelve a pulsar «Actualizar»", "Tap \"Update\" again"));
                 HttpURLConnection c = (HttpURLConnection) new URL(base + "/app/redeem").openConnection();
                 c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(10000);
@@ -95,7 +95,7 @@ final class AppLogin {
                 msg = null;
             } catch (Exception e) {
                 if (e.getMessage() != null && !(e instanceof java.io.IOException)) msg = e.getMessage();
-                else if (e instanceof java.io.IOException) msg = "Sin conexión con el servidor";
+                else if (e instanceof java.io.IOException) msg = Lang.t(a, "Sin conexión con el servidor", "No connection to the server");
             }
             final boolean fOk = ok;
             final String fMsg = msg;

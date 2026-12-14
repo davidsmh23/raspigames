@@ -3,7 +3,7 @@
 Idiomas: **Español (España) – es-ES** como predeterminado e **Inglés (EE. UU.) – en-US** como traducción.
 Paquete de Play: `es.davidsmh.raspigames` · App **gratuita, sin anuncios y de código abierto (GPLv3)**, con compras en la aplicación **solo de propinas voluntarias** (`tip_small`, `tip_medium`, `tip_large`, `tip_099`, `tip_299`, `tip_1999`, `tip_4999`; productos de un solo uso). No hay Pro ni suscripciones. En Play Console hay que marcar «Contiene compras en la aplicación» y crear esos productos (ver `GUIA.md`). Hermana de RaspiMusic y RaspiMovie (mismo diseño «Escena»).
 
-> **Idioma de la interfaz:** hoy la app está **solo en español** (la parte nativa de Moonlight sí trae traducciones, pero la interfaz «Escena» no). La ficha en inglés lo dice con franqueza y las capturas en inglés llevan el texto de marketing traducido pero la app, tal cual es, en español. Si más adelante se traduce la interfaz, basta con regenerar las capturas en inglés.
+>  **Idioma de la interfaz:** la app está en **español e inglés** (desde la 1.1.0). Por defecto usa el idioma del dispositivo (español si es español; si no, inglés) y se cambia en Ajustes → Idioma. Las capturas y el vídeo en inglés enseñan la interfaz real en inglés.
 
 ## Detalles de la app
 
@@ -51,7 +51,7 @@ PRIVADA Y LIBRE
 • Software libre (GPLv3), basado en Moonlight. Código fuente: github.com/davidsmh23/raspigames
 • Gratis. Si te gusta, puedes dejar una propina voluntaria (compra opcional dentro de la app): no desbloquea nada.
 
-NECESITAS un PC con Sunshine o Wolf. La app no incluye ni vende juegos. La interfaz está, de momento, solo en español. RaspiGames es una app independiente: no está afiliada a NVIDIA, Moonlight, Sunshine, Valve ni a ninguna marca de consolas; todas las marcas y logos pertenecen a sus propietarios.
+NECESITAS un PC con Sunshine o Wolf. La app no incluye ni vende juegos. Disponible en español e inglés. RaspiGames es una app independiente: no está afiliada a NVIDIA, Moonlight, Sunshine, Valve ni a ninguna marca de consolas; todas las marcas y logos pertenecen a sus propietarios.
 ```
 
 ## Full description (en-US)
@@ -100,7 +100,7 @@ YOU NEED a PC running Sunshine or Wolf. The app doesn't include or sell games. T
 - Las pantallas de la app son **capturas reales** de la interfaz web de la app (Chromium sin cabeza con el puente nativo simulado, `tools/preview`) sobre una **biblioteca de demostración** (`tools/preview/demo-library.json`): tres equipos ficticios («Torre-Salón», «Portátil-Estudio», «Mini-PC-Cocina»), juegos de Steam muy conocidos con su arte oficial (póster, panorámica, logo y capturas del CDN de Steam, descargados con `play-store/tools/fetch-demo-art.py`) y varios juegos de consola. Los datos (descripción, año, nota, desarrollador) son los reales de la tienda de Steam. Las capturas llevan una barra de estado simulada (hora 22:10, cobertura, batería).
 - Los **juegos de «Switch»** de la demo usan el arte de Steam de juegos que también existen en esa consola (en una instalación real la carátula sale del catálogo de Wolf o de SteamGridDB). Los **juegos retro** (GBA, SNES, NES…) no tienen arte libre: sus carátulas son **marcadores dibujados por nosotros** (tipografía sobre los colores de su consola).
 - El **streaming en sí** (la pantalla de juego de Moonlight) es nativo y no se puede capturar en la Pi: ni las capturas ni el vídeo lo muestran como tal; el vídeo enseña toda la interfaz. Cuando haya APK en un móvil con Sunshine, conviene grabar un clip real de una partida y añadirlo al vídeo.
-- Las capturas en inglés enseñan la interfaz en español (la app aún no está traducida).
+- Las capturas y el vídeo en inglés enseñan la interfaz real de la app en inglés (se generan con `SCREENS_LANG=en` y `VIDEO_LANG=en`).
 
 ### Arte de terceros (riesgo a valorar)
 Los pósters, logos y capturas de los juegos son de sus titulares; se toman del CDN oficial de Steam, son de juegos muy conocidos y la app los muestra desde la biblioteca del usuario, pero **la política de Google Play sobre «Propiedad intelectual / contenido de terceros» y la de metadatos** pueden objetarlos en la ficha (carteles de juegos y logos de consolas como imágenes promocionales). Mitigaciones: son una muestra de lo que la app enseña con la biblioteca del propio usuario; la descripción incluye el aviso de marcas. Si Play rechaza la ficha, la alternativa es regenerar las capturas con una biblioteca de demostración de juegos libres o indie con licencia que lo permita (basta cambiar `demo-library.json`) — o quitar los logos de consolas de las composiciones.

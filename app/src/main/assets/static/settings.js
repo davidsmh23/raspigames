@@ -15,6 +15,20 @@ const choose = (title, opts, cur, cb) => openSheet(`<div class="sgroup"><div cla
 
 /* ================================================================ cuenta (el botón de arriba a la derecha) */
 const REPO_URL = 'https://github.com/davidsmh23/raspigames';   // el código fuente (GPLv3) es público
+/** Idioma de la app: Automático (el del dispositivo), Español o English. Se guarda y se recarga la web para pintarlo todo de nuevo. */
+const LANG_NAMES = { es: 'Español', en: 'English' };
+const langName = () => LANG_PREF === 'auto' ? `${tr('Automático')} · ${LANG_NAMES[LANG_DEVICE]}` : LANG_NAMES[LANG_PREF];
+function langSheet() {
+  const row1 = (k, name, sub = '') => item('lg:' + k, LANG_PREF === k ? 'check' : 'globe', `<span data-notr>${esc(name)}</span>`, sub ? `<span class="meta" data-notr>${esc(sub)}</span>` : '');
+  openSheet(`<div class="sgroup"><div class="s-title">${tr('Idioma')}<br><span style="font-weight:400">${tr('El idioma de la app. «Automático» usa el de tu dispositivo.')}</span></div>
+    ${item('lg:auto', LANG_PREF === 'auto' ? 'check' : 'globe', tr('Automático'), `<span class="meta" data-notr>${esc(LANG_NAMES[LANG_DEVICE])}</span>`)}${row1('es', 'Español')}${row1('en', 'English')}</div>` + cancelGroup(), a => {
+    if (!a.startsWith('lg:')) return;
+    const k = a.slice(3); if (!['auto', 'es', 'en'].includes(k)) return;
+    LS.setItem('rg:lang', k); closeSheet();
+    try { NATIVE?.setLang?.(k === 'auto' ? LANG_DEVICE : k); } catch { /* */ }
+    setTimeout(() => location.reload(), 260);   // la web se vuelve a pintar entera en el idioma elegido
+  });
+}
 /** Hoja de la clave de SteamGridDB: se pega, se comprueba contra SteamGridDB y se guarda SOLO en este móvil. */
 function sgdbSheet() {
   const has = hasSgdbKey();
@@ -177,6 +191,7 @@ function vSettings(_a, _b, view) {
       row('resetplat', 'swap', tr('Quitar correcciones de consola'), meta(no ? String(no) : tr('Ninguna'))),
       'La consola de cada juego se deduce de su título; si alguno cae en la colección equivocada, cámbialo desde su ficha.') +
     sec(tr('Apariencia'),
+      row('lang', 'globe', tr('Idioma'), meta(esc(langName())) + chev) +
       row('accent', 'palette', tr('Color de la app'), meta(esc((ACCENTS.find(a => a[0] === accentKey()) || ACCENTS[0])[1])) + chev) +
       row('widgets', 'grid', tr('Widgets'), chev, '', 'Seguir jugando, juego del día y en juego'),
       '«Según el juego» cambia los colores de la app a los de la carátula del juego que tengas en marcha. La ficha de cada juego toma siempre los de su carátula.') +
@@ -195,7 +210,7 @@ function vSettings(_a, _b, view) {
       'RaspiGames es software libre (GPLv3): su código está en GitHub, con el aviso de licencias. Usa el motor de streaming de Moonlight y funciona con servidores Sunshine y Wolf. No está afiliada a NVIDIA, Moonlight ni Sunshine.') +
     '<div style="height:28px"></div>';
   wireActions(view, {
-    accent: () => accentSheet(), widgets: () => go('#/widgets'), sgdb: () => sgdbSheet(),
+    accent: () => accentSheet(), lang: () => langSheet(), widgets: () => go('#/widgets'), sgdb: () => sgdbSheet(),
     stream: () => go('#/streaming'), hosts: () => go('#/hosts'), support: () => supportSheet(), privacy: () => privacySheet(), update: () => NATIVE?.checkUpdate(), tour: () => { haptic(); tour(true); },
     unhide: () => { if (!USER.hidden.length) return toast('No hay juegos ocultos', 'eye'); USER.unhideAll(); toast('Juegos mostrados', 'eye'); repaint(); },
     resetplat: () => { if (!no) return toast('No hay correcciones', 'refresh'); USER.ov = {}; USER.save(); rebuild(); toast('Consolas automáticas de nuevo', 'refresh'); repaint(); },

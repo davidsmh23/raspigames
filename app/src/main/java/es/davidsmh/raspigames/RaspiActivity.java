@@ -340,6 +340,8 @@ public class RaspiActivity extends Activity {
         @JavascriptInterface public String storeState() { return Flavor.storeState(); }
         @JavascriptInterface public void openUrl(String url) { main.post(() -> openExternal(Uri.parse(url))); }
         // SteamGridDB: la web nunca ve la clave, solo si hay una; las consultas las hace la parte nativa con ella
+        // idioma elegido en Ajustes (para los widgets y los avisos nativos); los widgets se repintan con él
+        @JavascriptInterface public void setLang(String l) { Lang.set(RaspiActivity.this, l); try { Widgets.refreshAll(RaspiActivity.this); } catch (Exception ignored) { } }
         @JavascriptInterface public boolean hasSgdbKey() { return !keyPrefs().getString("sgdb", "").isEmpty(); }
         @JavascriptInterface public boolean setSgdbKey(String k) {
             k = k == null ? "" : k.trim();

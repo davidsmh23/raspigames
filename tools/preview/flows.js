@@ -305,6 +305,14 @@
     ok(!/Actualizar datos/.test(topPage().el.textContent), 'Ajustes ya no tiene el botón de actualizar datos de los juegos');
     ok(/Código fuente/.test(topPage().el.textContent) && !!topPage().el.querySelector('[data-a^="url:https://github.com/davidsmh23/raspigames"]'), 'Ajustes → Acerca de enlaza al código fuente en GitHub');
 
+    // --- idioma (Automático / Español / English): la fila de Ajustes y su hoja
+    await nav('#/settings'); await wait(300);
+    ok(LANG === 'es' && LANG_PREF === 'es' && !!topPage().el.querySelector('[data-a="lang"]') && /Español/.test(topPage().el.querySelector('[data-a="lang"]').textContent), 'Ajustes → Idioma: muestra el idioma actual');
+    langSheet(); await wait(400);
+    const lopts = $$('[data-a^="lg:"]', SH).map(b => b.dataset.a);
+    ok(lopts.join() === 'lg:auto,lg:es,lg:en' && /Español/.test(SH.textContent) && /English/.test(SH.textContent) && !!SH.querySelector('[data-a="lg:es"] svg'), 'la hoja de idioma ofrece Automático, Español y English (con el actual marcado)');
+    closeSheet(); await wait(400);
+
     // --- variantes: «home» (actualizador, sin propinas) y «play» (propinas con Google Play, sin actualizador)
     const [cT, cU] = [NATIVE.canTip, NATIVE.canUpdate];
     await nav('#/settings'); await wait(300);

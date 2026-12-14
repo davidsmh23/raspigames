@@ -74,8 +74,10 @@
   const yearIn = s => { const m = String(s || '').match(/\b(19[7-9]\d|20[0-3]\d)\b/); return m ? +m[1] : 0; };
 
   /* ---------- Steam ---------- */
-  const steamSearchUrl = title => `https://store.steampowered.com/api/storesearch/?term=${enc(title)}&l=spanish&cc=ES`;
-  const steamDetailsUrl = id => `https://store.steampowered.com/api/appdetails?appids=${id}&l=spanish&cc=ES`;
+  /** Idioma de la interfaz (i18n.js): los datos de los juegos se piden en ese idioma. Sin LANG (pruebas en node): español. */
+  const uiLang = () => (root.LANG === 'en' ? 'en' : 'es');
+  const steamSearchUrl = title => `https://store.steampowered.com/api/storesearch/?term=${enc(title)}&l=${uiLang() === 'en' ? 'english' : 'spanish'}&cc=ES`;
+  const steamDetailsUrl = id => `https://store.steampowered.com/api/appdetails?appids=${id}&l=${uiLang() === 'en' ? 'english' : 'spanish'}&cc=ES`;
   /** Mejor coincidencia de la búsqueda de Steam o null (solo juegos, parecido ≥ 0,8). */
   function pickSteam(json, title) {
     const items = (json && json.items) || [];
@@ -265,11 +267,11 @@
     if (pid === 'apps' || pid === 'minecraft') return null;   // no son juegos de catálogo
     if (pid === 'pc' || pid === 'windows') {
       const found = pickSteam(await get(steamSearchUrl(title)), title);
-      if (found) { const m = parseSteam(await get(steamDetailsUrl(found.id)), found.id); if (m && (m.desc || m.genres.length)) return m; }
+      if (found) { const m = parseSteam(await get(steamDetailsUrl(found.id)), found.id); if (m && (m.desc || m.genres.length)) { m.lg = uiLang(); return m; } }
     }
-    for (const lang of ['es', 'en']) {
+    for (const lang of uiLang() === 'en' ? ['en', 'es'] : ['es', 'en']) {   // primero el idioma de la app
       const m = pickWiki(await get(wikiUrl(lang, title, pid === 'pc' || pid === 'windows' ? '' : plat.name)), title, lang);
-      if (m) { m.wl = lang; m.needImg = 1; return m; }   // sus imágenes (captura y logo) se piden después, en lotes (fetchImages)
+      if (m) { m.wl = lang; m.lg = lang === 'en' ? 'en' : 'es'; m.needImg = 1; return m; }   // sus imágenes (captura y logo) se piden después, en lotes (fetchImages)
     }
     return null;
   }

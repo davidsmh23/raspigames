@@ -67,7 +67,7 @@ Marca «Toda o parte de la funcionalidad está restringida» (la app necesita un
 ```
 RaspiGames is a game-streaming client (based on Moonlight): it streams games from the USER'S OWN PC running a Sunshine or Wolf server. There is no sign-in and no developer server, so full streaming needs such a PC on the same network.
 What you can test without one:
-1. Open the app: the Home tab invites you to add your first computer. (The interface is in Spanish.) Open the tutorial from Settings → "Ver el tutorial", and browse Settings (top-right gear): Streaming (resolution, fps, bitrate, HDR, controllers), Color de la app (9 colours), Widgets, Apoyar (optional tips via Google Play Billing) and Privacidad.
+1. Open the app: the Home tab invites you to add your first computer. (The interface follows your device language: Spanish or English.) Open the tutorial from Settings → "See the tutorial", and browse Settings (top-right gear): Streaming (resolution, fps, bitrate, HDR, controllers), Color de la app (9 colours), Widgets, Apoyar (optional tips via Google Play Billing) and Privacidad.
 2. Equipos tab → "Añadir equipo" → type any IP address (e.g. 192.168.1.50): the app tries to reach a Sunshine/Wolf server and shows a clear error when there is none.
 The promo video on the store listing (https://davidsmh.es/raspigames/) shows the app with a library from a Sunshine/Wolf host, including the Roulette, game pages, collections, colours and widgets. The streaming itself is Moonlight's unmodified engine.
 If you need to test the streaming, contact contacto@davidsmh.es and a temporary Sunshine test host will be set up.

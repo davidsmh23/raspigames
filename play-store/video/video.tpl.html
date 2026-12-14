@@ -117,6 +117,7 @@ const T = {
 }[LANG];
 document.querySelectorAll('[data-t]').forEach(e => e.innerHTML = T[e.dataset.t]);
 document.documentElement.lang = LANG;
+if (LANG === 'en') document.querySelectorAll('img').forEach(i => { const s = i.getAttribute('src'); if (s && s.includes('../out/screens/')) i.setAttribute('src', s.replace('../out/screens/', '../out/screens-en/')); });   // pantallas reales de la app en inglés
 // barra de estado simulada en cada móvil (como en las capturas de la ficha)
 const SB = '<span><svg viewBox="0 0 20 14"><rect x="0" y="9" width="3.4" height="5" rx="1"/><rect x="5.5" y="6" width="3.4" height="8" rx="1"/><rect x="11" y="3" width="3.4" height="11" rx="1"/><rect x="16.5" y="0" width="3.4" height="14" rx="1"/></svg><svg viewBox="0 0 20 14"><path d="M10 13.2 7.6 10.6a3.4 3.4 0 0 1 4.8 0zM4.5 7.7a7.2 7.2 0 0 1 11 0l-1.5 1.6a5 5 0 0 0-8 0zM1.6 4.6a11.4 11.4 0 0 1 16.8 0L16.9 6.2a9.2 9.2 0 0 0-13.8 0z"/></svg><svg viewBox="0 0 30 14"><rect x=".7" y=".7" width="25" height="12.6" rx="3.4" fill="none" stroke="#fff" stroke-width="1.4" opacity=".7"/><rect x="2.6" y="2.6" width="17" height="8.8" rx="2"/><rect x="27" y="4.5" width="2.4" height="5" rx="1.2" opacity=".7"/></svg></span>';
 document.querySelectorAll('.sb').forEach(e => e.insertAdjacentHTML('beforeend', SB));
@@ -131,7 +132,7 @@ window.DURATION = 30000;
 const seqImg = {}; const pad = n => String(n).padStart(4, '0');
 async function setSeq(img, name, i) {
   const k = name + ':' + i; if (img._k === k) return; img._k = k;
-  img.src = `../out/video-frames/${name}/${pad(i)}.jpg`;
+  img.src = `../out/video-frames${LANG === 'en' ? '-en' : ''}/${name}/${pad(i)}.jpg`;
   try { await img.decode(); } catch (e) { /* */ }
 }
 const pend = [];
