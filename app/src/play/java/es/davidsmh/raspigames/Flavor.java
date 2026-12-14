@@ -48,7 +48,7 @@ final class Flavor {
     private static String t(String es, String en) { return "es".equals(Locale.getDefault().getLanguage()) ? es : en; }
 
     static void onCreate(RaspiActivity a) { act = a; setupBilling(a); }
-    static void onResume(Activity a) { if (billing != null && billing.isReady()) refreshPurchases(); }
+    static void onResume(Activity a) { if (billing != null && billing.isReady()) refreshPurchases(); PlayUpdate.check(a); }   // Play: ¿versión nueva? (In-App Updates)
     static void onDestroy(RaspiActivity a) { if (act == a) act = null; }
     static void onStart(Activity a) { }
     static void checkUpdate(Activity a, boolean manual) { }
