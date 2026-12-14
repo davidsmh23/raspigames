@@ -296,53 +296,59 @@ const TOUR = [
   ['stream', 'Juega con tu calidad', 'En Streaming eliges resolución, fps, bitrate, códec y mando. Con un juego en marcha, desde el Inicio puedes continuarlo o terminarlo.'],
   ['support', 'Apoya la app', 'RaspiGames es gratis y sin anuncios, hecha por una persona. Si te gusta, en Ajustes → Apoyar puedes dejar una propina.'],
 ];
-/** Tarjetas deslizables. cards = [[dibujo, título, texto]]; opts: lastLabel, nextLabel, onLast, skip. */
+/** Tutorial en tarjetas sueltas que pasan una detrás de otra, como «Recién añadidas» de RaspiMovie: la del centro grande y las de los
+ *  lados más pequeñas, giradas y atenuadas. Se pasa deslizando (scroll con imán) o con «Siguiente». cards = [[dibujo, título, texto]];
+ *  opts: lastLabel, nextLabel, skip, aria, onLast (al acabar), foot (html bajo los puntos), onExtra (botones data-tr del pie). */
 function cardsOverlay(name, cards, opts = {}) {
+  const T = s => (typeof tr === 'function' ? tr(s) : s);
   const box = document.createElement('div');
-  box.className = 'tr-wrap';
-  box.innerHTML = `<div class="tr-card" role="dialog" aria-label="${esc(opts.aria || 'Tutorial')}">
-    <button class="tr-skip">${opts.skip || 'Saltar'}</button>
-    <div class="tr-track">${cards.map(([art2, title, text], i) => `<section class="tr-slide" aria-hidden="${i ? 'true' : 'false'}">
-      <div class="tr-art">${TOUR_ART[art2]}</div><span class="tr-step">${i + 1} / ${cards.length}</span><h2>${esc(title)}</h2><p>${esc(text)}</p></section>`).join('')}</div>
-    <div class="tr-foot"><div class="tr-dots">${cards.map(() => '<i></i>').join('')}</div><button class="tr-next"></button></div></div>`;
+  box.className = 'tr-wrap tr-flow';
+  box.innerHTML = `<div class="tr-stage" role="dialog" aria-label="${esc(opts.aria || T('Tutorial'))}">
+    <button class="tr-skip">${opts.skip || T('Saltar')}</button>
+    <div class="tr-rail">${cards.map(([art, title, text], i) => `<section class="tr-slide tr-c" aria-hidden="${i ? 'true' : 'false'}">
+      <div class="tr-art">${TOUR_ART[art]}</div><span class="tr-step">${i + 1} / ${cards.length}</span><h2>${esc(title)}</h2><p>${esc(text)}</p></section>`).join('')}</div>
+    <div class="tr-foot"><div class="tr-dots">${cards.map(() => '<i></i>').join('')}</div><button class="tr-next"></button></div>${opts.foot || ''}</div>`;
   document.body.appendChild(box);
-  const track = box.querySelector('.tr-track'), next = box.querySelector('.tr-next'), dots = [...box.querySelectorAll('.tr-dots i')], slides = [...box.querySelectorAll('.tr-slide')];
-  let k = 0, closed = false;
-  const show = (i, dx = 0) => {
-    k = Math.max(0, Math.min(cards.length - 1, i));
-    track.style.transition = dx ? 'none' : '';
-    track.style.transform = `translateX(calc(${-k * 100}% + ${dx}px))`;
+  const rail = box.querySelector('.tr-rail'), next = box.querySelector('.tr-next'), dots = [...box.querySelectorAll('.tr-dots i')], slides = [...box.querySelectorAll('.tr-c')];
+  let k = -1, closed = false, raf = 0;
+  const setK = i => {
+    if (i === k) return; k = i;
     dots.forEach((d, j) => d.classList.toggle('on', j === k));
     slides.forEach((s, j) => { s.classList.toggle('cur', j === k); s.setAttribute('aria-hidden', j === k ? 'false' : 'true'); });
-    next.textContent = k === cards.length - 1 ? (opts.lastLabel || '¡A jugar!') : (opts.nextLabel || 'Siguiente');
+    next.textContent = k === cards.length - 1 ? (opts.lastLabel || T('Empezar')) : (opts.nextLabel || T('Siguiente'));
+    next.classList.toggle('buy', k === cards.length - 1 && !!opts.onLast);
   };
-  show(0);
-  requestAnimationFrame(() => box.classList.add('in'));
+  // cada tarjeta, según lo lejos que esté del centro: tamaño, giro y brillo (como el coverflow de «Recién añadidas»)
+  const paint = () => {
+    raf = 0;
+    const c = rail.scrollLeft + rail.clientWidth / 2; let best = 0, bd = Infinity;
+    slides.forEach((s, j) => {
+      const m = s.offsetLeft + s.offsetWidth / 2, d = Math.max(-1, Math.min(1, (m - c) / (s.offsetWidth || 1))), a = Math.abs(d);
+      s.style.transform = `rotateY(${(-d * 24).toFixed(2)}deg) scale(${(1 - .16 * a).toFixed(3)})`;
+      s.style.opacity = (1 - .55 * a).toFixed(3);
+      if (Math.abs(m - c) < bd) { bd = Math.abs(m - c); best = j; }
+    });
+    setK(best);
+  };
+  rail.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
+  const go = i => { const s = slides[Math.max(0, Math.min(cards.length - 1, i))]; rail.scrollTo({ left: s.offsetLeft - (rail.clientWidth - s.offsetWidth) / 2, behavior: 'smooth' }); };
+  setK(0);
+  requestAnimationFrame(() => { paint(); box.classList.add('in'); });
   const close = () => { if (closed) return; closed = true; box.classList.remove('in'); box.classList.add('out'); setTimeout(() => box.remove(), 320); };
   pushOverlay(name, close);
   const done = () => { haptic(); popOverlay(name); };
   box.querySelector('.tr-skip').onclick = done;
-  next.onclick = () => { haptic(); if (k === cards.length - 1) { done(); opts.onLast?.(); } else show(k + 1); };
-  dots.forEach((d, j) => d.onclick = () => show(j));
-  const card = box.querySelector('.tr-card');
-  touchDragDown(card, {
-    start: () => { card.style.transition = 'none'; },
-    move: dy => { card.style.transform = `translateY(${dy}px)`; card.style.opacity = String(Math.max(.4, 1 - dy / 500)); },
-    end: (dy, vy) => { card.style.transition = ''; if (dy > 100 || vy > .5) { card.style.transform = ''; card.style.opacity = ''; done(); } else { card.style.transform = ''; card.style.opacity = ''; } },
-    cancel: () => { card.style.transition = ''; card.style.transform = ''; card.style.opacity = ''; },
-  });
-  let x0 = null, y0 = 0, w = 1, horiz = null;
-  track.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; w = track.clientWidth || 1; horiz = null; }, { passive: true });
-  track.addEventListener('touchmove', e => {
-    if (x0 == null) return;
-    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
-    if (horiz == null && Math.abs(dx) + Math.abs(dy) > 8) horiz = Math.abs(dx) > Math.abs(dy);
-    if (horiz) show(k, (k === 0 && dx > 0) || (k === cards.length - 1 && dx < 0) ? dx / 3 : dx);
-  }, { passive: true });
-  track.addEventListener('touchend', e => {
-    if (x0 == null) return;
-    const dx = e.changedTouches[0].clientX - x0; x0 = null;
-    if (horiz && Math.abs(dx) > w * 0.18) show(k + (dx < 0 ? 1 : -1)); else show(k);
+  next.onclick = () => { haptic(); if (k === cards.length - 1) { done(); opts.onLast?.(); } else go(k + 1); };
+  dots.forEach((d, j) => d.onclick = () => go(j));
+  slides.forEach((s, j) => s.addEventListener('click', () => { if (j !== k) go(j); }));   // tocar una de los lados la trae al centro
+  box.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { haptic(); done(); opts.onExtra?.(b.dataset.tr); });
+  // deslizar hacia abajo esconde el tutorial (en horizontal se pasa de tarjeta)
+  const stage = box.querySelector('.tr-stage');
+  touchDragDown(stage, {
+    start: () => { stage.style.transition = 'none'; },
+    move: dy => { stage.style.transform = `translateY(${dy}px)`; stage.style.opacity = String(Math.max(.4, 1 - dy / 500)); },
+    end: (dy, vy) => { stage.style.transition = ''; stage.style.transform = ''; stage.style.opacity = ''; if (dy > 100 || vy > .5) done(); },
+    cancel: () => { stage.style.transition = ''; stage.style.transform = ''; stage.style.opacity = ''; },
   });
   return box;
 }
@@ -351,7 +357,7 @@ function tour(force = false) {
   if (!NATIVE) return false;
   if (LS.getItem('rg:tour') && !force) return false;
   LS.setItem('rg:tour', '1');
-  cardsOverlay('tour', TOUR);
+  cardsOverlay('tour', TOUR, { lastLabel: '¡A jugar!' });
   return true;
 }
 

@@ -15,14 +15,20 @@ final class Flavor {
     static final boolean HAS_UPDATER = true;
     static final boolean CAN_TIP = false;
     private static final String LOGIN_SCHEME = "raspigames";   // vuelta del inicio de sesión en Chrome: raspigames://auth?code=…
-    private static boolean checked;
+    private static long lastCheck;   // elapsedRealtime de la última comprobación automática (0 = ninguna en este proceso)
 
     static void onCreate(RaspiActivity a) { }
     static void onDestroy(RaspiActivity a) { }
     /** Unos segundos después de abrir: ¿hay versión nueva? Sin sesión de administrador no hace nada. */
-    static void onStart(Activity a) { if (!checked) { checked = true; Updater.check(a, false); } }
-    /** p. ej. al volver de los ajustes de «instalar apps desconocidas». */
-    static void onResume(Activity a) { Updater.resumePending(a, false); }
+    static void onStart(Activity a) { autoCheck(a); }
+    /** Al volver a la app (p. ej. desde los ajustes de «instalar apps desconocidas») y, como mucho cada 30 min, ¿hay versión nueva?
+     *  Antes solo se miraba al arrancar el proceso: si Android dejaba la app viva en segundo plano, no se volvía a mirar en horas. */
+    static void onResume(Activity a) { Updater.resumePending(a, false); if (lastCheck != 0) autoCheck(a); }
+    private static void autoCheck(Activity a) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (lastCheck != 0 && now - lastCheck < 30 * 60 * 1000L) return;
+        lastCheck = now; Updater.check(a, false);
+    }
     /** manual = desde Ajustes: avisar también si ya está al día o si no se pudo comprobar. */
     static void checkUpdate(Activity a, boolean manual) { Updater.check(a, manual); }
 

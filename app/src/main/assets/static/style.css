@@ -922,3 +922,24 @@ body.connecting #app, body.connecting .dock { display: none; }
 .td-ytdlp { text-align: center; margin: 18px 0 8px; }
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--tint); cursor: pointer; }
 .linkbtn:disabled { opacity: .6; cursor: default; }
+
+/* tutorial en tarjetas sueltas (cardsOverlay): carrusel tipo «Recién añadidas», la del centro grande y las de los lados atenuadas */
+.tr-flow { padding-inline: 0; grid-template-columns: minmax(0, 1fr); }   /* sin esto, la rejilla daba al carrusel 620 px en un móvil */
+.tr-flow.in { background: rgba(0, 0, 0, .72); }
+.tr-stage { position: relative; width: 100%; max-width: 620px; max-height: 100%; display: flex; flex-direction: column; transform: translateY(24px); opacity: 0; transition: transform .5s var(--spring), opacity .25s ease; }
+.tr-wrap.in .tr-stage { transform: none; opacity: 1; }
+.tr-wrap.out .tr-stage { transform: translateY(16px) scale(.96); opacity: 0; transition-duration: .25s; }
+.tr-flow .tr-skip { position: static; align-self: flex-end; margin: 0 16px 6px; color: #fff; background: rgba(255, 255, 255, .14); }
+.tr-rail { display: flex; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; padding: 12px calc(50% - min(35vw, 150px)) 16px; perspective: 900px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.tr-rail::-webkit-scrollbar { display: none; }
+.tr-c { flex: none; width: min(70vw, 300px); margin: 0; scroll-snap-align: center; overflow: hidden; background: var(--bg); border-radius: 28px; padding: 0 0 18px; will-change: transform, opacity; transform-origin: 50% 50%;
+  box-shadow: 0 26px 50px -22px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .07); }
+.tr-c .tr-art { border-radius: 28px 28px 0 0; padding: 28px 20px 14px; }
+.tr-c h2 { margin: 8px 20px 0; font-size: 22px; }
+.tr-c p { margin: 8px 20px 0; font-size: 15px; min-height: 0; }
+.tr-c .tr-step { margin: 14px 20px 0; }
+.tr-flow .tr-foot { padding: 4px 24px 0; }
+.tr-flow .tr-dots i { background: #fff; opacity: .35; }
+.tr-flow .tr-dots i.on { background: var(--tint); opacity: 1; }
+.tr-flow .pro-restore { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .tr-c { transform: none !important; } }
