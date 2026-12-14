@@ -601,7 +601,29 @@ function setTab(id) {
   else ind.style.opacity = '0';
 }
 function go(h) { if (location.hash === h) queueNav(onHash); else location.hash = h; }
-window.addEventListener('hashchange', () => { if (!afterPop) queueNav(onHash); });
+/* «Atrás» (botón de arriba o gesto de Android) = página anterior DE LA PESTAÑA ACTUAL. El historial del navegador mezcla pestañas
+ * (Inicio › Mix → Biblioteca → Inicio y «atrás»: lo anterior en el historial era Biblioteca), así que cada entrada lleva un número
+ * y, al retroceder, se cambia el destino por la página anterior de la pestaña (o por Inicio, desde la raíz de otra pestaña). */
+let navN = 0, navTop = 0;
+try { if (history.state?.n == null) history.replaceState(Object.assign({}, history.state, { n: 0 }), ''); else navN = navTop = history.state.n; } catch (e) { }
+window.addEventListener('hashchange', () => {
+  if (afterPop) return;
+  const s = history.state;
+  if (s?.n == null) {   // entrada nueva (navegar hacia delante)
+    navN = ++navTop;
+    try { history.replaceState(Object.assign({}, s, { n: navN }), ''); } catch (e) { }
+    return queueNav(onHash);
+  }
+  const back = s.n < navN; navN = s.n; navTop = Math.max(navTop, s.n);
+  queueNav(() => {
+    if (back && !pendingTab) {
+      const st = STACKS[curTab];
+      const want = st.length > 1 ? st[st.length - 2].hash : curTab !== 'home' ? (topPage('home')?.hash || ROOTS.home) : null;
+      if (want && want !== location.hash) try { history.replaceState(history.state, '', want); } catch (e) { }
+    }
+    return onHash();
+  });
+});
 
 /* ---- repintado sin parpadeos: en vez de sustituir todo el contenido de la página (imágenes que vuelven a cargar, animaciones que reinician, scroll que salta),
    se compara el HTML nuevo con el DOM y solo se tocan los nodos que cambiaron. Se usa al repintar la página visible (datos nuevos, equipos, colecciones). ---- */
