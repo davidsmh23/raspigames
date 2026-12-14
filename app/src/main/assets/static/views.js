@@ -124,7 +124,7 @@ function vHome(_a, _b, view) {
     hero = `<section class="m-hero g-hero${hm.cls}" data-sec="hero" data-k="${esc(daily.key)}" style="--ga:${c[0]};--gb:${c[1]};${accent}"><div class="m-hero-bg">${hm.html}</div><div class="m-hero-sh"></div>
       <div class="m-hero-fill"></div>
       <div class="m-hero-in"><span class="e-eyebrow e-in" style="--d:0">Juego del día</span>
-      ${(lg => lg ? `<img class="m-logo e-in" style="--d:2" src="${esc(lg.src)}"${lg.ck ? ' data-ck="1"' : ''} alt="${esc(daily.name)}">` : '')(logoOf(daily))}<h2 class="e-title m-ft g-title"><span class="e-grad">${words(daily.name)}</span></h2>
+      ${logoImg(logoOf(daily), daily.name, 2)}<h2 class="e-title m-ft g-title"><span class="e-grad">${words(daily.name)}</span></h2>
       <div class="m-meta e-in" style="--d:3">${meta.map(x => `<span>${x}</span>`).join('<i class="dot"></i>')}</div>
       <div class="e-chips e-in" style="--d:5"><button class="e-chip solid" data-a="featplay">${I('play')}Jugar</button><a class="e-chip" href="${gameHref(daily)}">${I('info')}Más información</a></div></div></section>`;
   } else hero = `<section class="e-hero m-greet" data-sec="hero"><div class="e-mesh" aria-hidden="true"><i></i><i></i><i></i></div><div class="e-hero-in"><h1 class="e-title"><span class="e-grad">${words('RaspiGames')}</span></h1><p class="hero-sub">${esc(hs.length ? `${plural(hs.length, 'equipo', 'equipos')}${online ? ` · ${online} en línea` : ''}` : 'Tus juegos, en cualquier pantalla')}</p></div></section>`;

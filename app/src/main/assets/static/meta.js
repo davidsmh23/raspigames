@@ -132,8 +132,9 @@
   /** De la respuesta de wikiUrl: la página que más se parece al título y es un videojuego (null si ninguna). */
   function pickWiki(json, title, lang) {
     const pages = Object.values((json && json.query && json.query.pages) || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
-    for (const p of pages) if (sim(title, p.title) >= .6) { const m = parseWiki(p, lang); if (m) return m; }
-    return null;
+    let best = null, bs = 0;
+    for (const p of pages) { const s = sim(title, p.title); if (s >= .6 && s > bs) { const m = parseWiki(p, lang); if (m) { best = m; bs = s; } } }   // empate: gana la que Wikipedia pone antes
+    return best;
   }
 
   /* ---------- imágenes de Wikipedia, EN LOTES ----------
@@ -224,8 +225,43 @@
   const firstUrl = (list, ok = () => true) => { const x = Array.isArray(list) ? list.find(i => i && /^https:\/\/[a-z0-9.-]*steamgriddb\.com\//i.test(i.url || '') && ok(i)) : null; return x ? x.url : ''; };
   /** Busca un juego en SteamGridDB. get(path) → Promise<{status, text}> (consulta a /api/v2…). Devuelve {id, poster, nl, logo, hero} o null si no está.
       Lanza LimitError (límite / sin red: reintentar más tarde) o KeyError (clave no válida). */
-  async function sgdbLookup(title, steamId, get) {
-    const call = async path => {
+  async function sgdbLookup(title, steamId, get, year) {
+    const call = sgdbCaller(get);
+    const t = String(title).trim(); let id = 0;
+    if (steamId) { const g = await call(`/games/steam/${steamId}`); if (g && g.id) id = g.id; }
+    if (!id) {
+      for (const term of new Set([t, t.split(/\s[-–:]\s/)[0]])) {
+        if (!term) continue;
+        const list = await call(`/search/autocomplete/${enc(term)}`);
+        const best = (Array.isArray(list) ? list : []).map(x => [sim(t, x.name || '') + yearBonus(year, sgdbYear(x)), x]).filter(x => sim(t, x[1].name || '') >= .6).sort((x, y) => y[0] - x[0])[0];
+        if (best) { id = best[1].id; break; }
+      }
+    }
+    if (!id) return null;
+    return sgdbById(id, get);
+  }
+  const sgdbYear = x => { const d = x && x.release_date; return d ? new Date(d * 1000).getUTCFullYear() : 0; };
+  /** Desempate por año: mismo año (±1) suma; muy distinto resta. Sin año conocido no cuenta. */
+  const yearBonus = (want, got) => !want || !got ? 0 : Math.abs(want - got) <= 1 ? .3 : -.3;
+  const SGDB_COMMON = 'nsfw=false&humor=false&types=static';
+  /** Imágenes de un juego de SteamGridDB por su id → {id, poster, nl, logo, hero} o null. lists=true añade las listas para elegir a mano (posters, logos). */
+  async function sgdbById(id, get, lists) {
+    const call = sgdbCaller(get);
+    const [nl, any, logos] = await Promise.all([call(`/grids/game/${id}?dimensions=600x900&styles=no_logo&${SGDB_COMMON}`), call(`/grids/game/${id}?dimensions=600x900&${SGDB_COMMON}`), call(`/logos/game/${id}?${SGDB_COMMON}`)]);
+    const logoBy = st => firstUrl(logos, x => x.style === st);
+    const r = { id, v: 2, poster: firstUrl(any) || firstUrl(nl), nl: firstUrl(nl), logo: logoBy('official') || logoBy('custom') || logoBy('white') || firstUrl(logos, x => x.style !== 'black'), hero: '' };
+    if (lists) {
+      const ok = u => /^https:\/\/[a-z0-9.-]*steamgriddb\.com\//i.test(u || '');
+      const nlSet = new Set((Array.isArray(nl) ? nl : []).map(x => x.url));
+      r.posters = [...new Map([...(Array.isArray(nl) ? nl : []), ...(Array.isArray(any) ? any : [])].filter(x => x && ok(x.url)).map(x => [x.url, { u: x.url, t: x.thumb && ok(x.thumb) ? x.thumb : x.url, nl: nlSet.has(x.url) }])).values()].slice(0, 18);
+      r.logos = (Array.isArray(logos) ? logos : []).filter(x => x && ok(x.url) && x.style !== 'black').map(x => ({ u: x.url, t: x.thumb && ok(x.thumb) ? x.thumb : x.url })).slice(0, 12);
+      return r;
+    }
+    return r.poster || r.nl || r.logo ? r : null;
+  }
+  /** get(path) → función que llama a la API y devuelve data (o null); lanza LimitError / KeyError. */
+  function sgdbCaller(get) {
+    return async path => {
       let r; try { r = await get(path); } catch { throw new LimitError('red'); }
       if (r.status === 401 || r.status === 403) throw new KeyError('clave');
       if (r.status === 404) return null;
@@ -233,22 +269,6 @@
       if (r.status !== 200) return null;
       try { const j = JSON.parse(r.text); return j && j.success !== false ? (j.data ?? null) : null; } catch { return null; }
     };
-    const t = String(title).trim(); let id = 0;
-    if (steamId) { const g = await call(`/games/steam/${steamId}`); if (g && g.id) id = g.id; }
-    if (!id) {
-      for (const term of new Set([t, t.split(/\s[-–:]\s/)[0]])) {
-        if (!term) continue;
-        const list = await call(`/search/autocomplete/${enc(term)}`);
-        const best = (Array.isArray(list) ? list : []).map(x => [sim(t, x.name || ''), x]).sort((x, y) => y[0] - x[0])[0];
-        if (best && best[0] >= .6) { id = best[1].id; break; }
-      }
-    }
-    if (!id) return null;
-    const common = 'nsfw=false&humor=false&types=static';
-    const [nl, any, logos] = await Promise.all([call(`/grids/game/${id}?dimensions=600x900&styles=no_logo&${common}`), call(`/grids/game/${id}?dimensions=600x900&${common}`), call(`/logos/game/${id}?${common}`)]);
-    const logoBy = st => firstUrl(logos, x => x.style === st);
-    const r = { id, poster: firstUrl(any) || firstUrl(nl), nl: firstUrl(nl), logo: logoBy('white') || logoBy('official') || logoBy('custom') || firstUrl(logos, x => x.style !== 'black'), hero: '' };
-    return r.poster || r.nl || r.logo ? r : null;
   }
 
   /** El servicio no pudo contestar (límite de peticiones, sin red): hay que reintentar más tarde, NO dar el juego por «no encontrado». */
@@ -276,6 +296,37 @@
     return null;
   }
 
-  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, imgsUrl, infoUrl, candidates, choose, fetchImages, sgdbLookup, KeyError, pickWiki, parseWiki, lookup, LimitError, GENRES };
+  /* ---------- «Editar datos»: búsqueda a mano con VARIOS candidatos para que el usuario elija (como en Tapedeck) ----------
+   Steam (juegos de PC), Wikipedia en español e inglés (cualquier consola; trae los datos completos en la misma respuesta) y, con clave, SteamGridDB
+   (solo imágenes: póster y logo). Cada fuente falla por su cuenta: si una no contesta, salen las demás. */
+  const wikiSearchUrl = (lang, q) => `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=8&gsrsearch=${enc(`${q} ${lang === 'es' ? 'videojuego' : 'video game'}`)}`
+    + `&prop=${enc('extracts|description|pageimages|info')}&exintro=1&explaintext=1&exsentences=5&exlimit=8&piprop=${enc('original|thumbnail')}&pithumbsize=240&pilimit=8&inprop=url`;
+  /** q: texto a buscar. http(url) y sgdb(path) → Promise<{status, text}> (sgdb opcional). Devuelve [{kind, name, sub, year, img, …}] (nunca lanza). */
+  async function searchAll(q, http, sgdb) {
+    q = String(q || '').trim(); if (!q) return [];
+    const json = async (p) => { try { const r = await p; return r && r.status === 200 ? JSON.parse(r.text) : null; } catch { return null; } };
+    const langs = uiLang() === 'en' ? ['en', 'es'] : ['es', 'en'];
+    const [st, w1, w2, sg] = await Promise.all([json(http(steamSearchUrl(q))), json(http(wikiSearchUrl(langs[0], q))), json(http(wikiSearchUrl(langs[1], q))),
+      sgdb ? (async () => { try { return await sgdbCaller(sgdb)(`/search/autocomplete/${enc(q)}`); } catch { return null; } })() : null]);
+    const out = [];
+    const wiki = (j, lang) => Object.values((j && j.query && j.query.pages) || {}).sort((a, b) => (a.index || 99) - (b.index || 99)).forEach(p => {
+      const m = parseWiki(p, lang); if (!m) return;
+      m.wl = lang; m.lg = lang === 'en' ? 'en' : 'es'; m.needImg = 1;
+      out.push({ kind: 'wiki', key: `w:${lang}:${p.title}`, name: p.title, sub: `Wikipedia${lang === 'en' ? ' (en)' : ''}`, year: m.year, desc: p.description || '', img: (p.thumbnail && p.thumbnail.source) || '', s: sim(q, p.title), m });
+    });
+    wiki(w1, langs[0]); wiki(w2, langs[1]);
+    for (const it of ((st && st.items) || []).slice(0, 8)) if (!it.type || it.type === 'app') out.push({ kind: 'steam', key: `s:${it.id}`, id: it.id, name: it.name, sub: 'Steam', year: 0, desc: '', img: it.tiny_image || '', s: sim(q, it.name) });
+    for (const it of (Array.isArray(sg) ? sg : []).slice(0, 8)) if (it && it.id) out.push({ kind: 'sgdb', key: `g:${it.id}`, id: it.id, name: it.name || '', sub: 'SteamGridDB', year: sgdbYear(it), desc: '', img: '', s: sim(q, it.name || '') });
+    // lo más parecido primero; con el mismo parecido, el orden de cada fuente (Wikipedia, Steam, SteamGridDB)
+    return out.map((x, i) => [x, i]).sort((a, b) => (b[0].s >= .6) - (a[0].s >= .6) || a[1] - b[1]).map(x => x[0]);
+  }
+  /** Datos completos de un candidato de searchAll (Steam pide la ficha; Wikipedia ya los trae). null si no hay datos. */
+  async function detailsOf(c, http) {
+    if (c.kind === 'wiki') return c.m;
+    if (c.kind === 'steam') { try { const r = await http(steamDetailsUrl(c.id)); if (r.status !== 200) return null; const m = parseSteam(JSON.parse(r.text), c.id); if (m) m.lg = uiLang(); return m; } catch { return null; } }
+    return null;
+  }
+
+  root.RGMeta = { genresIn, sim, plain, trim, yearIn, steamSearchUrl, steamDetailsUrl, pickSteam, parseSteam, wikiUrl, imgsUrl, infoUrl, candidates, choose, fetchImages, sgdbLookup, sgdbById, sgdbYear, yearBonus, KeyError, searchAll, detailsOf, wikiSearchUrl, pickWiki, parseWiki, lookup, LimitError, GENRES };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RGMeta;
 })(typeof window !== 'undefined' ? window : globalThis);

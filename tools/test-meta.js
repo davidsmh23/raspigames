@@ -80,7 +80,22 @@ ok(sm.hero.includes('library_hero.jpg') && sm.logo.includes('/logo.png') && sm.h
     '/games/steam/1145360': { id: 5 } };
   const sgGet = async p => { sgCalls.push(p); return p in sgData ? { status: 200, text: JSON.stringify({ success: true, data: sgData[p] }) } : { status: 404, text: '{}' }; };
   const sg1 = await M.sgdbLookup('Mario Kart 7', '', sgGet);
-  ok(sg1 && sg1.id === 5 && sg1.nl.endsWith('/nl.png') && sg1.poster.endsWith('/p.png') && sg1.logo.endsWith('/w.png'), 'sgdbLookup: elige el juego correcto (no Mario Kart 8), el póster sin título y el logo blanco');
+  ok(sg1 && sg1.id === 5 && sg1.nl.endsWith('/nl.png') && sg1.poster.endsWith('/p.png') && sg1.logo.endsWith('/o.png'), 'sgdbLookup: elige el juego correcto (no Mario Kart 8), el póster sin título y el logo OFICIAL (en color; el blanco salía primero blanco y luego en color)');
+  // mismo nombre, distinto juego: el año decide (Battlefront de 2004 para PS2 frente al de 2015)
+  const bfGet = async p => p.startsWith('/search/') ? { status: 200, text: JSON.stringify({ success: true, data: [{ id: 15, name: 'Star Wars Battlefront', release_date: 1447200000 }, { id: 4, name: 'Star Wars: Battlefront', release_date: 1095811200 }] }) }
+    : p.startsWith('/grids/game/4') ? { status: 200, text: JSON.stringify({ success: true, data: [{ url: 'https://cdn2.steamgriddb.com/grid/bf04.png' }] }) } : { status: 200, text: JSON.stringify({ success: true, data: [] }) };
+  ok((await M.sgdbLookup('Star Wars Battlefront', '', bfGet, 2004)).id === 4, 'sgdbLookup: con el año de los datos elige el Battlefront de 2004, no el de 2015');
+  const bfl = await M.sgdbById(4, bfGet, true);
+  ok(bfl.posters.length === 1 && bfl.posters[0].u.endsWith('bf04.png') && Array.isArray(bfl.logos), 'sgdbById(lists): listas de pósteres y logos para elegir a mano');
+  // Wikipedia: gana la página MÁS parecida, no la primera que pase el corte
+  const bfw = { query: { pages: { 1: { index: 1, title: 'Star Wars Battlefront: Renegade Squadron', description: 'videojuego de 2007', extract: 'Star Wars Battlefront: Renegade Squadron es un videojuego de disparos.' }, 2: { index: 2, title: 'Star Wars: Battlefront (videojuego de 2004)', description: 'videojuego de 2004', extract: 'Star Wars: Battlefront es un videojuego de disparos desarrollado por Pandemic Studios.' } } } };
+  ok(M.pickWiki(bfw, 'Star Wars Battlefront', 'es').year === 2004, 'pickWiki: «Star Wars Battlefront» → el de 2004 y no «Renegade Squadron»');
+  // búsqueda a mano: candidatos de Wikipedia (es+en), Steam y SteamGridDB, cada fuente por su cuenta
+  const sres = await M.searchAll('Star Wars Battlefront', async u => /storesearch/.test(u) ? { status: 200, text: JSON.stringify({ items: [{ id: 1237950, name: 'STAR WARS™ Battlefront™ II', type: 'app', tiny_image: 'https://x/t.jpg' }] }) }
+    : /es\.wikipedia/.test(u) ? { status: 200, text: JSON.stringify(bfw) } : { status: 0, text: '' }, bfGet);
+  ok(sres.some(c => c.kind === 'wiki' && c.year === 2004 && c.m && c.m.wl === 'es') && sres.some(c => c.kind === 'steam' && c.id === 1237950) && sres.some(c => c.kind === 'sgdb' && c.id === 4 && c.year === 2004), 'searchAll: Wikipedia + Steam + SteamGridDB (la inglesa sin red no rompe nada)');
+  ok(await M.detailsOf(sres.find(c => c.kind === 'wiki'), async () => ({ status: 0 })) === sres.find(c => c.kind === 'wiki').m, 'detailsOf(wiki): los datos ya venían en la búsqueda');
+  ok((await M.searchAll('', async () => ({ status: 200, text: '{}' }))).length === 0, 'searchAll: sin texto, nada');
   sgCalls.length = 0; const sg2 = await M.sgdbLookup('Hades', '1145360', sgGet);
   ok(sg2 && sg2.id === 5 && sgCalls[0] === '/games/steam/1145360' && !sgCalls.some(c => c.includes('autocomplete')), 'con el ID de Steam no hace falta buscar por nombre');
   ok(await M.sgdbLookup('Juego Inexistente Xyz', '', sgGet) === null, 'un juego que no está → null');

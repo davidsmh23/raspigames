@@ -300,6 +300,26 @@
     ok(META.zw.needImg === 1 && META.zw.wl === 'es' && META.zw.wt === 'Super Mario Odyssey' && META.zw.v === 1, 'Wikipedia: queda marcado con su idioma y título para pedir las imágenes en lote');
     delete META.zs; delete META.zw;
 
+    // --- editar datos (ficha → ⋯ → Editar datos): buscar otro juego, usar sus datos y su nombre, portada a mano y restablecer
+    const ek = LIB.get('hades') ? 'hades' : [...LIB.keys()][0];
+    await nav('#/game/' + encodeURIComponent(ek)); await wait(300);
+    $('[data-a="more2"]', topPage().el).click(); await wait(250);
+    ok(!!document.querySelector('.sheet [data-a="edit"], [data-a="edit"]'), 'ficha → Más: tiene «Editar datos»');
+    closeSheet(); await wait(350);
+    await nav('#/edit/' + encodeURIComponent(ek)); await wait(300);
+    const ep = topPage().el;
+    ok(/Editar datos/.test(ep.textContent) && $('#ed-q', ep).value === LIB.get(ek).name, 'Editar datos: parte del nombre actual en el buscador');
+    $('#ed-q', ep).value = 'Celeste'; $('#ed-f', ep).dispatchEvent(new Event('submit', { cancelable: true })); await wait(900);
+    const r0 = $('.ed-r', ep); ok(!!r0 && ED.res.some(r => r.kind === 'steam' && /Celeste/.test(r.name)), 'Editar datos: resultados de la búsqueda (Steam)');
+    r0.click(); await wait(250); const dn = document.querySelector('[data-a="dn"]'); ok(!!dn, 'al elegir un resultado se puede usar también su nombre'); dn.click(); await wait(1200);
+    ok(LIB.get(ek).name === 'Celeste' && META[ek].pin === 1 && /504230/.test(META[ek].url) && !wantMeta(LIB.get(ek)), 'datos de «Celeste» fijados (la búsqueda automática ya no los cambia) y nombre cambiado: ' + LIB.get(ek).name);
+    const pk = [...ep.querySelectorAll('.ed-pk')].pop(); pk.click(); await wait(100);
+    ok(EDIT[ek] && EDIT[ek].poster && coverSrc(LIB.get(ek)).u === EDIT[ek].poster.u, 'portada elegida a mano: la usan las tarjetas');
+    [...ep.querySelectorAll('.ed-lg')].find(b => b.dataset.a === 'lg:none').click(); await wait(50);
+    ok(logoOf(LIB.get(ek)) === null, '«Sin logo»: la ficha enseña el nombre en grande');
+    const resetDone = confirmDialog; confirmDialog = async () => true; ep.querySelector('[data-a="reset"]').click(); await wait(400); confirmDialog = resetDone;
+    ok(!EDIT[ek] && !(META[ek] && META[ek].pin) && LIB.get(ek).name !== 'Celeste', 'Restablecer: se quitan los cambios y vuelve el nombre del equipo');
+
     // --- ajustes: sin «Actualizar datos» (se hace solo)
     await nav('#/settings'); await wait(300);
     ok(!/Actualizar datos/.test(topPage().el.textContent), 'Ajustes ya no tiene el botón de actualizar datos de los juegos');

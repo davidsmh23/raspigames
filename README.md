@@ -25,6 +25,8 @@ Local: `./gradlew :app:assembleNonRootHomeRelease` · `./gradlew :app:bundleNonR
 - **Colecciones**: **automáticas por consola** (deducidas del título; el catálogo de Wolf ya añade `· Switch`, `· PS2`…; sin marca → «PC»;
   Minecraft y apps por palabras clave) **con el logo oficial de su consola sobre el color de su marca**; **propias** (crear, renombrar, borrar, elegir juegos),
   favoritos, ocultar juegos y corregir la consola a mano (la sincronización nunca lo pisa).
+- **Editar datos** (ficha → ⋯): parte de lo que hay y busca otros títulos en Wikipedia (es/en), Steam y SteamGridDB; al elegir uno sus datos quedan
+  fijados. Portada y logo a elegir, y nombre, año, géneros y consola a mano; «Restablecer» vuelve a lo automático (`vEdit` en game.js, `searchAll` en meta.js).
 - **Ficha de cada juego**: toma los **colores de su portada**, con descripción, año, géneros, desarrollador, valoración y capturas.
   Los datos salen de **Steam** (PC) y **Wikipedia** (consolas) sin claves: solo se envía el título (`meta.js`, con pausas por el límite de peticiones).
 - **Streaming**: el motor de Moonlight sin tocar (HEVC/H.264/AV1, HDR, mandos, PiP…). Sus ajustes se editan en **Ajustes → Streaming**

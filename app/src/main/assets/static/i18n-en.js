@@ -127,9 +127,22 @@ window.RG_EN = {
   'Carreras': 'Racing', 'Lucha': 'Fighting', 'Deportes': 'Sports', 'Estrategia': 'Strategy', 'Puzle': 'Puzzle', 'Simulación ': 'Simulation', 'Terror': 'Horror', 'Disparos': 'Shooter', 'Indie': 'Indie', 'Música': 'Music', 'Arcade': 'Arcade', 'Infantil': 'Kids',
   'RaspiGames es gratis y sin anuncios, hecha por una persona. Si te gusta, en Ajustes → Apoyar puedes dejar una propina.': 'RaspiGames is free and ad-free, made by one person. If you like it, you can leave a tip in Settings → Support.',
   'Buenos días': 'Good morning', 'Buenas tardes': 'Good afternoon', 'Buenas noches': 'Good evening', 'Se cerrará en': 'Closing in', 'sin guardar.': 'unsaved.', 'para jugar.': 'to play.',
+  // ---- editar datos de un juego
+  'Editar datos': 'Edit details', 'nombre, portada, género…': 'name, cover, genre…', 'Buscar otro juego': 'Search for another game', 'Nombre del juego': 'Game name',
+  'Portada': 'Cover', 'Logo': 'Logo', 'Sin logo': 'No logo', 'Nombre': 'Name', 'Restablecer datos automáticos': 'Restore automatic details', 'Sin datos todavía': 'No details yet',
+  'Con una clave de SteamGridDB (Ajustes → Biblioteca) hay muchas más portadas y logos para elegir': 'With a SteamGridDB key (Settings → Library) there are many more covers and logos to choose from',
+  'Sin resultados. Prueba con otro nombre (en inglés suele haber más)': 'No results. Try another name (English usually finds more)', 'Solo imágenes · SteamGridDB': 'Images only · SteamGridDB',
+  'Usar sus datos': 'Use its details', 'Usar sus datos y su nombre': 'Use its details and name', 'Cargando imágenes…': 'Loading images…', 'SteamGridDB no tiene imágenes de ese juego': 'SteamGridDB has no images for that game',
+  'Imágenes actualizadas': 'Images updated', 'Cargando datos…': 'Loading details…', 'No se pudieron cargar los datos de ese resultado': "Couldn't load that result's details", 'Datos actualizados': 'Details updated',
+  'Cómo se llama en la app. Para volver al del equipo, déjalo vacío': 'How it is called in the app. Leave it empty to go back to the one from your PC', 'Año de lanzamiento. Vacío = el de los datos': 'Release year. Empty = the one from the details',
+  'Escribe un año entre 1970 y 2040': 'Type a year between 1970 and 2040', 'Restablecer datos': 'Restore details', 'Restablecer': 'Restore', 'Datos restablecidos': 'Details restored', 'Los de los datos': 'The ones from the details',
+  'Como mucho 4 géneros': 'At most 4 genres', 'Buscando': 'Searching',
+  'Se borran tus cambios (nombre, portada, logo, año, género y el juego elegido) y se vuelven a buscar solos': 'Your changes (name, cover, logo, year, genre and the chosen game) are removed and the details are looked up again automatically',
 };
 /** Frases con números o nombres propios: [expresión regular, plantilla con $1…, opcional: función que traduce cada grupo]. */
 window.RG_RULES = [
+  [/^Datos de (.+) · elegidos por ti$/, 'Data from $1 · chosen by you'],
+  [/^Género de «(.+)»$/, 'Genre of "$1"'],
   [/^([\d.,]+) juegos?$/, (m) => `${m[1]} ${m[1] === '1' ? 'game' : 'games'}`],
   [/^([\d.,]+) equipos?$/, (m) => `${m[1]} ${m[1] === '1' ? 'PC' : 'PCs'}`],
   [/^([\d.,]+) en línea$/, '$1 online'],

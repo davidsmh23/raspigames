@@ -235,7 +235,17 @@ let LIB = new Map();                    // clave → juego (unión de todos los 
 let gotHostsEvent = false;
 for (const h of store.get('hosts', [])) if (h && h.uuid) HOSTS.set(h.uuid, { ...h, state: 'unknown', running: 0, apps: 0, cached: true });
 
-const rebuild = () => { LIB = L.buildLibrary(APPS, USER.ov); trackFirstSeen(); scheduleMeta(); };
+/** Datos corregidos a mano por el usuario (ficha → ⋯ → Editar datos): {clave: {name, year, genres, poster:{u,nl}, logo:'url'|'none'}}. La sincronización nunca los pisa. */
+let EDIT = store.get('edit', {}) || {};
+const editOf = g => (g && EDIT[g.key]) || null;
+function setEdit(key, patch) {
+  const e = { ...(EDIT[key] || {}), ...patch };
+  for (const k of Object.keys(e)) if (e[k] == null || e[k] === '' || (Array.isArray(e[k]) && !e[k].length)) delete e[k];
+  if (Object.keys(e).length) EDIT[key] = e; else delete EDIT[key];
+  store.set('edit', EDIT);
+}
+const applyEdits = () => { for (const k in EDIT) { const g = LIB.get(k); if (g && EDIT[k].name) { g.auto0 = g.auto0 || g.name; g.name = EDIT[k].name; } } };
+const rebuild = () => { LIB = L.buildLibrary(APPS, USER.ov); applyEdits(); trackFirstSeen(); scheduleMeta(); };
 const games = () => L.visibleGames(LIB, USER);
 const cols = () => L.collections(LIB, USER);
 const hostName = h => h?.name || h?.addr || h?.manual || 'Equipo';
@@ -325,7 +335,12 @@ function onLaunch(d) { if (!d.ok) toast(errText(d.msg), 'alert'); }
  * con pausas (Wikipedia limita las peticiones), y se guardan en el móvil. Lo que llega alimenta las secciones del Inicio y la ficha de cada juego. */
 let META = store.get('meta', {});
 const META_OK_DAYS = 60, META_NONE_DAYS = 14;
-const metaOf = g => { const m = g && META[g.key]; return m && !m.none ? m : null; };
+/** Datos de un juego: los encontrados (META) con lo que el usuario haya corregido a mano encima (año, géneros). */
+const metaOf = g => {
+  const m0 = g && META[g.key], m = m0 && !m0.none ? m0 : null, e = editOf(g);
+  if (!e || (!e.year && !e.genres)) return m;
+  return { ...(m || { src: '', desc: '', shots: [], genres: [] }), ...(e.year ? { year: e.year } : {}), ...(e.genres ? { genres: e.genres } : {}) };
+};
 let metaSaveT = 0;
 function saveMeta() { clearTimeout(metaSaveT); metaSaveT = setTimeout(() => store.set('meta', META), 800); }
 let rmT = 0;
@@ -354,23 +369,37 @@ const sgdbGet = path => nativeGet(path, 'sgdb');
 const hasSgdbKey = () => { try { return !!NATIVE?.hasSgdbKey?.(); } catch { return false; } };
 /** Logo del título de un juego → {src, ck}: el oficial de Steam; si no, el de SteamGridDB; si no, el de Wikipedia/Commons (ck = hay que comprobar si es oscuro). */
 function logoOf(g) {
-  const m = metaOf(g), a = artOf(g);
-  if (m && m.src === 'Steam' && m.logo) return { src: m.logo, ck: false };
-  if (a && a.logo) return { src: a.logo, ck: true };
-  if (m && m.logo) return { src: m.logo, ck: !!m.logoCk };
-  return null;
+  const m = metaOf(g), a = artOf(g), e = editOf(g);
+  const r = e && e.logo === 'none' ? null : e && e.logo ? { src: e.logo, ck: true }
+    : m && m.src === 'Steam' && m.logo ? { src: m.logo, ck: false }
+    : a && a.logo ? { src: a.logo, ck: true }
+    : m && m.logo ? { src: m.logo, ck: !!m.logoCk } : null;
+  if (r && r.ck && r.src in LOGO_INV) { r.inv = LOGO_INV[r.src]; r.ck = false; }   // ya comprobado: se pinta directamente bien (sin cambiar de color al cargar)
+  return r;
 }
+/** <img> del logo de un juego (Inicio y ficha). Si hay que comprobar si es oscuro, no se enseña hasta saberlo (antes salía blanco y luego en color). */
+const logoImg = (lg, alt, d) => lg ? `<img class="m-logo e-in${lg.inv ? ' inv' : ''}" style="--d:${d}" src="${esc(lg.src)}"${lg.ck ? ' data-ck="1"' : ''} alt="${esc(alt)}">` : '';
+/** Logo → ¿hay que pasarlo a blanco? Solo los NEGROS o grises oscuros (sobre la portada oscura no se verían); un logo en color (rojo, azul…) se deja como es. */
+let LOGO_INV = store.get('logoInv', {}) || {};
 function logoCheck(img) {
+  const src = img.src, done = inv => {
+    LOGO_INV[src] = inv; const k = Object.keys(LOGO_INV); if (k.length > 400) delete LOGO_INV[k[0]]; store.set('logoInv', LOGO_INV);
+    img.classList.toggle('inv', !!inv); img.classList.add('ok');
+  };
   const im = new Image(); im.crossOrigin = 'anonymous';
   im.onload = () => {
     try {
-      const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 40, 40);
-      const d = x.getImageData(0, 0, 40, 40).data; let sum = 0, n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 100) { sum += (d[i] * .2126 + d[i + 1] * .7152 + d[i + 2] * .0722) / 255; n++; }
-      if (n > 20 && sum / n < .5) img.classList.add('inv');
-    } catch { /* sin permiso para leer la imagen: se deja como está */ }
+      const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 48, 48);
+      const d = x.getImageData(0, 0, 48, 48).data; let lum = 0, sat = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 100) {
+        const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        lum += r * .2126 + g * .7152 + b * .0722; sat += mx - mn; n++;
+      }
+      done(n > 20 && lum / n < .3 && sat / n < .18 ? 1 : 0);
+    } catch { img.classList.add('ok'); /* sin permiso para leer la imagen: se deja como está */ }
   };
-  im.src = img.src;
+  im.onerror = () => img.classList.add('ok');
+  im.src = src;
 }
 const HOST_LAST = {};
 let WIKI_GAP = 350;   // ms entre peticiones a Wikipedia; sube solo si responde 429
@@ -386,7 +415,8 @@ async function politeGet(url) {
 }
 const ENR = { queue: [], on: false, pausedUntil: 0 };
 const META_VER = 3;   // 3 = póster vertical de Steam; captura y logo de Wikipedia (es+en) (los datos antiguos se mejoran solos: upgradeMeta + imgPass)
-const wantMeta = g => { const m = META[g.key]; if (!m) return true; if (!m.none && m.src && (m.lg || 'es') !== LANG && m.lgTried !== LANG) return true;   // otro idioma de la app: se vuelven a pedir los textos (una vez)
+const wantMeta = g => { const m = META[g.key]; if (!m) return true; if (m.pin) return false;   // elegido a mano: no se vuelve a buscar
+  if (!m.none && m.src && (m.lg || 'es') !== LANG && m.lgTried !== LANG) return true;   // otro idioma de la app: se vuelven a pedir los textos (una vez)
   const age = (Date.now() - (m.t || 0)) / 864e5; return m.none ? age > META_NONE_DAYS : age > META_OK_DAYS; };
 /** Mejora los datos de versiones anteriores SIN red: los de Steam sacan su póster del propio ID; los de Wikipedia se marcan para pedir sus imágenes en lotes (imgPass). */
 function upgradeMeta() {
@@ -413,7 +443,8 @@ async function artPass() {
   if (artBusy || !NATIVE?.sgdb || !hasSgdbKey() || store.get('sgdbBad', 0)) return;
   const now = Date.now();
   const hot = new Set(typeof L.recentGames === 'function' ? L.recentGames(LIB, USER, 12).map(g => g.key) : []);
-  const todo = games().filter(g => playable(g)).filter(g => { const a = ART[g.key]; if (!a) return true; const age = (now - (a.t || 0)) / 864e5; return a.none ? age > ART_NONE_DAYS : age > ART_OK_DAYS; })
+  const todo = games().filter(g => playable(g)).filter(g => { const a = ART[g.key]; if (!a) return true; if (a.pin) return false; if (!a.none && (a.v || 1) < 2) return true;   // v2: logo oficial en color (antes, el blanco)
+      const age = (now - (a.t || 0)) / 864e5; return a.none ? age > ART_NONE_DAYS : age > ART_OK_DAYS; })
     .sort((a, b) => hot.has(b.key) - hot.has(a.key));
   if (!todo.length) return;   // nada nuevo: ni peticiones ni repintado
   artBusy = true;
@@ -424,7 +455,7 @@ async function artPass() {
         const g = todo.shift(), m = META[g.key], steam = m && m.src === 'Steam' ? (String(m.url).match(/\/app\/(\d+)/) || [])[1] : '';
         await sleep(window.__RG_FAST ? 5 : 150);
         try {
-          const a = await RGMeta.sgdbLookup(g.name, steam, sgdbGet);
+          const a = await RGMeta.sgdbLookup(g.name, steam, sgdbGet, metaOf(g)?.year || 0);
           ART[g.key] = a ? { ...a, t: Date.now() } : { none: 1, t: Date.now() };
           if (a) got++;
         } catch (e) {
@@ -535,7 +566,7 @@ const topPage = (t = curTab) => STACKS[t][STACKS[t].length - 1];
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const settle = (p, ms) => Promise.race([p, sleep(ms)]);
 const queueNav = fn => (busy = busy.then(fn).catch(e => console.error(e)));
-const NO_DOCK = /^#\/(pick|settings|streaming|widgets)\b/;   // el dock se esconde en Ajustes y sus páginas, como en RaspiMovie
+const NO_DOCK = /^#\/(pick|edit|settings|streaming|widgets)\b/;   // el dock se esconde en Ajustes y sus páginas, como en RaspiMovie
 function syncNoDock(h = topPage()?.hash || location.hash) { document.body.classList.toggle('no-dock', NO_DOCK.test(h || '')); }
 
 function renderNav() {
@@ -619,7 +650,7 @@ function makePage(hash, tab) {
   STACK_EL.appendChild(el);
   return pg;
 }
-const VIEWS = () => ({ home: vHome, collections: vCollections, collection: vCollection, pick: vPick, hosts: vHosts, host: vHost, game: vGame, search: vSearch, settings: vSettings, streaming: vStreaming, widgets: vWidgets, genre: vGenre, decade: vDecade, list: vList });
+const VIEWS = () => ({ home: vHome, collections: vCollections, collection: vCollection, pick: vPick, hosts: vHosts, host: vHost, game: vGame, edit: vEdit, search: vSearch, settings: vSettings, streaming: vStreaming, widgets: vWidgets, genre: vGenre, decade: vDecade, list: vList });
 async function renderPage(pg) {
   const [, sec = 'home', a, b] = pg.hash.split('/');
   pg._actions = {}; pg.refresh = null; pg.stale = false;
@@ -778,7 +809,8 @@ function bestSource(g) {
     plain = una sola imagen que rellena su hueco (miniaturas, portada del Inicio…). */
 /** Imagen de portada de un juego: el póster VERTICAL oficial de Steam si lo hay (con la carátula del equipo como respaldo si no carga) o, si no, la carátula del equipo. */
 function coverSrc(g) {
-  const b = bestSource(g), host = b ? `/__cover/${enc(b.s.uuid)}/${b.s.id}` : '', m = metaOf(g), a = artOf(g), poster = (m && m.poster) || (a && (a.poster || a.nl)) || '';
+  const b = bestSource(g), host = b ? `/__cover/${enc(b.s.uuid)}/${b.s.id}` : '', m = metaOf(g), a = artOf(g), e = editOf(g);
+  const poster = (e && e.poster && e.poster.u) || (m && m.poster) || (a && (a.poster || a.nl)) || '';
   const u = poster || host;
   return { u, alt: poster && host ? ` data-alt="${host}"` : '' };
 }
@@ -796,7 +828,9 @@ function heroMedia(g) {
   if (land) html = `<img class="hb" src="${esc(land)}" alt="" decoding="async"><img class="hf land" src="${esc(land)}"${m.hero && m.hero2 && m.hero2 !== m.hero ? ` data-alt="${esc(m.hero2)}"` : ''} alt="" decoding="async">`;
   else html = heroCover(g);
   // póster vertical SIN título (SteamGridDB): el logo/título del juego va encima. Si no, el de Steam (ya lleva el título: al cargar se quita el duplicado).
-  if (a && a.nl) html += `<img class="hp nl" src="${esc(a.nl)}" alt="" decoding="async">`;
+  const ep = editOf(g)?.poster;
+  if (ep && ep.u) html += `<img class="hp${ep.nl ? ' nl' : ''}" src="${esc(ep.u)}" alt="" decoding="async">`;   // la portada elegida a mano
+  else if (a && a.nl) html += `<img class="hp nl" src="${esc(a.nl)}" alt="" decoding="async">`;
   else if (m && m.poster) html += `<img class="hp" src="${esc(m.poster.replace('library_600x900', 'library_600x900_2x'))}" data-alt="${esc(m.poster)}" alt="" decoding="async">`;
   return { html, cls: land ? '' : ' nocap' };
 }
@@ -998,7 +1032,7 @@ function wire() {
     if (t.dataset.alt && !t.dataset.tried) { t.dataset.tried = '1'; t.src = t.dataset.alt; return; }   // imagen alternativa (p. ej. captura si no hay portada panorámica)
     t.classList.add('bad');
   }, true);
-  document.addEventListener('load', e => { const t = e.target; if (t && t.classList && t.classList.contains('m-logo')) { t.classList.add('ok'); if (t.dataset.ck) logoCheck(t); } else if (t && t.classList && t.classList.contains('hp')) { t.classList.add('ok'); if (!t.classList.contains('nl')) t.closest('.m-hero')?.classList.add('poster'); } }, true);   // el logo del juego sustituye al título; el póster ya lleva el suyo
+  document.addEventListener('load', e => { const t = e.target; if (t && t.classList && t.classList.contains('m-logo')) { if (t.dataset.ck) logoCheck(t); else t.classList.add('ok'); } else if (t && t.classList && t.classList.contains('hp')) { t.classList.add('ok'); if (!t.classList.contains('nl')) t.closest('.m-hero')?.classList.add('poster'); } }, true);   // el logo del juego sustituye al título; el póster ya lleva el suyo
   window.__openLink = h => { try { if (typeof h === 'string' && h.startsWith('#/') && h.length < 400) go(h); } catch { /* */ } };   // los widgets abren una ficha por aquí
   document.addEventListener('touchstart', () => {}, { passive: true });
   document.addEventListener('dragstart', e => e.preventDefault());
