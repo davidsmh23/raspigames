@@ -93,6 +93,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           gh release create "$GITHUB_REF_NAME" RaspiGames.apk RaspiGames-play.aab --title "RaspiGames ${GITHUB_REF_NAME#raspigames-v}" \
-            --notes "RaspiGames.apk = APK firmada con la clave propia de la app (es.davidsmh.raspigames) · RaspiGames-play.aab = paquete (AAB) para Google Play, con la misma firma (sin actualizador propio)." --latest=false \
+            --notes "RaspiGames.apk = APK de casa firmada con la clave propia de la app (es.davidsmh.raspigames.home, convive con la de Play) · RaspiGames-play.aab = paquete (AAB) para Google Play, con la misma firma (sin actualizador propio)." --latest=false \
             || gh release upload "$GITHUB_REF_NAME" RaspiGames.apk RaspiGames-play.aab --clobber
         env: { GH_TOKEN: '${{ github.token }}' }

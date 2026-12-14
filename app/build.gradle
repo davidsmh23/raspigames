@@ -150,8 +150,8 @@ android {
             buildConfigField "boolean", "ROOT_BUILD", "false"
         }
 
-        // Mismo applicationId en las dos: con la clave de Play App Signing = la clave propia, la de Play y la de casa se pueden instalar una sobre otra.
-        home { dimension "store" }
+        // La de casa con su propio id (es.davidsmh.raspigames.home), como RaspiMovie: se puede tener instalada a la vez que la de Play.
+        home { dimension "store"; applicationIdSuffix ".home" }
         play { dimension "store" }
     }
 

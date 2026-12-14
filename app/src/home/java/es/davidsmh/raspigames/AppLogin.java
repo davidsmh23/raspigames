@@ -42,7 +42,7 @@ final class AppLogin {
         new SecureRandom().nextBytes(r);
         String verifier = b64(r);
         a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("verifier", verifier).apply();
-        Uri url = Uri.parse(base + "/app/handoff?app=raspigames&c=" + b64(sha256(verifier)));
+        Uri url = Uri.parse(base + "/app/handoff?app=raspigames-home&c=" + b64(sha256(verifier)));
         try {
             new CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(a, url);
         } catch (Exception e) {   // sin navegador compatible con Custom Tabs: el navegador normal
