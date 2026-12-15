@@ -138,6 +138,40 @@
   }
   try { HANDLERS.dsk = () => { const pg = topPage(); if (pg && /^#\/settings/.test(pg.hash)) refreshPage(pg); }; } catch { /* */ }
 
+  /* ------------------------------------------------------------ menús: desplegables junto al botón que los abre
+   La web abre las hojas (openSheet) igual en el móvil y aquí; en PC, si se abren con un botón pequeño (engranaje, «⋯», «Más»),
+   se colocan pegadas a ese botón en vez de en mitad de la pantalla. Avisos y confirmaciones (sin botón pequeño) siguen centrados. */
+  let trigger = null, triggerAt = 0;
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button, a, [data-a], [data-account]');
+    if (b && !b.closest('#sheet-wrap')) { trigger = b; triggerAt = performance.now(); }
+  }, true);
+  const wrap = document.getElementById('sheet-wrap'), sheetEl = document.getElementById('sheet');
+  function placeSheet() {
+    if (!wrap || wrap.hidden || !sheetEl) return;
+    const t = trigger, fresh = t && t.isConnected && performance.now() - triggerAt < 800;
+    const r = fresh ? t.getBoundingClientRect() : null;
+    if (!r || r.width > 170 || r.height > 70 || innerWidth < 960) { sheetEl.classList.remove('dsk-anchor'); return; }
+    const W = 320, gap = 8, vh = innerHeight;
+    const right = r.left + r.width / 2 > innerWidth / 2;   // botón a la derecha: el menú se alinea por la derecha
+    const x = Math.max(12, Math.min(innerWidth - W - 12, right ? r.right - W : r.left));
+    const below = vh - r.bottom > Math.min(420, r.top);   // abajo si cabe (o si hay más sitio abajo que arriba)
+    const y = below ? r.bottom + gap : null;
+    sheetEl.style.setProperty('--ax', x + 'px');
+    sheetEl.style.setProperty('--aox', right ? 'right' : 'left');
+    sheetEl.style.setProperty('--aoy', below ? 'top' : 'bottom');
+    if (below) { sheetEl.style.setProperty('--ay', y + 'px'); sheetEl.style.setProperty('--amh', (vh - y - 16) + 'px'); }
+    else {
+      sheetEl.style.setProperty('--amh', (r.top - gap - 16) + 'px');
+      sheetEl.classList.add('dsk-anchor');
+      const h = Math.min(sheetEl.scrollHeight, r.top - gap - 16);
+      sheetEl.style.setProperty('--ay', (r.top - gap - h) + 'px');
+    }
+    sheetEl.classList.add('dsk-anchor');
+  }
+  if (wrap) new MutationObserver(() => { if (!wrap.hidden) placeSheet(); }).observe(wrap, { attributes: true, attributeFilter: ['hidden'] });
+  if (sheetEl) new MutationObserver(() => { if (wrap && !wrap.hidden && !wrap.classList.contains('closing')) placeSheet(); }).observe(sheetEl, { childList: true });
+
   /* ------------------------------------------------------------ atrás: botón del ratón, Alt+←, Retroceso */
   const back = () => { if (typeof overlays !== 'undefined' && overlays.length) return history.back(); if (history.length > 1) history.back(); };
   window.addEventListener('mouseup', e => { if (e.button === 3) { e.preventDefault(); back(); } });

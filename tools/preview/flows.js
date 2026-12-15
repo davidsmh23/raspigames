@@ -188,7 +188,7 @@
     ok(endBtn.classList.contains('armed') && sent.filter(x => x[0] === 'quit').length === nq, 'terminar, 1.ª pulsación: se arma (no cierra todavía)');
     endBtn.click(); await wait(80);
     ok(sent.filter(x => x[0] === 'quit').length === nq + 1 && last()[0] === 'quit', 'terminar, 2.ª pulsación: cierra el juego');
-    for (const h of ['#/collections', '#/hosts', '#/settings']) { await nav(h); await wait(700); const cs = getComputedStyle(mini); ok(!mini.hidden && cs.opacity !== '0' && cs.pointerEvents !== 'none', 'la cápsula está también en ' + h + (mini.hidden ? ' [oculta]' : ' [' + cs.opacity + ' ' + cs.pointerEvents + ' ' + document.body.className + ' ' + $('#dock').className + ']')); }
+    for (const h of ['#/collections', '#/hosts', '#/settings']) { await nav(h); await wait(700); const cs = getComputedStyle(mini); ok(!mini.hidden && getComputedStyle($('#dock')).opacity !== '0' && cs.visibility !== 'hidden' && cs.pointerEvents !== 'none', 'la cápsula está también en ' + h + (mini.hidden ? ' [oculta]' : ' [' + cs.opacity + ' ' + cs.pointerEvents + ' ' + document.body.className + ' ' + $('#dock').className + ']')); }
     await nav('#/home'); await wait(300);
     mini.querySelector('.mini-text').click(); await wait(600);
     ok(/^#\/game\//.test(topPage().hash), 'tocar la cápsula abre la ficha del juego');

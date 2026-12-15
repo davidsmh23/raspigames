@@ -31,6 +31,23 @@ function parseAddress(raw) {
   return { host: s, port };
 }
 
+/** Error del emparejamiento → código o texto para la web (dice en qué paso falló, para poder diagnosticarlo). */
+function pairError(e) {
+  if (e.code === 'ENOTFOUND') return 'unknownhost';
+  const hung = e.code === 'ECONNRESET' || /socket hang up/i.test(e.message || '');
+  const step = e.step || '';
+  if (e instanceof HostError) {
+    if (e.code === 404) return '404';
+    if (e.code === 408) return 'error:El emparejamiento caducó (Sunshine espera el PIN 5 minutos). Pulsa Emparejar otra vez y escribe el PIN en cuanto salga.';
+    if (e.code === 409) return 'error:Ya hay un emparejamiento a medias con este equipo. Cancélalo en la página PIN de Sunshine (o espera 5 minutos) y vuelve a intentarlo.';
+    if (e.code === 503) return 'error:El equipo tiene demasiados emparejamientos pendientes. Cancélalos en la página PIN de Sunshine.';
+    if (e.code === -1) return `error:El equipo dejó de responder${step ? ' (paso ' + step + ')' : ''}.`;
+  }
+  if (hung && step === 'getservercert') return 'error:El equipo cerró la conexión mientras esperaba el PIN (Sunshine solo espera unos minutos o se canceló desde su página). Vuelve a pulsar Emparejar y escribe el PIN en cuanto salga.';
+  if (hung) return `error:El equipo cortó la conexión en el paso «${step || '?'}» del emparejamiento. Vuelve a intentarlo; si se repite, dime este paso.`;
+  return 'error:' + (e.message || e);
+}
+
 class Hosts {
   /** dir = carpeta de datos; identity = {certPem,keyPem,uniqueId}; emit(tipo, objeto) */
   constructor(dir, identity, emit) {
@@ -199,9 +216,8 @@ class Hosts {
         if (r.state === 'paired') { ok = true; code = 'ok'; h.srvcert = r.srvcert; h.pair = 'paired'; h.appsAt = 0; this.save(); }
         else code = r.state === 'fail' && h.running ? 'ingame' : r.state;
       }
-    } catch (e) {
-      code = e.code === 'ENOTFOUND' ? 'unknownhost' : e instanceof HostError && e.code === 404 ? '404' : 'error:' + (e.message || e);
-    } finally { this.paused = false; }
+    } catch (e) { code = pairError(e); }
+    finally { this.paused = false; }
     this.result('pair', uuid, ok, code);
     this.poll(h).then(() => this.push()).catch(() => {});
   }

@@ -173,7 +173,9 @@ class NvClient {
       c.setAutoPadding(false);
       return Buffer.concat([c.update(padded), c.final()]);
     };
-    const cmd = (args, timeout = 10000) => this.xml(false, 'pair', `devicename=roth&updateState=1&${args}`, { timeout, connectTimeout: 5000 });
+    let step = 'getservercert';
+    const tag = e => { if (e && typeof e === 'object' && !e.step) { e.step = step; e.message = `${step}: ${e.message}`; } return e; };
+    const cmd = (args, timeout = 10000) => this.xml(false, 'pair', `devicename=roth&updateState=1&${args}`, { timeout, connectTimeout: 5000 }).catch(e => { throw tag(e); });
     const ok = x => xmlTag(x, 'paired') === '1';
     const unpair = () => this.unpair().catch(() => {});
 
@@ -189,7 +191,7 @@ class NvClient {
     const srvCert = new crypto.X509Certificate(srvcertPem);
 
     const randomChallenge = crypto.randomBytes(16);
-    const r2 = await cmd(`clientchallenge=${aes(true, randomChallenge, aesKey).toString('hex')}`);
+    const r2 = await (step = 'clientchallenge', cmd)(`clientchallenge=${aes(true, randomChallenge, aesKey).toString('hex')}`);
     if (!ok(r2)) { await unpair(); return { state: 'fail' }; }
     const dec = aes(false, Buffer.from(xmlTag(r2, 'challengeresponse'), 'hex'), aesKey);
     const serverResponse = dec.subarray(0, hlen);
@@ -197,7 +199,7 @@ class NvClient {
 
     const clientSecret = crypto.randomBytes(16);
     const respHash = H(serverChallenge, certSignature(this.id.certPem), clientSecret);
-    const r3 = await cmd(`serverchallengeresp=${aes(true, respHash, aesKey).toString('hex')}`);
+    const r3 = await (step = 'serverchallengeresp', cmd)(`serverchallengeresp=${aes(true, respHash, aesKey).toString('hex')}`);
     if (!ok(r3)) { await unpair(); return { state: 'fail' }; }
     const secretResp = Buffer.from(xmlTag(r3, 'pairingsecret'), 'hex');
     const serverSecret = secretResp.subarray(0, 16), serverSig = secretResp.subarray(16);
@@ -206,11 +208,12 @@ class NvClient {
     if (!H(randomChallenge, certSignature(srvCert.raw), serverSecret).equals(serverResponse)) { await unpair(); return { state: 'wrong_pin' }; }
 
     const sig = crypto.sign('sha256', clientSecret, crypto.createPrivateKey(this.id.keyPem));
-    const r4 = await cmd(`clientpairingsecret=${Buffer.concat([clientSecret, sig]).toString('hex')}`);
+    const r4 = await (step = 'clientpairingsecret', cmd)(`clientpairingsecret=${Buffer.concat([clientSecret, sig]).toString('hex')}`);
     if (!ok(r4)) { await unpair(); return { state: 'fail' }; }
 
     this.srvcert = srvcertPem;
-    const r5 = await this.xml(true, 'pair', 'devicename=roth&updateState=1&phrase=pairchallenge', { timeout: 10000 });
+    step = 'pairchallenge';
+    const r5 = await this.xml(true, 'pair', 'devicename=roth&updateState=1&phrase=pairchallenge', { timeout: 10000 }).catch(e => { throw tag(e); });
     if (!ok(r5)) { await unpair(); return { state: 'fail' }; }
     return { state: 'paired', srvcert: srvcertPem };
   }

@@ -173,6 +173,7 @@ html, body, #app { background: var(--bg); }
 
 .chip-row.wrap { flex-wrap: wrap; overflow: visible; }
 .empty .pill { display: inline-flex; width: auto; padding: 0 22px; margin-top: 16px; }
+.empty .pill svg { width: 18px; height: 18px; margin: 0; color: currentColor; stroke-width: 2.4; }   /* el icono grande y gris de .empty no es para el del botón (2026-12-15) */
 .empty p { margin: 6px 0 0; font-size: 15px; line-height: 1.45; }
 .set-note { padding: 8px 20px 4px; font-size: 13px; color: var(--label2); line-height: 1.45; }
 .nav-row .meta { max-width: 52%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
