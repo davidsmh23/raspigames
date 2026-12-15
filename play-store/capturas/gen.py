@@ -34,6 +34,11 @@ h1 em { font-style: normal; background: linear-gradient(95deg, #ff8ab8 5%%, #ff9
 .chip .ic { width: 60px; height: 60px; border-radius: 50%%; display: grid; place-items: center; background: #fff; color: var(--tint); flex: none; }
 .chip .ic svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
 .chip .ic svg.f { fill: currentColor; stroke: none; }
+.mon { z-index: 1; }
+.mon .bz { padding: 14px; border-radius: 26px; background: linear-gradient(160deg, #34313a, #0d0c10 45%%, #222027); box-shadow: inset 0 0 0 2px rgba(255,255,255,.16), 0 60px 120px rgba(0,0,10,.6); }
+.mon .bz img { display: block; width: 100%%; border-radius: 12px; }
+.mon .neck { width: 150px; height: 70px; margin: 0 auto; background: linear-gradient(180deg, #1b1a20, #2c2a31); }
+.mon .foot { width: 360px; height: 22px; margin: 0 auto; border-radius: 14px 14px 8px 8px; background: linear-gradient(180deg, #3a3740, #19181d); box-shadow: 0 20px 40px rgba(0,0,0,.5); }
 .chip small { display: block; font-size: 25px; font-weight: 500; opacity: .85; margin-top: 2px; }
 """ % FONT
 IC = {   # iconos de trazo 24×24
@@ -78,6 +83,10 @@ T = {   # textos: clave → (es, en)
  'e-sub': ('Varios equipos por IP, emparejado con PIN y despertar los apagados.', 'Several computers by IP, PIN pairing and waking the ones that are off.'),
  'e-chip': ('Wake-on-LAN', 'Wake-on-LAN'), 'e-chips': ('despierta el PC apagado', 'wakes a sleeping PC'),
  'e-chip2': ('Streaming a tu medida', 'Streaming your way'), 'e-chip2s': ('resolución, fps, bitrate, HDR', 'resolution, fps, bitrate, HDR'),
+ 'pc-eye': ('Para PC', 'For PC'), 'pc-h': ('También<br><em>en tu PC.</em>', 'Also<br><em>on your PC.</em>'),
+ 'pc-sub': ('Windows y Linux, con la misma interfaz. Gratis en GitHub.', 'Windows and Linux, with the same interface. Free on GitHub.'),
+ 'pc-chip': ('Pantallas grandes', 'Big screens'), 'pc-chips': ('1440p, 4K y ultrapanorámicas', '1440p, 4K and ultrawide'),
+ 'pc-chip2': ('Mando o teclado', 'Controller or keyboard'), 'pc-chip2s': ('el juego, en su ventana', 'the game, in its own window'),
 }
 SB = ('<div class="sb"><b>22:10</b><span><svg viewBox="0 0 20 14"><rect x="0" y="9" width="3.4" height="5" rx="1"/><rect x="5.5" y="6" width="3.4" height="8" rx="1"/><rect x="11" y="3" width="3.4" height="11" rx="1"/><rect x="16.5" y="0" width="3.4" height="14" rx="1"/></svg>'
       '<svg viewBox="0 0 20 14"><path d="M10 13.2 7.6 10.6a3.4 3.4 0 0 1 4.8 0zM4.5 7.7a7.2 7.2 0 0 1 11 0l-1.5 1.6a5 5 0 0 0-8 0zM1.6 4.6a11.4 11.4 0 0 1 16.8 0L16.9 6.2a9.2 9.2 0 0 0-13.8 0z"/></svg>'
@@ -100,6 +109,8 @@ def build(L):
     def duo(a, b):   # dos móviles en abanico
         return phone(a, 110, 880, -8, 600, 1) + phone(b, 390, 790, 6, 600, 2)
     M, O, B, V, C = '#ff3d8a', '#ff8a3d', '#4f8cff', '#8b6cff', '#3fd0ff'
+    def monitor(img, x=40, y=820, w=1000):
+        return f'<div class="abs mon" style="left:{x}px;top:{y}px;width:{w}px"><div class="bz"><img src="../../out/screens-desktop/{L}-{img}.png"></div><div class="neck"></div><div class="foot"></div></div>'
     S = {
      '1-presentacion': ('#07070f', [M, B, O, V], M,
        f'''<div class="abs" style="left:0;right:0;top:150px;text-align:center;z-index:3"><img src="{ICON}" style="width:190px;height:190px;border-radius:46px;box-shadow:0 30px 70px rgba(0,0,30,.55)">
@@ -117,6 +128,9 @@ def build(L):
        head(t('k-eye'), t('k-h'), t('k-sub')) + duo('enjuego-celeste', 'colores') + chip(40, 760, 'palette', t('k-chip'), t('k-chips'), -3)),
      '7-widgets': ('#07080f', [B, O, M, V], B,
        head(t('w-eye'), t('w-h'), t('w-sub')) + duo('widgets', 'widgets-2') + chip(50, 760, 'grid', t('w-chip'), t('w-chips'), -3)),
+     '9-pc': ('#07070f', [B, M, V, O], B,
+       head(t('pc-eye'), t('pc-h'), t('pc-sub')) + monitor('ficha', 40, 830, 1000) + phone('inicio', 690, 1180, 5, 330, 3)
+       + chip(40, 680, 'monitor', t('pc-chip'), t('pc-chips'), -3) + chip(50, 1560, 'controller', t('pc-chip2'), t('pc-chip2s'), -2)),
      '8-equipos': ('#07080f', [C, B, M, V], B,
        head(t('e-eye'), t('e-h'), t('e-sub')) + duo('streaming', 'equipos') + chip(40, 720, 'power', t('e-chip'), t('e-chips'), -3) + chip(500, 640, 'sliders', t('e-chip2'), t('e-chip2s'), 3)),
     }
