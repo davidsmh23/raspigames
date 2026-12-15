@@ -38,6 +38,18 @@ for sub in ('img', 't', 'vid', 'zip'): (D / sub).mkdir(parents=True, exist_ok=Tr
 icon = OUTD / 'graficos/icono-512.png'; shutil.copy(icon, D / 'icono-512.png')
 shutil.copy(PS / 'FICHA.md', D / 'FICHA.txt')
 secs, nav = [], ['<a href="#iconos">Icono elegido</a>']
+# --- novedad (2026-12-15): las dos capturas «También en PC» (es y en), juntas y arriba de la sección Castellano para subirlas a Play
+PC_BLOCK = ''
+_pc = [(OUTD / 'capturas' / '9-pc.png', 'pc-es', 'Castellano · capturas de teléfono'), (OUTD / 'capturas' / 'en' / '9-pc.png', 'pc-en', 'English · phone screenshots')]
+if all(p.is_file() for p, _, _ in _pc):
+    figs = ''
+    for p, n, lab in _pc:
+        shutil.copy(p, D / 'img' / f'{n}.png'); tw, th = thumb(p, D / 't' / f'{n}.jpg', 520)
+        figs += (f'<figure class="v"><a href="img/{n}.png" target="_blank" rel="noopener"><img src="t/{n}.jpg" width="520" height="{round(th * 520 / tw)}" loading="lazy" alt="También en PC"></a>'
+                 f'<figcaption><b>También en PC</b><span>{lab} · 1080×1920 · <a href="img/{n}.png" download="RaspiGames-{n}.png">descargar</a></span></figcaption></figure>')
+    PC_BLOCK = ('<h3>Nuevas: «También en PC» (castellano e inglés)</h3><p class="nota">Captura 9 de cada idioma. También va dentro de su ZIP y al final de las capturas de cada idioma.</p>'
+                f'<div class="grid">{figs}</div>')
+
 for l, L in LANGS.items():
     files = {'icono/icono-512.png': icon}
     feat = OUTD / f'graficos/grafico-destacado-{l}.png'; files[f'grafico-destacado/{feat.name}'] = feat
@@ -72,6 +84,7 @@ for l, L in LANGS.items():
            ('App screens are real captures of the interface with a demo library (fictional computers, Steam artwork of well-known games, drawn retro covers). Native streaming can\'t be captured on the Pi. The screenshots and the video show the real interface in English (the app is available in Spanish and English).')
     secs.append(
         f'<section id="{l}"><h2>{L["titulo"]}</h2><p class="sub">{L["sub"]}</p>'
+        + (PC_BLOCK if l == 'es' else '') +
         f'<div class="btns"><a class="btn main" href="zip/{zname}" download>{"Descargar todo" if l == "es" else "Download everything"} (ZIP, {zmb:.0f} MB)</a>'
         f'<a class="btn" href="FICHA.txt" target="_blank" rel="noopener">{"Textos de la ficha (es y en)" if l == "es" else "Listing texts (es & en)"}</a></div>'
         f'<h3>{"Icono y gráfico destacado" if l == "es" else "Icon & feature graphic"}</h3><div class="row">{icon_fig}{feat_fig}</div><p class="nota">{html.escape(nota)}</p>'
