@@ -15,6 +15,8 @@ const choose = (title, opts, cur, cb) => openSheet(`<div class="sgroup"><div cla
 
 /* ================================================================ cuenta (el botón de arriba a la derecha) */
 const REPO_URL = 'https://github.com/davidsmh23/raspigames';   // el código fuente (GPLv3) es público
+/** La versión para ordenador (Windows y Linux): sus descargas están en las Releases «raspigames-desktop-v…» de GitHub. */
+const PC_URL = 'https://github.com/davidsmh23/raspigames/releases?q=raspigames-desktop&expanded=true';
 /** Idioma de la app: Automático (el del dispositivo), Español o English. Se guarda y se recarga la web para pintarlo todo de nuevo. */
 const LANG_NAMES = { es: 'Español', en: 'English' };
 const langName = () => LANG_PREF === 'auto' ? `${tr('Automático')} · ${LANG_NAMES[LANG_DEVICE]}` : LANG_NAMES[LANG_PREF];
@@ -200,6 +202,7 @@ function vSettings(_a, _b, view) {
     sec(tr('Más de RaspiHub'),
       row('raspihub:es.davidsmh.raspimusic,es.davidsmh.vinilo', 'music', 'RaspiMusic', chev, '', 'Tu música de Jellyfin, con el mismo diseño') +
       row('raspihub:es.davidsmh.raspimovie,es.davidsmh.raspimovie.home', 'film', 'RaspiMovie', chev, '', 'Tus películas y series de Jellyfin') +
+      row('url:' + PC_URL, 'monitor', 'RaspiGames para PC', chev, '', 'Windows y Linux, con la misma interfaz') +
       row('url:https://davidsmh.es', 'globe', 'davidsmh.es', chev, '', 'Mi web: apps, proyectos y más')) +
     sec(tr('Acerca de'),
       (canUpdate() ? row('update', 'info', tr('Buscar actualizaciones'), meta(esc(VER))) : row('version', 'info', tr('Versión'), meta(esc(VER)))) +

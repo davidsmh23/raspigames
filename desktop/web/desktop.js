@@ -108,6 +108,7 @@
       const r = orig.apply(this, arguments);
       try {
         view.querySelector('[data-a="widgets"]')?.remove();
+        view.querySelector('[data-a^="url:https://github.com/davidsmh23/raspigames/releases"]')?.remove();   // «RaspiGames para PC»: ya estás en ella
         const d = info();
         const html = sec(T('Ordenador', 'Computer'),
           row('dsk:zoom', 'screen', T('Tamaño de la interfaz', 'Interface size'), meta(esc(zoomName(d))) + chev, '', T('También con Ctrl + y Ctrl − (Ctrl 0 vuelve a automático)', 'Also Ctrl + and Ctrl − (Ctrl 0 goes back to automatic)')) +
@@ -136,7 +137,104 @@
       return r;
     };
   }
+  /* ------------------------------------------------------------ actualizaciones (main.js mira las Releases de GitHub al abrir y cada 6 h) */
+  const mb = n => n ? ` · ${(n / 1048576).toFixed(0)} MB` : '';
+  try {
+    HANDLERS.dskupdate = d => {
+      if (d.error) return toast(T('No se pudo comprobar: ', 'Could not check: ') + d.error, 'alert', 3200);
+      if (d.none) return toast(T(`Tienes la última versión (${d.version})`, `You have the latest version (${d.version})`), 'check', 2600);
+      const kind = { setup: T('el instalador', 'the installer'), portable: T('el .exe portátil', 'the portable .exe'), appimage: 'la AppImage', targz: 'el .tar.gz' }[d.variant] || '';
+      const how = d.variant === 'setup' ? T('Ábrelo y se instala encima de esta versión.', 'Open it and it installs over this version.')
+        : d.variant === 'portable' ? T('Sustituye tu .exe por el nuevo.', 'Replace your .exe with the new one.')
+        : d.variant === 'appimage' ? T('Sustituye tu AppImage por la nueva (y dale permiso de ejecución).', 'Replace your AppImage with the new one (and make it executable).')
+        : T('Descomprímelo encima de la carpeta actual.', 'Extract it over the current folder.');
+      openSheet(`<div class="sgroup"><div class="s-head"><span class="avatar">${I('bolt')}</span><span class="r-text dsk-upd"><b>${T('Hay una versión nueva', 'A new version is available')} · ${esc(d.version)}</b><small>${T('Tienes la', 'You have')} ${esc(d.current)}. ${esc(how)}</small></span></div>
+        ${item('dl', 'bolt', T('Descargar', 'Download'), `<span class="meta">${esc(kind)}${mb(d.size)}</span>`)}
+        ${item('page', 'info', T('Ver las novedades', 'What’s new'), '<span class="meta">GitHub</span>')}
+        ${item('skip', 'close', T('Saltar esta versión', 'Skip this version'))}</div>` + cancelGroup(), a => {
+        if (a === 'dl') { closeSheet(); N.openUrl(d.download); toast(T('Descargando en tu navegador…', 'Downloading in your browser…'), 'bolt', 3000); }
+        else if (a === 'page') { closeSheet(); N.openUrl(d.page); }
+        else if (a === 'skip') { closeSheet(); N.dskSet('skip', d.version); }
+      });
+    };
+  } catch { /* */ }
+
   try { HANDLERS.dsk = () => { const pg = topPage(); if (pg && /^#\/settings/.test(pg.hash)) refreshPage(pg); }; } catch { /* */ }
+
+  /* ------------------------------------------------------------ ruleta en la barra lateral (en PC no va en el Inicio) */
+  try {
+    const rail = document.querySelector('.rail');
+    if (rail && typeof wheelSvg === 'function' && typeof surpriseSheet === 'function') {
+      const r = document.createElement('button');
+      r.className = 'dsk-roul';
+      r.innerHTML = `<span class="m-roul-art" aria-hidden="true">${wheelSvg('dskw')}</span><span><small>${T('Ruleta', 'Roulette')}</small><b>${T('¿No sabes a qué jugar?', 'Not sure what to play?')}</b><span class="m-roul-go">${I('dice')}<span>${T('Girar', 'Spin')}</span></span></span>`;
+      r.addEventListener('click', () => { if (typeof games === 'function' && !games().length) return toast(T('Aún no hay juegos', 'No games yet'), 'controller'); surpriseSheet(); });
+      rail.append(r);
+    }
+  } catch (e) { console.error(e); }
+
+  /* ------------------------------------------------------------ carruseles: fundido en el borde por donde siguen (en vez de cortarse en seco) */
+  const SCROLLERS = '.hscroll, .e-snap, .e-row, .e-chart, .e-flow';
+  function fades(root0) {
+    for (const el of (root0 || document).querySelectorAll(SCROLLERS)) {
+      const more = el.scrollWidth > el.clientWidth + 4;
+      el.classList.toggle('dsk-fl', more && el.scrollLeft > 4);
+      el.classList.toggle('dsk-fr', more && el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    }
+  }
+  let fadeT = 0;
+  const fadesSoon = () => { if (!fadeT) fadeT = requestAnimationFrame(() => { fadeT = 0; const pg = typeof topPage === 'function' && topPage(); fades(pg ? pg.el : document); }); };
+  document.addEventListener('scroll', e => { if (e.target.matches && e.target.matches(SCROLLERS)) fadesSoon(); }, true);
+  addEventListener('resize', fadesSoon);
+  if (stackEl) new MutationObserver(fadesSoon).observe(stackEl, { childList: true, subtree: true });
+
+  /* ------------------------------------------------------------ ficha del juego en PC: carátula al lado y fondo panorámico de calidad
+     El fondo de la APK está pensado para un móvil en vertical (póster o captura pequeña ampliada): en una pantalla ancha se veía borroso.
+     Aquí: la imagen «hero» oficial de Steam (3840 px) si existe; si no, la «hero» de SteamGridDB (1920 px, con la clave del usuario);
+     si no, la carátula desenfocada como ambiente (y la carátula nítida a la izquierda). */
+  const HERO = (() => { try { return JSON.parse(localStorage.getItem('rgdsk:hero') || '{}'); } catch { return {}; } })();
+  const saveHero = () => { try { localStorage.setItem('rgdsk:hero', JSON.stringify(HERO)); } catch { /* */ } };
+  async function sgdbHero(g) {
+    const a = typeof artOf === 'function' && artOf(g);
+    if (!a || !a.id || !hasSgdbKey()) return '';
+    const c = HERO[g.key];
+    if (c && Date.now() - c.t < (c.u ? 30 : 3) * 864e5) return c.u;
+    let u = '';
+    try {
+      const r = await sgdbGet(`/heroes/game/${a.id}?nsfw=false&humor=false&types=static`);
+      const j = r.status === 200 ? JSON.parse(r.text) : null;
+      const list = (j && Array.isArray(j.data) ? j.data : []).filter(x => x && /^https:\/\/[a-z0-9.-]*steamgriddb\.com\//i.test(x.url || ''));
+      list.sort((x, y) => (y.width || 0) - (x.width || 0) || (y.score || 0) - (x.score || 0));
+      u = list[0] ? list[0].url : '';
+    } catch { /* */ }
+    HERO[g.key] = { u, t: Date.now() }; saveHero();
+    return u;
+  }
+  function decorateGame(view, key) {
+    const wrap = view.querySelector('.d-wrap'), g = key && typeof LIB !== 'undefined' && LIB.get(key);
+    if (!wrap || !g) return;
+    const { u } = coverSrc(g);
+    let cv = wrap.querySelector(':scope > .dsk-cover');
+    if (!cv) { cv = document.createElement('div'); cv.className = 'dsk-cover'; wrap.prepend(cv); }
+    if (cv.dataset.u !== u) { cv.dataset.u = u || ''; cv.innerHTML = u ? `<img src="${u}" alt="" decoding="async">` : art(g); }
+    const m = metaOf(g), bg = wrap.querySelector('.m-hero-bg');
+    const setHero = src => {
+      if (!bg) return;
+      let im = bg.querySelector('img.dsk-hero');
+      if (!im) { im = document.createElement('img'); im.className = 'dsk-hero'; im.alt = ''; im.decoding = 'async'; im.onload = () => wrap.classList.add('dsk-hero-ok'); im.onerror = () => { wrap.classList.remove('dsk-hero-ok'); }; bg.append(im); }
+      if (im.getAttribute('src') !== src) { wrap.classList.remove('dsk-hero-ok'); im.src = src; } else if (im.complete && im.naturalWidth) wrap.classList.add('dsk-hero-ok');
+    };
+    if (m && m.hero) setHero(xi(m.hero));
+    else sgdbHero(g).then(src => { if (src && wrap.isConnected) setHero(xi(src)); });
+  }
+  if (typeof vGame === 'function') {
+    const orig = vGame;
+    vGame = function (a, b, view) {   // eslint-disable-line no-global-assign
+      const r = orig.apply(this, arguments);
+      Promise.resolve(r).then(() => { try { decorateGame(view, a); } catch (e) { console.error(e); } });
+      return r;
+    };
+  }
 
   /* ------------------------------------------------------------ menús: desplegables junto al botón que los abre
    La web abre las hojas (openSheet) igual en el móvil y aquí; en PC, si se abren con un botón pequeño (engranaje, «⋯», «Más»),

@@ -417,7 +417,7 @@ html, body, #app { background: var(--bg); }
 
 /* ------------------------------------------------------------ cápsula «En juego» (#mini en el dock, views.js syncRunMini; 2026-12-15)
    La pieza del minirreproductor de RaspiMusic (style.css .mini), con la carátula del juego, ▶ volver al juego y ■ terminar.
-   En RaspiGames va SIEMPRE entera: también con el dock recogido (al bajar por la ficha del juego) y en las páginas sin dock (Ajustes). */
+   Al bajar se recoge entre el botón de la pestaña y la lupa, igual que en RaspiMusic (lo hace style.css: .dock.min .mini); en las páginas sin dock (Ajustes) se queda abajo entera. */
 .run-mini > .gx { background: color-mix(in srgb, var(--bg2, #10141f) 88%, transparent); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(52, 211, 153, .22); }
 .run-mini .mini-art { border-radius: 12px; }
 .run-mini .mini-art .g-art { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
@@ -429,14 +429,13 @@ html, body, #app { background: var(--bg); }
 .run-mini #mini-play svg { fill: currentColor; stroke: none; }
 .run-mini #mini-next { margin-right: 1px; color: var(--label); background: rgba(255, 255, 255, .08); }
 .run-mini #mini-next.armed { background: var(--red, #ff453a); color: #fff; }
-.dock.min .run-mini { transform: none; pointer-events: auto; }
-.dock.min .run-mini > .gx { opacity: 1; transform: none; }
-.dock.min .run-mini > .gc { opacity: 0; pointer-events: none; }
-.dock.min .run-mini .mini-art, .dock.min .run-mini #mini-play { transform: none; translate: none; }
-.dock.min .run-mini .mini-text { translate: none; clip-path: none; }
-.dock.min .run-mini #mini-next { opacity: 1; scale: none; pointer-events: auto; }
 body.no-dock.has-mini .dock { opacity: 1; transform: none; }
 body.no-dock.has-mini .dock-row { opacity: 0; visibility: hidden; }
 body.no-dock.has-mini .run-mini { bottom: calc(var(--sabx) + 10px); }
 body.no-dock.has-mini .dock .run-mini, body.no-dock.has-mini .dock .run-mini * { pointer-events: auto !important; }
 body.no-dock.has-mini .dock .run-mini > .gx, body.no-dock.has-mini .dock .run-mini > .gc, body.no-dock.has-mini .dock .run-mini .mini-art *, body.no-dock.has-mini .dock .run-mini .mini-text * { pointer-events: none !important; }
+.run-mini .mini-text small { transition: font-size .3s, letter-spacing .3s; }
+.dock.min .run-mini .mt-in { flex-direction: column-reverse; }   /* recogida, como RaspiMusic: el título arriba y debajo «En juego · equipo» */
+.dock.min .run-mini .mini-text small { font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--label2); }
+.dock.min .run-mini .mini-text small .run-dot { width: 6px; height: 6px; }
+.dock.min .run-mini #mini-play { background: none; color: var(--label); }

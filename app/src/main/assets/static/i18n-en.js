@@ -41,6 +41,7 @@ window.RG_EN = {
   'Hay otro juego en marcha': 'Another game is running', 'Cerrar y abrir': 'Close and open', '¿Cerrar el juego en marcha?': 'Close the running game?', 'Solo disponible dentro de la app': 'Only available inside the app',
   'Solo disponible dentro de la app.': 'Only available inside the app.', 'Solo disponible en la app': 'Only available in the app', 'Sin equipos': 'No hosts', 'Añade tu primer equipo': 'Add your first PC',
   'Escribe la IP del PC con Sunshine o Wolf y tus juegos aparecerán aquí, ordenados por consola.': 'Type the IP of the PC running Sunshine or Wolf and your games will show up here, sorted by console.',
+  'RaspiGames para PC': 'RaspiGames for PC', 'Windows y Linux, con la misma interfaz': 'Windows and Linux, with the same interface',
   'Añadir equipo': 'Add PC', 'Añadir otro equipo': 'Add another PC', 'Añade tus equipos': 'Add your PCs', 'Aún no hay juegos': 'No games yet', 'Empareja el equipo y aparecerán aquí.': 'Pair the PC and they will appear here.',
   'Enciende el equipo o despiértalo desde la pestaña Equipos.': 'Turn the PC on or wake it from the Hosts tab.', 'Empareja el equipo para ver sus juegos.': 'Pair the PC to see its games.',
   'Añade el PC donde corre Sunshine o Wolf escribiendo su IP.': 'Add the PC running Sunshine or Wolf by typing its IP.', 'Añade un equipo y empareja para que se creen las colecciones por consola.': 'Add a PC and pair it so the console collections get created.',

@@ -331,6 +331,42 @@ function launch(uuid, appId, name, hdr) {
   if (DSK.minimize && win) setTimeout(() => { if (streaming && win && !win.isDestroyed()) win.minimize(); }, 1500);
 }
 
+// ------------------------------------------------------------------ actualizaciones (Releases de GitHub: tags raspigames-desktop-vX.Y.Z)
+const REPO = 'davidsmh23/raspigames';
+const verNum = v => String(v || '').replace(/^raspigames-desktop-v/, '').split(/[.-]/).slice(0, 3).map(n => parseInt(n, 10) || 0);
+const newer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+/** Qué fichero de la Release le toca a esta instalación (el instalador se actualiza encima; el portátil y la AppImage se sustituyen). */
+function variant() {
+  if (process.platform === 'win32') return process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : 'setup';
+  return process.env.APPIMAGE ? 'appimage' : 'targz';
+}
+const ASSET = { setup: /^RaspiGames-Setup-.*\.exe$/i, portable: /^RaspiGames-Portable-.*\.exe$/i, appimage: /\.AppImage$/i, targz: /\.tar\.gz$/i };
+async function latestRelease() {
+  const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'RaspiGames-Desktop' } });
+  if (r.status !== 200) throw new Error('GitHub ' + r.status);
+  const list = (await r.json()).filter(x => x && !x.draft && !x.prerelease && /^raspigames-desktop-v\d+\.\d+\.\d+$/.test(x.tag_name));
+  list.sort((a, b) => (newer(a.tag_name, b.tag_name) ? -1 : newer(b.tag_name, a.tag_name) ? 1 : 0));
+  return list[0] || null;
+}
+let updTimer = null;
+async function checkUpdate(manual) {
+  try {
+    const rel = await latestRelease();
+    const cur = app.getVersion();
+    if (!rel || !newer(rel.tag_name, cur)) { if (manual) pushEvent('dskupdate', { none: true, version: cur }); return; }
+    const version = rel.tag_name.replace(/^raspigames-desktop-v/, '');
+    if (!manual && DSK.skipVersion === version) return;
+    const asset = (rel.assets || []).find(x => ASSET[variant()].test(x.name));
+    pushEvent('dskupdate', { version, current: cur, page: rel.html_url, download: asset ? asset.browser_download_url : rel.html_url,
+      file: asset ? asset.name : '', size: asset ? asset.size : 0, variant: variant(), notes: String(rel.body || '').slice(0, 600), manual: !!manual });
+  } catch (e) { if (manual) pushEvent('dskupdate', { error: String(e.message || e) }); }
+}
+function scheduleUpdates() {
+  if (DEV && !process.env.RASPIGAMES_UPDATES) return;
+  setTimeout(() => checkUpdate(false), 8000);
+  updTimer = setInterval(() => checkUpdate(false), 6 * 3600e3);
+}
+
 // ------------------------------------------------------------------ puente (mismos métodos que RaspiActivity.Bridge)
 const SUITE = { 'es.davidsmh.raspimusic': 'https://raspimusic.davidsmh.es', 'es.davidsmh.vinilo': 'https://raspimusic.davidsmh.es' };
 const BRIDGE = {
@@ -357,7 +393,7 @@ const BRIDGE = {
     shell.openExternal(url);
   },
   canTip: () => false, buy: () => undefined,
-  checkUpdate: () => undefined, canUpdate: () => false, storeState: () => '',
+  checkUpdate: () => { checkUpdate(true); }, canUpdate: () => true, storeState: () => '',
   openUrl: u => { u = String(u || ''); if (/^https?:\/\//i.test(u)) shell.openExternal(u); },
   setLang: () => undefined,
   imgCache: () => true,
@@ -369,6 +405,7 @@ const BRIDGE = {
   dskSet: (k, v) => {
     if (k === 'zoom') { DSK.zoom = v === 'auto' ? 'auto' : Math.min(3, Math.max(0.5, +v || 1)); saveDsk(); applyZoom(); return true; }
     if (k === 'minimize') { DSK.minimize = v === 'true' || v === true; saveDsk(); return true; }
+    if (k === 'skip') { DSK.skipVersion = String(v || ''); saveDsk(); return true; }
     if (k === 'fullscreen') { const f = v === 'true' || v === true; DSK.fullscreen = f; saveDsk(); win?.setFullScreen(f); return true; }
     return false;
   },
@@ -392,6 +429,7 @@ app.whenReady().then(() => {
   hosts = new Hosts(DATA, ID, pushEvent);
   hosts.start();
   createWindow();
+  scheduleUpdates();
   if (process.env.RG_SMOKE) smokeTest();
 });
 
