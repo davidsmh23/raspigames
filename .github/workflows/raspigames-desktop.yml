@@ -73,7 +73,7 @@ jobs:
           rm -f vendor/moonlight/portable.dat   # el modo portátil lo pone RaspiGames en SU carpeta de datos, no aquí (Archivos de programa no se puede escribir)
           ls vendor/moonlight | head -30
 
-      - name: moonlight-qt (Linux, AppImage extraída: sin FUSE dentro de otra AppImage)
+      - name: 'moonlight-qt (Linux, AppImage extraída, sin FUSE dentro de otra AppImage)'
         if: matrix.target == 'linux'
         working-directory: desktop
         run: |
@@ -96,7 +96,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - name: Prueba de humo (Linux): arranca, carga la web y el puente responde
+      - name: 'Prueba de humo (Linux) - arranca, carga la web y el puente responde'
         if: matrix.target == 'linux'
         working-directory: desktop
         run: |
