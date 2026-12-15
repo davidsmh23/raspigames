@@ -943,3 +943,6 @@ body.connecting #app, body.connecting .dock { display: none; }
 .tr-flow .tr-dots i.on { background: var(--tint); opacity: 1; }
 .tr-flow .pro-restore { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .tr-c { transform: none !important; } }
+
+/* el círculo de carga gira SIEMPRE: «.page > .pbody > *» (escena.css, animación de entrada de la página) es más específico que «.spinner» y le quitaba el giro */
+.page > .pbody > .spinner, .page .spinner { animation: spin .8s linear infinite; }
