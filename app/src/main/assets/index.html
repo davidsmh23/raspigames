@@ -27,6 +27,14 @@
   </div>
 
   <div class="dock" id="dock">
+    <!-- cápsula «En juego» (la del minirreproductor de RaspiMusic): en todas las páginas mientras haya un juego en marcha -->
+    <div id="mini" class="mini run-mini" role="group" aria-label="Juego en marcha" hidden>
+      <i class="gx" aria-hidden="true"></i><i class="gc" aria-hidden="true"></i>
+      <div class="mini-art" id="mini-art"></div>
+      <div class="mini-text"><div class="mt-in"><small id="mini-sub"></small><b id="mini-title"></b></div></div>
+      <button class="mini-btn" id="mini-play" aria-label="Volver al juego"></button>
+      <button class="mini-btn" id="mini-next" aria-label="Terminar"></button>
+    </div>
     <div class="dock-row">
       <nav id="tabs" class="tabbar" aria-label="Secciones"><span class="tab-ind" id="tab-ind"></span></nav>
       <a class="search-orb glass" id="search-orb" href="#/search" aria-label="Buscar"></a>

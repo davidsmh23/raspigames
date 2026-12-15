@@ -704,6 +704,7 @@ function repaint() {
     for (const pg of Object.values(STACKS).flat()) { if (!pg.el.isConnected) continue; if (pg === topPage()) refreshPage(pg); else pg.stale = true; }
     if (typeof gameAccent === 'function' && accentKey() === 'juego') gameAccent();   // «Según el juego»: empieza o acaba un juego → cambian los colores
     if (typeof widgetsPush === 'function') widgetsPush();   // los widgets de la pantalla de inicio, al día con lo que cambió
+    if (typeof syncRunMini === 'function') syncRunMini();   // la cápsula «En juego» de todas las páginas
   }, 120);
 }
 
@@ -1050,6 +1051,7 @@ function closeConnect() { connectEl?.remove(); connectEl = null; setTimeout(() =
 /* ================================================================ arranque */
 function wire() {
   renderNav();
+  if (typeof wireRunMini === 'function') wireRunMini();   // cápsula «En juego» (views.js)
   document.addEventListener('keydown', e => {
     if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape' && overlays.length) history.back();

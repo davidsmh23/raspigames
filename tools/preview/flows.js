@@ -175,23 +175,29 @@
     ok(!/Buenos días|Buenas tardes|Buenas noches/.test(hp.textContent), 'la portada no lleva saludo');
     ok(!!$('.m-hero .m-ft .e-grad', hp), 'el nombre del juego va grande y de colores (e-grad)');
     ok(/--tint:/.test($('.m-hero', hp).getAttribute('style') || ''), 'y con los colores de su portada (--tint en la portada)');
-    ok(!$('.run-bar', hp), 'sin juego en marcha, no hay barra');
+    const mini = $('#mini');
+    ok(mini.hidden && !$('.run-bar', hp), 'sin juego en marcha, no hay cápsula «En juego»');
     HOSTS.get(U0).running = 105; repaint(); await wait(600);
-    const rb = $('.run-bar', topPage().el);
-    ok(!!rb && /Gran Turismo 4/.test(rb.textContent) && /En juego/.test(rb.textContent), 'con un juego en marcha sale la barra');
-    ok(topPage().el.querySelector('.e-home').firstElementChild.classList.contains('m-hero') && rb.nextElementSibling?.matches('[data-sec="s-Seguir jugando"]'), 'la barra no va arriba del todo: está justo encima de «Seguir jugando»');
-    ok(rb.querySelectorAll('button').length === 2 && !rb.querySelector('button').textContent.trim(), 'dos botones y solo iconos (sin texto)');
-    const n2 = sent.length; rb.querySelector('.go').click(); await wait(80);
-    ok(last()[0] === 'launch' && last()[2] === 105 && last()[3] === 'Gran Turismo 4 · PS2', 'continuar: reanuda el juego en marcha');
-    const endBtn = rb.querySelector('.end'); const nq = sent.filter(x => x[0] === 'quit').length;
+    ok(!mini.hidden && /Gran Turismo 4/.test(mini.textContent) && /En juego/.test(mini.textContent) && document.body.classList.contains('has-mini'), 'con un juego en marcha sale la cápsula «En juego» (en el dock)');
+    ok(!$('.run-bar', topPage().el), 'y ya no hay barra dentro del Inicio (la cápsula la sustituye)');
+    ok(mini.querySelectorAll('button').length === 2 && !mini.querySelector('button').textContent.trim(), 'dos botones y solo iconos (sin texto)');
+    $('#mini-play').click(); await wait(80);
+    ok(last()[0] === 'launch' && last()[2] === 105 && last()[3] === 'Gran Turismo 4 · PS2', 'volver al juego: reanuda el juego en marcha');
+    const endBtn = $('#mini-next'); const nq = sent.filter(x => x[0] === 'quit').length;
     endBtn.click(); await wait(80);
     ok(endBtn.classList.contains('armed') && sent.filter(x => x[0] === 'quit').length === nq, 'terminar, 1.ª pulsación: se arma (no cierra todavía)');
     endBtn.click(); await wait(80);
     ok(sent.filter(x => x[0] === 'quit').length === nq + 1 && last()[0] === 'quit', 'terminar, 2.ª pulsación: cierra el juego');
+    for (const h of ['#/collections', '#/hosts', '#/settings']) { await nav(h); await wait(700); const cs = getComputedStyle(mini); ok(!mini.hidden && cs.opacity !== '0' && cs.pointerEvents !== 'none', 'la cápsula está también en ' + h + (mini.hidden ? ' [oculta]' : ' [' + cs.opacity + ' ' + cs.pointerEvents + ' ' + document.body.className + ' ' + $('#dock').className + ']')); }
+    await nav('#/home'); await wait(300);
+    mini.querySelector('.mini-text').click(); await wait(600);
+    ok(/^#\/game\//.test(topPage().hash), 'tocar la cápsula abre la ficha del juego');
+    ok(!mini.hidden, 'y en la ficha del juego sigue estando');
+    await nav('#/home'); await wait(300);
     HOSTS.get(U0).running = 0; repaint(); await wait(500);
-    ok(!$('.run-bar', topPage().el), 'al cerrarse el juego desaparece la barra');
-    const endBtn2 = (HOSTS.get(U0).running = 105, repaint(), await wait(500), $('.run-bar .end', topPage().el)); endBtn2.click(); await wait(3900);
-    ok(!endBtn2.classList.contains('armed'), 'si no se confirma, se desarma solo'); HOSTS.get(U0).running = 0;
+    ok(mini.hidden && !document.body.classList.contains('has-mini'), 'al cerrarse el juego desaparece la cápsula');
+    HOSTS.get(U0).running = 105; repaint(); await wait(500); $('#mini-next').classList.remove('armed'); $('#mini-next').click(); await wait(3900);
+    ok(!$('#mini-next').classList.contains('armed'), 'si no se confirma, se desarma solo'); HOSTS.get(U0).running = 0; repaint(); await wait(300);
 
     // --- repintado sin parpadeos: los nodos se conservan (imágenes, animaciones y scroll no se reinician)
     await nav('#/home'); await wait(400);
@@ -200,7 +206,7 @@
     pgH.el.scrollTop = 350; await wait(100);
     // aparece una barra «en juego» arriba: las demás secciones NO se sustituyen (emparejadas por clave)
     HOSTS.get(U0).running = 105; repaint(); await wait(700);
-    ok(!!$('.run-bar', topPage().el), 'aparece la barra «en juego» al repintar');
+    ok(!$('#mini').hidden, 'aparece la cápsula «en juego» al repintar');
     ok($('.m-hero', topPage().el) === heroEl && heroEl.querySelector('img') === imgEl, 'repintar no sustituye la portada ni su imagen (no hay «refresh» completo)');
     ok(!card0 || topPage().el.querySelector('.g-card') === card0, '… ni las tarjetas');
     ok(Math.abs(topPage().el.scrollTop - 350) < 3, '… y el scroll no salta');

@@ -60,6 +60,43 @@ const runBarHtml = r => `<div class="run-bar" data-sec="run-${esc(r.h.uuid)}" ro
   <button class="run-btn go" data-a="runcont" data-u="${esc(r.h.uuid)}" aria-label="Continuar">${I('play')}</button>
   <button class="run-btn end" data-a="runend" data-u="${esc(r.h.uuid)}" aria-label="Terminar">${I('stop')}</button></div>`;
 
+/* cápsula flotante «En juego» (#mini, en el dock): la misma pieza que el minirreproductor de RaspiMusic. Está en TODAS las páginas mientras haya
+ * un juego en marcha (también en la ficha del juego, con el dock recogido, y en Ajustes): ▶ vuelve al juego, ■ lo termina (dos toques), y el
+ * resto de la cápsula abre la ficha del juego. Sustituye a la barra que había solo en el Inicio (2026-12-15). */
+let RUN_MINI = '';
+function syncRunMini() {
+  const el = $('#mini'); if (!el) return;
+  const runs = runningGames(), r = runs[0];
+  document.body.classList.toggle('has-mini', !!r);
+  if (!r) { el.hidden = true; RUN_MINI = ''; return; }
+  el.hidden = false;
+  const sig = [r.h.uuid, r.h.running, r.name, r.g?.key, runs.length, hostName(r.h), LANG].join('|');
+  if (sig === RUN_MINI) return;
+  RUN_MINI = sig;
+  el.dataset.u = r.h.uuid; el.dataset.k = r.g ? r.g.key : '';
+  $('#mini-art').innerHTML = r.g ? art(r.g) : `<span class="g-art" data-i="▶"></span>`;
+  $('#mini-sub').innerHTML = `<i class="run-dot"></i>${esc(tr('En juego'))} · ${esc(hostName(r.h))}${runs.length > 1 ? ` · +${runs.length - 1}` : ''}`;
+  $('#mini-title').textContent = r.name;
+  const play = $('#mini-play'), end = $('#mini-next');
+  play.dataset.u = end.dataset.u = r.h.uuid;
+  play.innerHTML = I('play');
+  if (!end.classList.contains('armed')) end.innerHTML = I('stop');
+  play.setAttribute('aria-label', tr('Volver al juego')); end.setAttribute('aria-label', tr('Terminar'));
+}
+function wireRunMini() {
+  const el = $('#mini'); if (!el || el._wired) return;
+  el._wired = true;
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b && b.id === 'mini-play') { haptic(); return runContinue(b); }
+    if (b && b.id === 'mini-next') return runEnd(b);
+    haptic();
+    const k = el.dataset.k, g = k && LIB.get(k);
+    if (g) go(gameHref(g)); else if (el.dataset.u) go('#/host/' + enc(el.dataset.u));
+  });
+  syncRunMini();
+}
+
 /** Terminar necesita pulsar dos veces: la primera arma el botón (rojo, con un ✓) y la segunda confirma. Se desarma solo a los 3,5 s. */
 function runEnd(b) {
   if (b.classList.contains('armed')) { clearTimeout(b._t); b.classList.remove('armed'); NATIVE?.quit(b.dataset.u); toast('Terminando el juego…', 'stop'); return; }
@@ -105,13 +142,12 @@ function homeData() {
 
 function vHome(_a, _b, view) {
   setHeader(view, tr('Inicio'));
-  const hs = [...HOSTS.values()], D = homeData(), daily = dailyPick(), runs = runningGames();
+  const hs = [...HOSTS.values()], D = homeData(), daily = dailyPick();
   const online = hs.filter(h => h.state === 'online').length;
   const sec = (title, body, { more = '', eyebrow = '', cls = '' } = {}) => body ? `<section class="e-sec e-rv ${cls}" data-sec="s-${esc(title)}">${eHead(title, more, eyebrow)}${body}</section>` : '';
   const link = (kind, n) => D[kind] && D[kind].length > n ? `<a class="e-link" href="#/list/${kind}">Ver todo</a>` : '';
 
-  // 1) barra de «en juego» (continuar o terminar, solo iconos): va justo encima de «Seguir jugando»
-  const runHtml = runs.map(runBarHtml).join('');
+  // 1) «en juego»: ahora es la cápsula flotante del dock (syncRunMini), en todas las páginas
 
   // 2) portada: el juego del día a sangre (su imagen panorámica si hay datos; si no, la carátula) con su título grande y de colores (como el logo de
   // la película destacada de RaspiMovie): el logo del juego si lo tiene y, si no, el nombre con los colores de su carátula. Sin saludo.
@@ -136,7 +172,6 @@ function vHome(_a, _b, view) {
   if (!hs.length) body = emptyBox('monitor', 'Añade tu primer equipo', 'Escribe la IP del PC con Sunshine o Wolf y tus juegos aparecerán aquí, ordenados por consola.', `<button class="pill solid" data-a="add">${I('plus')}Añadir equipo</button>`);
   else if (!D.gs.length) body = emptyBox('controller', 'Aún no hay juegos', online ? 'Empareja el equipo y aparecerán aquí.' : 'Enciende el equipo o despiértalo desde la pestaña Equipos.');
   else {
-    body += runHtml;
     body += sec('Seguir jugando', D.rec.length ? `<div class="hscroll g e-st">${D.rec.map(gameCard).join('')}</div>` : '');
     body += sec('Para esta noche', D.tonight.length >= 2 ? `<div class="e-snap e-st">${D.tonight.slice(0, 8).map(bigCard).join('')}</div>` : '', { eyebrow: 'Hecho para ti', more: link('tonight', 8) });
     if (D.gs.length >= 4) body += rouletteBanner();

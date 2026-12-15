@@ -413,3 +413,29 @@ html, body, #app { background: var(--bg); }
   background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 20%, #0c0c12), color-mix(in srgb, var(--tint) 8%, #0c0c12));
   box-shadow: 0 .5px 0 rgba(255, 255, 255, .08), 0 14px 30px -20px rgba(0, 0, 0, .9); }
 .pnav-game.solid .nav-back { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+
+/* ------------------------------------------------------------ cápsula «En juego» (#mini en el dock, views.js syncRunMini; 2026-12-15)
+   La pieza del minirreproductor de RaspiMusic (style.css .mini), con la carátula del juego, ▶ volver al juego y ■ terminar.
+   En RaspiGames va SIEMPRE entera: también con el dock recogido (al bajar por la ficha del juego) y en las páginas sin dock (Ajustes). */
+.run-mini > .gx { background: color-mix(in srgb, var(--bg2, #10141f) 88%, transparent); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(52, 211, 153, .22); }
+.run-mini .mini-art { border-radius: 12px; }
+.run-mini .mini-art .g-art { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.run-mini .mini-art .g-art img { width: 100%; height: 100%; object-fit: cover; }
+.run-mini .mini-text small { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ok); }
+.run-mini .mini-text b { font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+.run-mini .mini-btn svg { width: 22px; height: 22px; }
+.run-mini #mini-play { background: var(--e-btn, var(--tint)); color: #fff; }
+.run-mini #mini-play svg { fill: currentColor; stroke: none; }
+.run-mini #mini-next { margin-right: 1px; color: var(--label); background: rgba(255, 255, 255, .08); }
+.run-mini #mini-next.armed { background: var(--red, #ff453a); color: #fff; }
+.dock.min .run-mini { transform: none; pointer-events: auto; }
+.dock.min .run-mini > .gx { opacity: 1; transform: none; }
+.dock.min .run-mini > .gc { opacity: 0; pointer-events: none; }
+.dock.min .run-mini .mini-art, .dock.min .run-mini #mini-play { transform: none; translate: none; }
+.dock.min .run-mini .mini-text { translate: none; clip-path: none; }
+.dock.min .run-mini #mini-next { opacity: 1; scale: none; pointer-events: auto; }
+body.no-dock.has-mini .dock { opacity: 1; transform: none; }
+body.no-dock.has-mini .dock-row { opacity: 0; visibility: hidden; }
+body.no-dock.has-mini .run-mini { bottom: calc(var(--sabx) + 10px); }
+body.no-dock.has-mini .dock .run-mini, body.no-dock.has-mini .dock .run-mini * { pointer-events: auto !important; }
+body.no-dock.has-mini .dock .run-mini > .gx, body.no-dock.has-mini .dock .run-mini > .gc, body.no-dock.has-mini .dock .run-mini .mini-art *, body.no-dock.has-mini .dock .run-mini .mini-text * { pointer-events: none !important; }
