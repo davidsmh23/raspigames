@@ -108,7 +108,7 @@
       const r = orig.apply(this, arguments);
       try {
         view.querySelector('[data-a="widgets"]')?.remove();
-        view.querySelector('[data-a^="url:https://github.com/davidsmh23/raspigames/releases"]')?.remove();   // «RaspiGames para PC»: ya estás en ella
+        view.querySelector('[data-a$="/raspigames/#pc"]')?.remove();   // «RaspiGames para PC»: ya estás en ella
         const d = info();
         const html = sec(T('Ordenador', 'Computer'),
           row('dsk:zoom', 'screen', T('Tamaño de la interfaz', 'Interface size'), meta(esc(zoomName(d))) + chev, '', T('También con Ctrl + y Ctrl − (Ctrl 0 vuelve a automático)', 'Also Ctrl + and Ctrl − (Ctrl 0 goes back to automatic)')) +

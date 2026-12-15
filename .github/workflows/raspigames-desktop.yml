@@ -138,3 +138,23 @@ jobs:
             --notes "Windows: RaspiGames-Setup (instalador) o RaspiGames-Portable (sin instalar). Linux: AppImage (dar permiso de ejecución y abrir) o tar.gz. Incluye moonlight-qt ${MOONLIGHT_VERSION} (GPLv3) como motor de streaming." \
             || gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
         env: { GH_TOKEN: '${{ github.token }}' }
+
+      # Enlaces fijos de descarga directa para la web (davidsmh.es/raspigames): una Release «raspigames-desktop-latest» con los mismos ficheros
+      # sin versión en el nombre, que se sustituyen en cada versión. https://github.com/<repo>/releases/download/raspigames-desktop-latest/RaspiGames-Setup.exe
+      # (la app no la ve como versión: su comprobación solo acepta tags raspigames-desktop-vX.Y.Z)
+      - name: Enlaces fijos (raspigames-desktop-latest)
+        run: |
+          mkdir -p fixed
+          cp out/RaspiGames-Setup-*.exe fixed/RaspiGames-Setup.exe
+          cp out/RaspiGames-Portable-*.exe fixed/RaspiGames-Portable.exe
+          cp out/RaspiGames-*-x86_64.AppImage fixed/RaspiGames-x86_64.AppImage
+          cp out/RaspiGames-*-x64.tar.gz fixed/RaspiGames-x64.tar.gz
+          V="${GITHUB_REF_NAME#raspigames-desktop-v}"
+          NOTES="Siempre la última versión de RaspiGames para PC (ahora la ${V}). Enlaces fijos para la web; las versiones con su número están en las Releases raspigames-desktop-v…"
+          if gh release view raspigames-desktop-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload raspigames-desktop-latest fixed/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit raspigames-desktop-latest --repo "$GITHUB_REPOSITORY" --title "RaspiGames para PC (última: ${V})" --notes "$NOTES"
+          else
+            gh release create raspigames-desktop-latest fixed/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "RaspiGames para PC (última: ${V})" --notes "$NOTES"
+          fi
+        env: { GH_TOKEN: '${{ github.token }}' }
