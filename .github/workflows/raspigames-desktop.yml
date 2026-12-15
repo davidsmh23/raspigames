@@ -67,7 +67,7 @@ jobs:
         working-directory: desktop
         run: |
           curl -fsSL -o ml.zip "https://github.com/moonlight-stream/moonlight-qt/releases/download/v${MOONLIGHT_VERSION}/MoonlightPortable-x64-${MOONLIGHT_VERSION}.zip"
-          mkdir -p ml-x && unzip -q ml.zip -d ml-x
+          mkdir -p ml-x && 7z x -y -oml-x ml.zip > /dev/null   # en Windows no hay unzip; 7-Zip sí viene en las máquinas de GitHub
           EXE=$(find ml-x -iname Moonlight.exe | head -1); [ -n "$EXE" ] || { echo "::error::no hay Moonlight.exe en el zip"; exit 1; }
           mkdir -p vendor && mv "$(dirname "$EXE")" vendor/moonlight
           rm -f vendor/moonlight/portable.dat   # el modo portátil lo pone RaspiGames en SU carpeta de datos, no aquí (Archivos de programa no se puede escribir)
