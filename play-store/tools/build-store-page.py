@@ -13,7 +13,7 @@ TIENDA = Path(sys.argv[1]) if len(sys.argv) > 1 else Path('/home/cuphead/docker/
 D = TIENDA / 'raspigames'
 LANGS = {'es': dict(titulo='Castellano', sub='Ficha de Google Play en español (es-ES)'), 'en': dict(titulo='English', sub='Google Play listing in English (en-US)')}
 NOMBRES = {'presentacion': ('Presentación', 'Overview'), 'inicio': ('Inicio', 'Home'), 'ficha': ('Ficha del juego', 'Game page'), 'ruleta': ('Ruleta', 'Roulette'),
-           'colecciones': ('Colecciones por consola', 'Collections by console'), 'colores': ('Colores y «Según el juego»', 'Colours'), 'widgets': ('Widgets', 'Widgets'), 'equipos': ('Equipos y streaming', 'Computers & streaming')}
+           'colecciones': ('Colecciones por consola', 'Collections by console'), 'colores': ('Colores y «Según el juego»', 'Colours'), 'widgets': ('Widgets', 'Widgets'), 'equipos': ('Equipos y streaming', 'Computers & streaming'), 'pc': ('También en PC', 'Also on PC')}
 CSS = re.search(r'<style>(.*?)</style>', (D / 'index.html').read_text(encoding='utf-8'), re.S).group(1)   # el mismo CSS de las otras fichas
 
 def page(title, body):
