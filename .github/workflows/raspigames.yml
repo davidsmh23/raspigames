@@ -8,6 +8,7 @@ on:
   push:
     tags: ['raspigames-v*']
     branches: [main]
+    paths-ignore: ['desktop/**', '.github/workflows/raspigames-desktop.yml']   # la app de PC tiene su propio workflow
   workflow_dispatch:
 
 concurrency:

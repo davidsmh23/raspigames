@@ -1,0 +1,109 @@
+/* RaspiGames de escritorio: capa SOLO para la app de PC (la inyecta desktop/main.js; la APK no la carga).
+ * Todo cuelga de html.dsk-app. Base: el diseño de escritorio que ya trae style.css (barra lateral a partir de 960 px).
+ * Aquí: rejillas que crecen con el ancho (1080p, 1440p, 4K, ultrapanorámicos 21:9 y 32:9), páginas de formularios en columna,
+ * ficha del juego a lo ancho, estados de ratón y anillo de foco para teclado/mando. La escala general (más grande en 1440p/4K/TV)
+ * la pone el proceso principal con el zoom de la ventana, así que aquí todo va en px «lógicos».
+ * Rendimiento: nada de blur/backdrop-filter nuevos ni animar box-shadow (ver la regla de la suite). */
+
+html.dsk-app body { overscroll-behavior: none; }
+
+/* barras de desplazamiento finas y oscuras (en Windows salían las grises del sistema) */
+html.dsk-app * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .18) transparent; }
+html.dsk-app ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.dsk-app ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .16); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+html.dsk-app ::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, .28); }
+html.dsk-app ::-webkit-scrollbar-track, html.dsk-app ::-webkit-scrollbar-corner { background: transparent; }
+html.dsk-app .hscroll::-webkit-scrollbar { height: 0; }
+html.dsk-app .hscroll { scrollbar-width: none; }
+
+/* ratón: todo lo pulsable lo parece; sin selección de texto accidental al arrastrar */
+html.dsk-app :is(a[href], button, [data-a], .g-card, .h-card, .tab, label.switch) { cursor: pointer; }
+html.dsk-app body { user-select: none; -webkit-user-select: none; }
+html.dsk-app :is(input, textarea, .d-desc, code, .pin-code) { user-select: text; -webkit-user-select: text; }
+
+@media (hover: hover) {
+  html.dsk-app .g-card .g-art { transition: transform .22s var(--e-ease, ease), filter .22s; }
+  html.dsk-app .g-card:hover .g-art { transform: translateY(-4px) scale(1.035); filter: brightness(1.08); }
+  html.dsk-app .g-card:hover b { color: var(--label); }
+  html.dsk-app :is(.set-row, .nav-row, .item):hover { background: rgba(255, 255, 255, .045); }
+  html.dsk-app .rail-nav .tab:not(.on):hover { background: rgba(255, 255, 255, .05); }
+  html.dsk-app :is(.pill, .d-acts > button, .addsongs):hover { filter: brightness(1.12); }
+}
+
+/* foco con teclado o mando (desktop.js pone html.dsk-kbd al usar flechas/Tab/mando y lo quita al mover el ratón) */
+html.dsk-app.dsk-kbd :focus { outline: none; }
+html.dsk-app.dsk-kbd .dsk-focus { outline: 3px solid var(--tint, #4f8cff); outline-offset: 3px; border-radius: 12px; }
+html.dsk-app.dsk-kbd .g-card.dsk-focus { outline: none; }
+html.dsk-app.dsk-kbd .g-card.dsk-focus .g-art { outline: 3px solid var(--tint, #4f8cff); outline-offset: 3px; transform: translateY(-4px) scale(1.05); }
+html.dsk-app:not(.dsk-kbd) .dsk-focus { outline: none; }
+
+/* flechas ‹ › sobre los carruseles (con ratón no había forma de recorrerlos) */
+.dsk-arrow { position: fixed; z-index: 40; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(16, 20, 32, .92); color: #fff; border: 1px solid rgba(255, 255, 255, .14); opacity: 0; pointer-events: none; transition: opacity .15s; cursor: pointer; }
+.dsk-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.dsk-arrow.on { opacity: 1; pointer-events: auto; }
+.dsk-arrow:hover { background: var(--tint, #4f8cff); }
+
+@media (min-width: 960px) {
+  /* ---------------------------------------------------------- UNA columna centrada para todo (como Steam/Netflix en PC):
+     --dsk-pad es el margen lateral que deja el contenido en --dsk-col px como mucho, sea cual sea el ancho de la ventana */
+  html.dsk-app { --rail-w: 240px; --dsk-col: 1440px; --dsk-pad: max(32px, calc((100vw - var(--rail-w) - var(--dsk-col)) / 2)); }
+  html.dsk-app :is(.lt, .lt-sub, .e-head, .g-grid, .c-grid, .h-list, .searchfield) { padding-inline: var(--dsk-pad); }
+  html.dsk-app .pbody .hscroll { margin-inline: var(--dsk-pad); padding-inline: 0; scroll-padding-inline: 0; }
+  html.dsk-app .e-home > :not(.m-hero) { padding-inline: var(--dsk-pad); }
+  html.dsk-app .e-home > .e-sec { padding-inline: 0; }
+  html.dsk-app .e-home > .e-sec > :not(.e-head):not(.hscroll) { margin-inline: var(--dsk-pad); padding-inline: 0; scroll-padding-inline: 0; width: auto; max-width: none; }
+  html.dsk-app .e-home .e-snap { grid-auto-columns: clamp(260px, 22%, 340px); }
+
+  /* ---------------------------------------------------------- rejillas */
+  html.dsk-app .g-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 22px 18px; }
+  html.dsk-app .c-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px 18px; }
+  html.dsk-app .hscroll.g { grid-auto-columns: 168px; gap: 16px; }
+
+  /* ---------------------------------------------------------- páginas de formularios: columna estrecha centrada */
+  html.dsk-app .page:is([data-route="settings"], [data-route="streaming"], [data-route="widgets"], [data-route="edit"], [data-route="search"], [data-route="pick"]) > .pbody { max-width: 900px; margin-inline: auto; }
+  html.dsk-app .page:is([data-route="settings"], [data-route="streaming"], [data-route="widgets"], [data-route="edit"], [data-route="search"], [data-route="pick"]) :is(.lt, .lt-sub, .searchfield, .g-grid) { padding-inline: 20px; }
+
+  /* ---------------------------------------------------------- equipos: tarjetas y botones de su tamaño */
+  html.dsk-app .h-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 16px; }
+  html.dsk-app .h-list > .h-card { margin: 0; }
+  html.dsk-app .h-act { grid-auto-columns: max-content; justify-content: start; }
+  html.dsk-app .h-act .pill { height: 38px; font-size: 14px; padding-inline: 20px; }
+  html.dsk-app .page[data-route="hosts"] .addsongs { width: auto; max-width: 320px; margin-inline: var(--dsk-pad) auto; padding-inline: 22px; }
+
+  /* ---------------------------------------------------------- portada del Inicio y de la ficha: fondo a lo ancho, contenido en la columna */
+  html.dsk-app .m-hero { min-height: min(64vh, 38vw); }
+  html.dsk-app .m-hero-in { padding-inline: var(--dsk-pad); }
+  html.dsk-app .m-hero img.m-logo { max-width: min(480px, 40%); max-height: clamp(110px, 15vh, 190px); }
+  html.dsk-app .m-hero .m-ft { font-size: clamp(44px, 4.4vw, 84px); }
+  html.dsk-app .m-hero .pill { height: 44px; padding-inline: 24px; }
+
+  /* ---------------------------------------------------------- ficha del juego: Jugar + acciones en una fila de botones normales */
+  html.dsk-app .d-wrap { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+  html.dsk-app .d-wrap > * { flex: 0 0 100%; min-width: 0; }
+  html.dsk-app .d-wrap > .d-play { flex: 0 0 auto; margin: 18px 0 18px var(--dsk-pad); }
+  html.dsk-app .d-wrap > .d-play .pill { width: auto; min-width: 180px; height: 46px; font-size: 16px; border-radius: 14px; padding-inline: 28px; }
+  html.dsk-app .d-wrap > .d-acts { flex: 0 0 auto; display: flex; gap: 8px; padding: 0; margin-right: var(--dsk-pad); }
+  html.dsk-app .d-wrap > .d-acts button { flex-direction: row; gap: 8px; height: 46px; padding: 0 16px; font-size: 14px; border-radius: 14px; }
+  html.dsk-app .d-wrap > .d-acts button svg { width: 18px; height: 18px; }
+  html.dsk-app .d-wrap > .d-sec { padding-inline: var(--dsk-pad); }
+  html.dsk-app .d-wrap .d-desc { max-width: 860px; }
+  html.dsk-app .d-wrap .d-desc.clamp { -webkit-line-clamp: 6; }
+  html.dsk-app .d-wrap .d-facts { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-width: 1100px; }
+  html.dsk-app .d-wrap .d-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; overflow: visible; padding: 0; }
+  html.dsk-app .d-wrap .d-shots img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
+
+  /* hojas (menús) y avisos: centrados como diálogos */
+  html.dsk-app .sheet { width: 460px; margin-left: -230px; bottom: 50%; translate: 0 50%; }
+}
+
+/* ultrapanorámicos (21:9 y 32:9): la barra lateral un poco más ancha y el contenido de texto sin irse a los bordes */
+@media (min-width: 2200px) {
+  html.dsk-app { --rail-w: 264px; --dsk-col: 1680px; }
+  html.dsk-app .rail { width: 264px; }
+  html.dsk-app .stack, html.dsk-app .dock { left: 264px; }
+}
+@media (min-aspect-ratio: 21/9) and (min-width: 1700px) {
+  html.dsk-app .m-hero { min-height: min(60vh, 30vw); }
+  html.dsk-app .m-hero-bg img.hp { object-position: 50% 30%; }
+}

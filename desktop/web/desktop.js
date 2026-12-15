@@ -1,0 +1,271 @@
+/* RaspiGames de escritorio: capa SOLO para la app de PC (la inyecta desktop/main.js después de los scripts de la web;
+ * la APK no la carga y ningún fichero de la web cambia por ella).
+ *  - marca la página con html.dsk-app y cada .page con data-route (para desktop.css)
+ *  - textos: «móvil» → «ordenador», «Toca» → «Haz clic»…
+ *  - Ajustes: sección «Ordenador» (tamaño de la interfaz, pantalla completa, minimizar al jugar); fuera los widgets
+ *  - Streaming: resoluciones de PC y ultrapanorámicas, 144/165/240 fps, modo de ventana, decodificador, teclas del sistema…;
+ *    fuera lo que solo tiene sentido en el móvil (controles en pantalla, vibrar, trackpad táctil, imagen en imagen)
+ *  - navegación con teclado y mando (flechas/cruceta, Enter/A, Esc/B), botón «atrás» del ratón y flechas en los carruseles */
+'use strict';
+(function () {
+  const N = window.RaspiNative;
+  if (!N || !N.dskInfo) return;   // solo dentro de la app de escritorio
+  const root = document.documentElement;
+  root.classList.add('dsk-app');
+  root.dataset.platform = (window.RaspiDesktop && window.RaspiDesktop.platform) || '';
+  const T = (es, en) => (typeof LANG !== 'undefined' && LANG === 'en' ? en : es);   // textos de esta capa en el idioma de la app
+  const info = () => { try { return JSON.parse(N.dskInfo()); } catch { return {}; } };
+
+  /* ------------------------------------------------------------ data-route en cada página */
+  const tagPage = el => { const h = el && el._pg && el._pg.hash; if (h) el.dataset.route = h.split('/')[1] || 'home'; };
+  const stackEl = document.getElementById('stack');
+  if (stackEl) {
+    stackEl.querySelectorAll('.page').forEach(tagPage);
+    new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList.contains('page')) tagPage(n); }).observe(stackEl, { childList: true });
+  }
+
+  /* ------------------------------------------------------------ textos pensados para el móvil */
+  const REPL = [
+    [/\bmóviles\b/g, 'ordenadores'], [/Móviles/g, 'Ordenadores'], [/móvil/g, 'ordenador'], [/Móvil/g, 'Ordenador'],
+    [/\bToca\b/g, 'Haz clic'], [/\btoca\b/g, 'haz clic'], [/\bTocar\b/g, 'Hacer clic'], [/\bpulsa\b/g, 'haz clic'], [/\bPulsa\b/g, 'Haz clic'],
+    [/\bphones\b/g, 'computers'], [/\bphone\b/g, 'computer'], [/\bPhone\b/g, 'Computer'], [/\bTap\b/g, 'Click'], [/\btap\b/g, 'click'],
+  ];
+  const fixText = s => { let o = s; for (const [re, to] of REPL) o = o.replace(re, to); return o; };
+  const NEEDS = /móvil|Móvil|\bToca\b|\btoca\b|\bTocar\b|\bpulsa\b|\bPulsa\b|phone|Phone|\bTap\b|\btap\b/;
+  const SKIP = 'input, textarea, .g-card b, .g-title, .e-title, .d-desc, .pin-code, code, [data-notr-dsk]';
+  function fixTree(n) {
+    if (n.nodeType === 3) { if (NEEDS.test(n.data) && !(n.parentElement && n.parentElement.closest(SKIP))) { const t = fixText(n.data); if (t !== n.data) n.data = t; } return; }
+    if (n.nodeType !== 1 || n.matches(SKIP)) return;
+    if (n.placeholder && NEEDS.test(n.placeholder)) n.placeholder = fixText(n.placeholder);
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+    for (let t = w.nextNode(); t; t = w.nextNode()) if (NEEDS.test(t.data) && !(t.parentElement && t.parentElement.closest(SKIP))) { const x = fixText(t.data); if (x !== t.data) t.data = x; }
+  }
+  fixTree(document.body);
+  new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') fixTree(m.target); else m.addedNodes.forEach(fixTree); } })
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  /* ------------------------------------------------------------ opciones de streaming de PC */
+  try {
+    SOPT.list_resolution.splice(0, SOPT.list_resolution.length,
+      ['1280x720', '720p'], ['1600x900', '900p'], ['1920x1080', '1080p (Full HD)'], ['2560x1440', '1440p (QHD)'], ['3840x2160', '2160p (4K)'],
+      ['2560x1080', T('2560×1080 (ultrapanorámica 21:9)', '2560×1080 (ultrawide 21:9)')], ['3440x1440', T('3440×1440 (ultrapanorámica 21:9)', '3440×1440 (ultrawide 21:9)')], ['3840x1600', T('3840×1600 (ultrapanorámica 24:10)', '3840×1600 (ultrawide 24:10)')],
+      ['5120x1440', T('5120×1440 (super ultrapanorámica 32:9)', '5120×1440 (super ultrawide 32:9)')], ['5120x2160', T('5120×2160 (5K ultrapanorámica)', '5120×2160 (5K ultrawide)')],
+      ['Native', T('La de tu pantalla', 'Your screen’s')]);
+    SOPT.list_fps.splice(0, SOPT.list_fps.length, ['30', '30 fps'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps'], ['144', '144 fps'], ['165', '165 fps'], ['240', '240 fps']);
+    Object.assign(SOPT, {
+      display_mode: [['fullscreen', T('Pantalla completa', 'Full screen')], ['borderless', T('Ventana sin bordes (pantalla completa)', 'Borderless window (full screen)')], ['windowed', T('En una ventana', 'Windowed')]],
+      video_decoder: [['auto', T('Automático', 'Automatic')], ['hardware', T('Por hardware (GPU)', 'Hardware (GPU)')], ['software', T('Por software (CPU)', 'Software (CPU)')]],
+      capture_system_keys: [['fullscreen', T('Solo en pantalla completa', 'Only in full screen')], ['always', T('Siempre', 'Always')], ['never', T('Nunca', 'Never')]],
+    });
+  } catch { /* la web cambió: se queda con sus opciones */ }
+  const DPICK_T = { display_mode: T('Ventana del juego', 'Game window'), video_decoder: T('Decodificador de vídeo', 'Video decoder'), capture_system_keys: T('Atajos del sistema (Alt+Tab, Windows…)', 'System shortcuts (Alt+Tab, Windows key…)') };
+  const MOBILE_ONLY = ['checkbox_show_onscreen_controls', 'checkbox_vibrate_fallback', 'checkbox_touchscreen_trackpad', 'checkbox_enable_pip', 'checkbox_stretch_video', 'checkbox_unlock_fps'];
+
+  const rerender = view => { const pg = view._page; if (!pg) return; const y = pg.el.scrollTop; Promise.resolve(renderPage(pg)).then(() => { pg.el.scrollTop = y; }); };
+  const findSection = (view, title) => [...view.querySelectorAll('.set-h')].find(h => h.textContent.trim().toLowerCase() === String(title).toLowerCase());
+  const afterSection = h => { let n = h.nextElementSibling; if (n && n.classList.contains('group')) { const f = n.nextElementSibling; if (f && f.classList.contains('set-foot')) n = f; } return n; };
+
+  if (typeof vStreaming === 'function') {
+    const orig = vStreaming;
+    vStreaming = function (a, b, view) {   // eslint-disable-line no-global-assign
+      const r = orig.apply(this, arguments);
+      try {
+        for (const k of MOBILE_ONLY) view.querySelector(`[data-a="sw:${k}"]`)?.remove();
+        view.querySelectorAll('.group').forEach(g => { if (!g.children.length) { const h = g.previousElementSibling, f = g.nextElementSibling; if (f?.classList.contains('set-foot')) f.remove(); if (h?.classList.contains('set-h')) h.remove(); g.remove(); } });
+        const P = sPrefs(), on = k => !!P[k];
+        const pk = (k, ic, label, sub = '') => row('dpick:' + k, ic, label, meta(esc(sName(k, P[k]))) + chev, '', sub);
+        const sr = (k, ic, label, sub = '') => row('sw:' + k, ic, label, sw(on(k)), '', sub);
+        const html = sec(T('Ordenador', 'Computer'),
+          pk('display_mode', 'screen', T('Ventana del juego', 'Game window')) +
+          pk('video_decoder', 'chip', T('Decodificador de vídeo', 'Video decoder'), T('Automático usa la tarjeta gráfica si puede', 'Automatic uses the graphics card when it can')) +
+          pk('capture_system_keys', 'pad', T('Atajos del sistema', 'System shortcuts'), T('Alt+Tab, tecla Windows… van al juego en vez de a este ordenador', 'Alt+Tab, Windows key… go to the game instead of this computer')) +
+          sr('checkbox_mute_on_focus_loss', 'sound', T('Silenciar al cambiar de ventana', 'Mute when switching windows')) +
+          sr('checkbox_background_gamepad', 'pad', T('Mando aunque la ventana no esté activa', 'Controller works in the background')) +
+          sr('checkbox_keep_awake', 'screen', T('No apagar la pantalla mientras juegas', 'Keep the display awake while playing')) +
+          sr('checkbox_absolute_mouse', 'monitor', T('Ratón para escritorio remoto', 'Remote desktop mouse'), T('El puntero va donde está el tuyo; para juegos, mejor apagado', 'The pointer follows yours; turn it off for games')),
+          T('Durante el juego: Ctrl+Alt+Mayús+Q sale de la partida, Ctrl+Alt+Mayús+Z suelta el ratón y Ctrl+Alt+Mayús+S muestra las estadísticas.', 'While playing: Ctrl+Alt+Shift+Q leaves the session, Ctrl+Alt+Shift+Z releases the mouse and Ctrl+Alt+Shift+S shows the stats.'));
+        const tail = view.lastElementChild;
+        if (tail && !tail.className && /height/.test(tail.getAttribute('style') || '')) tail.insertAdjacentHTML('beforebegin', html); else view.insertAdjacentHTML('beforeend', html);
+        if (!view._dskWired) {
+          view._dskWired = true;
+          view.addEventListener('click', e => {
+            const b = e.target.closest('[data-a^="dpick:"]'); if (!b) return;
+            const k = b.dataset.a.slice(6), cur = sPrefs()[k];
+            choose(DPICK_T[k] || k, SOPT[k], cur, v => { setPref(k, v); rerender(view); });
+          });
+        }
+      } catch (e) { console.error(e); }
+      return r;
+    };
+  }
+
+  /* ------------------------------------------------------------ Ajustes: sección «Ordenador» */
+  const ZOOMS = [['auto', T('Automático (según la pantalla)', 'Automatic (by screen)')], ['0.9', '90 %'], ['1', '100 %'], ['1.1', '110 %'], ['1.25', '125 %'], ['1.5', '150 %'], ['1.75', '175 %'], ['2', '200 %']];
+  const zoomName = d => d.zoom === 'auto' ? `${T('Automático', 'Automatic')} · ${Math.round((d.zoomNow || 1) * 100)} %` : `${Math.round(+d.zoom * 100)} %`;
+  if (typeof vSettings === 'function') {
+    const orig = vSettings;
+    vSettings = function (a, b, view) {   // eslint-disable-line no-global-assign
+      const r = orig.apply(this, arguments);
+      try {
+        view.querySelector('[data-a="widgets"]')?.remove();
+        const d = info();
+        const html = sec(T('Ordenador', 'Computer'),
+          row('dsk:zoom', 'screen', T('Tamaño de la interfaz', 'Interface size'), meta(esc(zoomName(d))) + chev, '', T('También con Ctrl + y Ctrl − (Ctrl 0 vuelve a automático)', 'Also Ctrl + and Ctrl − (Ctrl 0 goes back to automatic)')) +
+          row('dsk:fullscreen', 'monitor', T('Pantalla completa', 'Full screen'), sw(!!d.fullscreenNow), '', T('F11 · para la tele o un monitor grande', 'F11 · for the TV or a big monitor')) +
+          row('dsk:minimize', 'controller', T('Minimizar RaspiGames al jugar', 'Minimise RaspiGames while playing'), sw(d.minimize !== false)) +
+          row('dsk:folder', 'folder', T('Carpeta de datos', 'Data folder'), chev, '', T('Equipos emparejados, ajustes y caché de imágenes', 'Paired PCs, settings and image cache')) +
+          (d.moonlight ? '' : row('dsk:nomoon', 'alert', T('Falta el motor de streaming', 'Streaming engine missing'), '', '', T('No se encuentra moonlight-qt: vuelve a instalar RaspiGames', 'moonlight-qt not found: reinstall RaspiGames'))),
+          T('En pantallas grandes (1440p, 4K, ultrapanorámicas o la tele) la interfaz crece sola para que se lea bien desde lejos.', 'On big screens (1440p, 4K, ultrawide or a TV) the interface grows by itself so it reads well from a distance.'));
+        const h = findSection(view, tr('Streaming')) || findSection(view, 'Streaming');
+        const at = h ? afterSection(h) : null;
+        if (at) at.insertAdjacentHTML('afterend', html); else view.insertAdjacentHTML('afterbegin', html);
+        const moonRow = [...view.querySelectorAll('[data-a^="url:https://github.com/moonlight-stream/moonlight-android"]')][0];
+        if (moonRow) moonRow.dataset.a = 'url:https://github.com/moonlight-stream/moonlight-qt';
+        if (!view._dskWired) {
+          view._dskWired = true;
+          view.addEventListener('click', e => {
+            const b = e.target.closest('[data-a^="dsk:"]'); if (!b) return;
+            const k = b.dataset.a.slice(4);
+            if (k === 'zoom') { const d2 = info(); choose(T('Tamaño de la interfaz', 'Interface size'), ZOOMS, String(d2.zoom), v => { N.dskSet('zoom', v); setTimeout(() => rerender(view), 120); }); }
+            else if (k === 'fullscreen') { N.dskFullscreen(); setTimeout(() => rerender(view), 400); }
+            else if (k === 'minimize') { const d2 = info(); N.dskSet('minimize', String(d2.minimize === false)); rerender(view); }
+            else if (k === 'folder') N.dskOpenFolder();
+          });
+        }
+      } catch (e) { console.error(e); }
+      return r;
+    };
+  }
+  try { HANDLERS.dsk = () => { const pg = topPage(); if (pg && /^#\/settings/.test(pg.hash)) refreshPage(pg); }; } catch { /* */ }
+
+  /* ------------------------------------------------------------ atrás: botón del ratón, Alt+←, Retroceso */
+  const back = () => { if (typeof overlays !== 'undefined' && overlays.length) return history.back(); if (history.length > 1) history.back(); };
+  window.addEventListener('mouseup', e => { if (e.button === 3) { e.preventDefault(); back(); } });
+  window.addEventListener('keydown', e => {
+    if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); back(); }
+    else if (e.key === 'Backspace' && !e.target.closest('input, textarea')) { e.preventDefault(); back(); }
+  });
+
+  /* ------------------------------------------------------------ flechas en los carruseles */
+  const svg = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+  const L = document.createElement('button'), R = document.createElement('button');
+  L.className = R.className = 'dsk-arrow'; L.innerHTML = svg('m15 5-7 7 7 7'); R.innerHTML = svg('m9 5 7 7-7 7');
+  L.setAttribute('aria-label', 'Anterior'); R.setAttribute('aria-label', 'Siguiente'); L.tabIndex = R.tabIndex = -1;
+  document.body.append(L, R);
+  let cur = null;
+  const scrollers = () => '.hscroll, .e-chart, .e-flow, .e-track';
+  function place() {
+    if (!cur || !cur.isConnected) { L.classList.remove('on'); R.classList.remove('on'); return; }
+    const r = cur.getBoundingClientRect(), y = r.top + r.height * 0.42;
+    L.style.left = (r.left + 8) + 'px'; R.style.left = (r.right - 52) + 'px'; L.style.top = R.style.top = y + 'px';
+    L.classList.toggle('on', cur.scrollLeft > 4);
+    R.classList.toggle('on', cur.scrollLeft + cur.clientWidth < cur.scrollWidth - 4);
+  }
+  document.addEventListener('mouseover', e => {
+    if (e.target === L || e.target === R || L.contains(e.target) || R.contains(e.target)) return;
+    const s = e.target.closest(scrollers());
+    const ok = s && s.scrollWidth > s.clientWidth + 8 ? s : null;
+    if (ok !== cur) { if (cur) cur.removeEventListener('scroll', place); cur = ok; if (cur) cur.addEventListener('scroll', place, { passive: true }); }
+    place();
+  });
+  document.addEventListener('scroll', e => { if (e.target !== cur) { if (cur) cur.removeEventListener('scroll', place); cur = null; } place(); }, true);
+  const by = dir => { if (!cur) return; cur.scrollBy({ left: dir * cur.clientWidth * 0.85, behavior: 'smooth' }); };
+  L.addEventListener('click', e => { e.stopPropagation(); by(-1); });
+  R.addEventListener('click', e => { e.stopPropagation(); by(1); });
+
+  /* ------------------------------------------------------------ teclado y mando: foco espacial */
+  const FOCUSABLE = 'a[href], button:not([disabled]), [data-a], input, .g-card, [tabindex]:not([tabindex="-1"])';
+  let focusEl = null;
+  const visible = el => {
+    if (!el.isConnected || el.closest('[hidden], .off, .dsk-arrow')) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return false;
+    return r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && getComputedStyle(el).visibility !== 'hidden';
+  };
+  const scope = () => {
+    const sh = document.getElementById('sheet-wrap');
+    if (sh && !sh.hidden) return sh;
+    const top = typeof topPage === 'function' && topPage();
+    return [top && top.el, document.querySelector('.rail')].filter(Boolean);
+  };
+  function candidates() {
+    const s = scope(), list = [];
+    for (const r of Array.isArray(s) ? s : [s]) for (const el of r.querySelectorAll(FOCUSABLE)) {
+      if (el.closest('.g-card') && el.closest('.g-card') !== el) continue;   // la tarjeta entera, no sus partes
+      if (visible(el)) list.push(el);
+    }
+    return list;
+  }
+  function setFocus(el) {
+    if (focusEl) focusEl.classList.remove('dsk-focus');
+    focusEl = el;
+    if (!el) return;
+    el.classList.add('dsk-focus');
+    if (!el.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT)$/.test(el.tagName)) el.tabIndex = -1;
+    try { el.focus({ preventScroll: true }); } catch { /* */ }
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' });
+  }
+  function move(dx, dy) {
+    root.classList.add('dsk-kbd');
+    const list = candidates();
+    if (!focusEl || !list.includes(focusEl)) {
+      const top = typeof topPage === 'function' && topPage();
+      return setFocus(list.find(el => top && top.el.contains(el)) || list[0] || null);
+    }
+    const a = focusEl.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, bestScore = Infinity;
+    for (const el of list) {
+      if (el === focusEl || el.contains(focusEl) || focusEl.contains(el)) continue;
+      const b = el.getBoundingClientRect(), bx = b.left + b.width / 2, by2 = b.top + b.height / 2;
+      const ddx = bx - ax, ddy = by2 - ay;
+      const main = dx ? ddx * dx : ddy * dy;   // avance en la dirección pedida
+      if (main <= 2) continue;
+      const cross = dx ? Math.abs(ddy) : Math.abs(ddx);
+      const overlap = dx ? Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) : Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+      const score = main + cross * (overlap > 0 ? 0.3 : 2.5);
+      if (score < bestScore) { bestScore = score; best = el; }
+    }
+    if (best) setFocus(best);
+    else if (dy) { const top = topPage && topPage(); top?.el.scrollBy({ top: dy * innerHeight * 0.6, behavior: 'smooth' }); }
+  }
+  const activate = () => { if (focusEl && focusEl.isConnected) { if (focusEl.tagName === 'INPUT') focusEl.focus(); else focusEl.click(); } };
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const inInput = e.target.closest && e.target.closest('input, textarea');
+    const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (dirs[e.key] && !(inInput && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))) { e.preventDefault(); if (inInput) e.target.blur(); move(...dirs[e.key]); }
+    else if (e.key === 'Enter' && focusEl && !inInput && root.classList.contains('dsk-kbd')) { e.preventDefault(); activate(); }
+    else if (e.key === 'Tab') root.classList.add('dsk-kbd');
+  }, true);
+  window.addEventListener('mousemove', () => { if (root.classList.contains('dsk-kbd')) { root.classList.remove('dsk-kbd'); setFocus(null); } }, { passive: true });
+
+  // mando (API Gamepad): cruceta/stick = mover, A = entrar, B = atrás, LB/RB = pestaña anterior/siguiente, Start = Ajustes
+  const held = {}; let last = 0;
+  const TABS = ['home', 'collections', 'hosts', 'search'];
+  function poll(t) {
+    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+    if (pads.length && document.hasFocus()) {
+      const p = pads[0], bt = i => !!(p.buttons[i] && p.buttons[i].pressed), ax = i => p.axes[i] || 0;
+      const st = {
+        up: bt(12) || ax(1) < -0.6, down: bt(13) || ax(1) > 0.6, left: bt(14) || ax(0) < -0.6, right: bt(15) || ax(0) > 0.6,
+        a: bt(0), b: bt(1), lb: bt(4), rb: bt(5), start: bt(9),
+      };
+      for (const [k, on] of Object.entries(st)) {
+        const was = held[k];
+        const rep = on && was && t - was > 420 && t - last > 110 && ['up', 'down', 'left', 'right'].includes(k);
+        if (on && (!was || rep)) {
+          if (!was) held[k] = t; last = t;
+          if (k === 'up') move(0, -1); else if (k === 'down') move(0, 1); else if (k === 'left') move(-1, 0); else if (k === 'right') move(1, 0);
+          else if (k === 'a') { root.classList.add('dsk-kbd'); activate(); }
+          else if (k === 'b') back();
+          else if (k === 'lb' || k === 'rb') { try { const i = TABS.indexOf(curTab); switchTab(TABS[(i + (k === 'rb' ? 1 : TABS.length - 1)) % TABS.length]); setFocus(null); } catch { /* */ } }
+          else if (k === 'start') { try { go('#/settings'); } catch { /* */ } }
+        }
+        if (!on) held[k] = 0;
+      }
+    }
+    requestAnimationFrame(poll);
+  }
+  addEventListener('gamepadconnected', () => { root.classList.add('dsk-kbd'); toast && toast(T('Mando conectado', 'Controller connected'), 'pad'); }, { once: false });
+  requestAnimationFrame(poll);
+})();

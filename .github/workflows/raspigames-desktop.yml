@@ -1,0 +1,130 @@
+# RaspiGames para ordenador (desktop/): Windows (.exe instalador + .exe portátil) y Linux (AppImage + tar.gz). Nunca se compila en la Pi.
+#  - tag raspigames-desktop-v*  → Release con los cuatro ficheros
+#  - push a main que toque desktop/ o la web, o a mano → solo compila y deja los ficheros como artefactos
+# El streaming lo hace moonlight-qt (GPLv3, el Moonlight oficial de PC): se descarga su versión publicada y va dentro del paquete.
+name: RaspiGames escritorio
+
+on:
+  push:
+    tags: ['raspigames-desktop-v*']
+    branches: [main]
+    paths: ['desktop/**', 'app/src/main/assets/**', '.github/workflows/raspigames-desktop.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: raspigames-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  MOONLIGHT_VERSION: '6.2.0'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Pruebas (protocolo, INI de moonlight-qt, ajustes) y de la web
+        working-directory: desktop
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node test/run.js
+          node --check main.js && node --check preload.js && node --check web/desktop.js
+      - run: node tools/test-lib.js && node tools/test-meta.js && node tools/test-i18n.js
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: win }
+          - { os: ubuntu-22.04, target: linux }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+
+      - name: Versión (del tag, o 0.0.0-dev)
+        shell: bash
+        working-directory: desktop
+        run: |
+          V="0.0.${GITHUB_RUN_NUMBER}-dev"
+          [ "$GITHUB_REF_TYPE" = tag ] && V="${GITHUB_REF_NAME#raspigames-desktop-v}"
+          npm pkg set version="$V"
+          echo "APP_VERSION=$V" >> "$GITHUB_ENV"
+
+      - name: moonlight-qt (Windows, portátil)
+        if: matrix.target == 'win'
+        shell: bash
+        working-directory: desktop
+        run: |
+          curl -fsSL -o ml.zip "https://github.com/moonlight-stream/moonlight-qt/releases/download/v${MOONLIGHT_VERSION}/MoonlightPortable-x64-${MOONLIGHT_VERSION}.zip"
+          mkdir -p ml-x && unzip -q ml.zip -d ml-x
+          EXE=$(find ml-x -iname Moonlight.exe | head -1); [ -n "$EXE" ] || { echo "::error::no hay Moonlight.exe en el zip"; exit 1; }
+          mkdir -p vendor && mv "$(dirname "$EXE")" vendor/moonlight
+          rm -f vendor/moonlight/portable.dat   # el modo portátil lo pone RaspiGames en SU carpeta de datos, no aquí (Archivos de programa no se puede escribir)
+          ls vendor/moonlight | head -30
+
+      - name: moonlight-qt (Linux, AppImage extraída: sin FUSE dentro de otra AppImage)
+        if: matrix.target == 'linux'
+        working-directory: desktop
+        run: |
+          curl -fsSL -o ml.AppImage "https://github.com/moonlight-stream/moonlight-qt/releases/download/v${MOONLIGHT_VERSION}/Moonlight-${MOONLIGHT_VERSION}-x86_64.AppImage"
+          chmod +x ml.AppImage && ./ml.AppImage --appimage-extract > /dev/null
+          mkdir -p vendor && mv squashfs-root vendor/moonlight
+          ls -la vendor/moonlight | head -20
+          test -x vendor/moonlight/AppRun
+          # ¿arranca? (sin pantalla solo se comprueba que responde a --version)
+          sudo apt-get install -y -qq xvfb > /dev/null
+          (cd "$RUNNER_TEMP" && timeout 60 xvfb-run -a "$GITHUB_WORKSPACE/desktop/vendor/moonlight/AppRun" --version) || echo "::warning::moonlight-qt --version no respondió"
+
+      - name: Compilar
+        shell: bash
+        working-directory: desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npx electron-builder --${{ matrix.target }} --x64 --publish never
+          ls -la dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Prueba de humo (Linux): arranca, carga la web y el puente responde
+        if: matrix.target == 'linux'
+        working-directory: desktop
+        run: |
+          APP=$(ls dist/RaspiGames-*.AppImage | head -1); chmod +x "$APP"
+          "$APP" --appimage-extract > /dev/null && mv squashfs-root app-x
+          RG_SMOKE=1 timeout 90 xvfb-run -a ./app-x/raspigames --no-sandbox 2>&1 | grep -E "^RG_SMOKE" | tee smoke.txt || true
+          grep -q "RG_SMOKE ok" smoke.txt || { echo "::error::la app no pasó la prueba de humo"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RaspiGames-${{ matrix.target }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.AppImage
+            desktop/dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Release
+        run: |
+          ls -la out
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "RaspiGames para PC ${GITHUB_REF_NAME#raspigames-desktop-v}" --latest=false \
+            --notes "Windows: RaspiGames-Setup (instalador) o RaspiGames-Portable (sin instalar). Linux: AppImage (dar permiso de ejecución y abrir) o tar.gz. Incluye moonlight-qt ${MOONLIGHT_VERSION} (GPLv3) como motor de streaming." \
+            || gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
+        env: { GH_TOKEN: '${{ github.token }}' }

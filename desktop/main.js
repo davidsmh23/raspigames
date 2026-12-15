@@ -1,0 +1,412 @@
+'use strict';
+/**
+ * RaspiGames para ordenador (Windows y Linux).
+ *
+ * La interfaz es EXACTAMENTE la web de la APK (app/src/main/assets, sin copiar ni modificar), servida en rg://app/,
+ * más una capa de escritorio (desktop/web/desktop.css + desktop.js) que solo se inyecta aquí: la APK no cambia.
+ * window.RaspiNative tiene la misma forma que el puente de Android (preload.js) y los eventos llegan igual, por
+ * window.RG.ev(tipo, datos). Equipos y emparejamiento: lib/hosts.js + lib/nv.js. Streaming: moonlight-qt (lib/moonlight.js).
+ */
+const { app, BrowserWindow, protocol, ipcMain, shell, screen, net, safeStorage, nativeImage } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { Hosts } = require('./lib/hosts');
+const nv = require('./lib/nv');
+const moonlight = require('./lib/moonlight');
+
+app.setName('RaspiGames');
+if (process.platform === 'win32') app.setAppUserModelId('es.davidsmh.raspigames.desktop');
+if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+
+const DEV = !app.isPackaged;
+const WEB_ROOT = DEV ? path.join(__dirname, '..', 'app', 'src', 'main', 'assets') : path.join(process.resourcesPath, 'web');
+const DSK_ROOT = path.join(__dirname, 'web');
+const DATA = app.getPath('userData');
+const ORIGIN = 'rg://app';
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'rg', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }]);
+
+// ------------------------------------------------------------------ ficheros de datos
+const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch { return d; } };
+const writeJson = (f, v) => { const p = path.join(DATA, f); fs.writeFileSync(p + '.tmp', JSON.stringify(v, null, 1)); fs.renameSync(p + '.tmp', p); };
+
+function identity() {
+  let id = readJson('identity.json', null);
+  if (!id || !id.certPem || !id.keyPem || !id.uniqueId) { id = nv.createIdentity(); writeJson('identity.json', id); }
+  return id;
+}
+
+// ------------------------------------------------------------------ ajustes de streaming (mismas claves que Moonlight Android)
+const PREF_BOOL = ['checkbox_enable_hdr', 'checkbox_enable_perf_overlay', 'checkbox_multi_controller', 'checkbox_enable_sops', 'checkbox_host_audio',
+  'checkbox_flip_face_buttons', 'checkbox_unlock_fps', 'checkbox_stretch_video',
+  // solo escritorio (moonlight-qt)
+  'checkbox_mute_on_focus_loss', 'checkbox_background_gamepad', 'checkbox_keep_awake', 'checkbox_absolute_mouse'];
+const PREF_STR = {
+  list_fps: ['30', '60', '90', '120', '144', '165', '240'],
+  list_audio_config: ['2', '51', '71'],
+  video_format: ['auto', 'forceav1', 'forceh265', 'neverh265'],
+  frame_pacing: ['latency', 'balanced', 'cap-fps', 'smoothness'],
+  display_mode: ['fullscreen', 'borderless', 'windowed'],
+  video_decoder: ['auto', 'hardware', 'software'],
+  capture_system_keys: ['never', 'fullscreen', 'always'],
+};
+const DEFAULT_PREFS = {
+  list_resolution: '1920x1080', list_fps: '60', list_audio_config: '2', video_format: 'auto', frame_pacing: 'balanced',
+  display_mode: 'fullscreen', video_decoder: 'auto', capture_system_keys: 'fullscreen',
+  checkbox_multi_controller: true, checkbox_enable_sops: true, checkbox_mute_on_focus_loss: true, checkbox_keep_awake: true,
+};
+let PREFS = { ...DEFAULT_PREFS, ...readJson('stream.json', {}) };
+
+/** Bitrate recomendado (port de PreferenceConfiguration.getDefaultBitrate, que a su vez es el de moonlight-qt). */
+function defaultBitrate(res, fps) {
+  let w = 1920, h = 1080;
+  if (res === 'Native') { const n = nativeSize(); w = n.w; h = n.h; }
+  else { const m = /^(\d+)x(\d+)$/.exec(String(res)); if (m) { w = +m[1]; h = +m[2]; } }
+  const f = parseInt(fps, 10) || 60;
+  const frameRateFactor = (f <= 60 ? f : Math.sqrt(f / 60) * 60) / 30;
+  const px = [640 * 360, 854 * 480, 1280 * 720, 1920 * 1080, 2560 * 1440, 3840 * 2160], fac = [1, 2, 5, 10, 20, 40];
+  const p = w * h;
+  let rf = fac[fac.length - 1];
+  for (let i = 0; i < px.length; i++) {
+    if (p === px[i]) { rf = fac[i]; break; }
+    if (p < px[i]) { rf = i === 0 ? fac[0] : ((p - px[i - 1]) / (px[i] - px[i - 1])) * (fac[i] - fac[i - 1]) + fac[i - 1]; break; }
+  }
+  return Math.round(rf * frameRateFactor) * 1000;
+}
+
+function readPrefs() {
+  const o = {};
+  for (const k of Object.keys(PREF_STR)) o[k] = PREFS[k] ?? null;
+  o.list_resolution = PREFS.list_resolution;
+  for (const k of PREF_BOOL) o[k] = !!PREFS[k];
+  o.seekbar_bitrate_kbps = PREFS.seekbar_bitrate_kbps || defaultBitrate(PREFS.list_resolution, PREFS.list_fps);
+  return JSON.stringify(o);
+}
+
+function writePref(key, value) {
+  if (key == null || value == null) return false;
+  key = String(key); value = String(value);
+  if (key === 'list_resolution') {
+    const m = /^(\d{3,5})x(\d{3,5})$/.exec(value);
+    if (value !== 'Native' && !(m && +m[1] <= 7680 && +m[2] <= 4320)) return false;
+    PREFS[key] = value;
+  } else if (PREF_STR[key]) { if (!PREF_STR[key].includes(value)) return false; PREFS[key] = value; }
+  else if (PREF_BOOL.includes(key)) PREFS[key] = value === 'true';
+  else if (key === 'seekbar_bitrate_kbps') { const v = parseInt(value, 10); if (!(v >= 500 && v <= 500000)) return false; PREFS[key] = v; }
+  else return false;
+  writeJson('stream.json', PREFS);
+  return true;
+}
+
+// ------------------------------------------------------------------ ajustes de la app de escritorio
+let DSK = { zoom: 'auto', fullscreen: false, minimize: true, ...readJson('desktop.json', {}) };
+const saveDsk = () => writeJson('desktop.json', DSK);
+
+// ------------------------------------------------------------------ ventana
+let win = null, hosts = null, streaming = null, ID = null;
+
+function nativeSize() {
+  const d = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay();
+  return { w: Math.round(d.size.width * d.scaleFactor), h: Math.round(d.size.height * d.scaleFactor) };
+}
+
+/** Escala de la interfaz: en automático crece con la altura de la ventana (pensada para 1080p) para que en 1440p/4K/TV no quede diminuta. */
+function zoomFor(w) {
+  if (DSK.zoom !== 'auto') return Math.min(3, Math.max(0.5, +DSK.zoom || 1));
+  const [cw, ch] = w.getContentSize();
+  const z = Math.min(ch / 1080, cw / 1600);   // ni más alta ni más ancha de lo que cabe (en ultrapanorámico manda la altura)
+  return Math.round(Math.min(2, Math.max(1, z)) * 20) / 20;   // pasos de 5 %
+}
+function applyZoom() { if (win && !win.isDestroyed()) win.webContents.setZoomFactor(zoomFor(win)); }
+
+function pushEvent(type, data) {
+  if (!win || win.isDestroyed() || win.webContents.isLoading()) return;
+  win.webContents.executeJavaScript(`window.RG&&window.RG.ev(${JSON.stringify(type)},${JSON.stringify(data)})`).catch(() => {});
+}
+
+function createWindow() {
+  const st = readJson('window.json', {});
+  win = new BrowserWindow({
+    width: st.width || 1440, height: st.height || 900, x: st.x, y: st.y,
+    minWidth: 420, minHeight: 560,
+    backgroundColor: '#070a12', show: false, autoHideMenuBar: true, title: 'RaspiGames',
+    icon: nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false, backgroundThrottling: true },
+  });
+  win.setMenu(null);
+  if (st.maximized) win.maximize();
+  if (DSK.fullscreen) win.setFullScreen(true);
+  win.webContents.setUserAgent(win.webContents.getUserAgent() + ' RaspiGames/' + app.getVersion() + ' (Desktop)');
+
+  const saveBounds = () => { if (!win.isMaximized() && !win.isFullScreen() && !win.isMinimized()) writeJson('window.json', { ...win.getBounds(), maximized: false }); else writeJson('window.json', { ...readJson('window.json', {}), maximized: win.isMaximized() }); };
+  let bt; const later = () => { clearTimeout(bt); bt = setTimeout(saveBounds, 500); };
+  win.on('resize', () => { later(); applyZoom(); });
+  win.on('move', later);
+  win.on('maximize', later); win.on('unmaximize', later);
+  win.on('enter-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: true }); });
+  win.on('leave-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: false }); });
+  win.on('minimize', () => hosts?.setForeground(false));
+  win.on('restore', () => { hosts?.setForeground(true); pushEvent('resume', {}); });
+  win.on('focus', () => hosts?.setForeground(true));
+  win.once('ready-to-show', () => win.show());
+  setTimeout(() => { if (win && !win.isVisible()) win.show(); }, 6000);
+
+  // solo nuestras páginas dentro de la ventana; cualquier otro enlace se abre en el navegador
+  const external = u => { if (/^https?:\/\//i.test(u) || /^mailto:/i.test(u)) shell.openExternal(u); };
+  win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGIN + '/')) { e.preventDefault(); external(url); } });
+  win.webContents.on('did-finish-load', applyZoom);
+  win.webContents.on('render-process-gone', () => setTimeout(() => win && !win.isDestroyed() && win.reload(), 500));
+
+  // teclado: F11 pantalla completa; Ctrl +/-/0 tamaño de la interfaz; ratón «atrás» (Windows)
+  win.webContents.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown') return;
+    const ctrl = i.control || i.meta;
+    if (i.key === 'F11' || (i.alt && i.key === 'Enter')) { e.preventDefault(); toggleFullscreen(); }
+    else if (ctrl && (i.key === '+' || i.key === '=')) { e.preventDefault(); stepZoom(+0.1); }
+    else if (ctrl && i.key === '-') { e.preventDefault(); stepZoom(-0.1); }
+    else if (ctrl && i.key === '0') { e.preventDefault(); DSK.zoom = 'auto'; saveDsk(); applyZoom(); pushEvent('dsk', { zoom: 'auto' }); }
+    else if ((ctrl && i.shift && i.key.toLowerCase() === 'i') || i.key === 'F12') { if (DEV || process.env.RASPIGAMES_DEVTOOLS) win.webContents.toggleDevTools(); }
+  });
+  win.on('app-command', (e, cmd) => { if (cmd === 'browser-backward' && win.webContents.navigationHistory.canGoBack()) win.webContents.navigationHistory.goBack(); });
+  win.on('closed', () => { win = null; });
+
+  win.loadURL(ORIGIN + '/index.html');
+}
+
+function toggleFullscreen() { if (!win) return; const f = !win.isFullScreen(); win.setFullScreen(f); DSK.fullscreen = f; saveDsk(); }
+function stepZoom(d) { const z = Math.round(Math.min(3, Math.max(0.5, zoomFor(win) + d)) * 20) / 20; DSK.zoom = z; saveDsk(); applyZoom(); pushEvent('dsk', { zoom: z }); }
+
+// ------------------------------------------------------------------ rg://app (assets de la APK + capa de escritorio + carátulas + imágenes)
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.ico': 'image/x-icon' };
+const notFound = () => new Response('Not Found', { status: 404, headers: { 'content-type': 'text/plain' } });
+
+function sniff(b) {
+  if (b[0] === 0x89 && b[1] === 0x50) return 'image/png';
+  if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
+  if (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP') return 'image/webp';
+  if (b.subarray(0, 3).toString() === 'GIF') return 'image/gif';
+  if (b[0] === 0x3c || b[0] === 0xef) return 'image/svg+xml';
+  return 'application/octet-stream';
+}
+
+function serveFile(root, rel) {
+  const f = path.normalize(path.join(root, rel));
+  if (!f.startsWith(path.normalize(root + path.sep))) return notFound();
+  let data;
+  try { data = fs.readFileSync(f); } catch { return notFound(); }
+  return new Response(data, { headers: { 'content-type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' } });
+}
+
+function serveIndex() {
+  let html = fs.readFileSync(path.join(WEB_ROOT, 'index.html'), 'utf8');
+  html = html.replace('</head>', '  <link rel="stylesheet" href="/desktop/desktop.css">\n</head>')
+    .replace(/(<script src="\/static\/widgets\.js"><\/script>)/, '$1\n  <script src="/desktop/desktop.js"></script>');
+  if (!html.includes('/desktop/desktop.js')) html = html.replace('</body>', '  <script src="/desktop/desktop.js"></script>\n</body>');
+  return new Response(html, { headers: { 'content-type': MIME['.html'], 'cache-control': 'no-cache' } });
+}
+
+async function serveCover(p) {
+  const [, , uuid, sid] = p.split('/');
+  const id = parseInt(sid, 10);
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(uuid || '') || !Number.isFinite(id)) return notFound();
+  const dir = path.join(DATA, 'rg-covers'); fs.mkdirSync(dir, { recursive: true });
+  const f = path.join(dir, `${uuid}-${id}.img`);
+  let data = null;
+  try { data = fs.readFileSync(f); } catch { /* */ }
+  if (!data || !data.length) {
+    data = await hosts.boxArt(uuid, id);
+    if (!data || !data.length) return notFound();
+    fs.writeFileSync(f + '.tmp', data); fs.renameSync(f + '.tmp', f);
+  }
+  return new Response(data, { headers: { 'content-type': sniff(data), 'cache-control': 'max-age=86400' } });
+}
+
+// imágenes de Steam/Wikipedia/SteamGridDB guardadas en disco (port de ImgCache.java)
+const IMG_MAX = 500 * 1024 * 1024, IMG_FILE_MAX = 15 * 1024 * 1024;
+let sinceTrim = 0;
+const imgAllowed = u => { try { const x = new URL(u); const h = x.hostname.toLowerCase(); return x.protocol === 'https:' && (h.endsWith('.steamstatic.com') || h === 'steamcdn-a.akamaihd.net' || h === 'upload.wikimedia.org' || h === 'steamgriddb.com' || h.endsWith('.steamgriddb.com')); } catch { return false; } };
+async function serveImg(url) {
+  const src = url.searchParams.get('u');
+  if (!src || src.length > 2000 || !imgAllowed(src)) return notFound();
+  const dir = path.join(DATA, 'rg-img'); fs.mkdirSync(dir, { recursive: true });
+  const key = crypto.createHash('sha1').update(src).digest('hex');
+  const f = path.join(dir, key), miss = f + '.404';
+  const ok = d => new Response(d, { headers: { 'content-type': sniff(d), 'cache-control': 'max-age=31536000', 'access-control-allow-origin': '*' } });
+  try { const d = fs.readFileSync(f); if (d.length) { const t = new Date(); fs.utimes(f, t, t, () => {}); return ok(d); } } catch { /* */ }
+  try { if (Date.now() - fs.statSync(miss).mtimeMs < 86400e3) return notFound(); } catch { /* */ }
+  try {
+    const r = await net.fetch(src, { headers: { 'User-Agent': 'RaspiGames (Desktop; app personal)' } });
+    if (r.status === 404 || r.status === 410) { fs.writeFileSync(miss, ''); return notFound(); }
+    if (r.status !== 200) return notFound();
+    const d = Buffer.from(await r.arrayBuffer());
+    if (!d.length || d.length > IMG_FILE_MAX) return notFound();
+    fs.writeFileSync(f + '.tmp', d); fs.renameSync(f + '.tmp', f);
+    if (++sinceTrim >= 40) { sinceTrim = 0; trimImgs(dir); }
+    return ok(d);
+  } catch { return notFound(); }
+}
+function trimImgs(dir) {
+  try {
+    const all = fs.readdirSync(dir).map(n => { const p = path.join(dir, n); const s = fs.statSync(p); return { p, size: s.size, t: s.mtimeMs }; });
+    let total = all.reduce((a, x) => a + x.size, 0);
+    if (total <= IMG_MAX) return;
+    all.sort((a, b) => a.t - b.t);
+    for (const x of all) { if (total <= IMG_MAX * 0.8) break; total -= x.size; fs.rmSync(x.p, { force: true }); }
+  } catch { /* */ }
+}
+
+function registerProtocol() {
+  protocol.handle('rg', async req => {
+    const url = new URL(req.url);
+    if (url.host !== 'app') return notFound();
+    const p = decodeURIComponent(url.pathname);
+    if (p === '/' || p === '/index.html') return serveIndex();
+    if (p.startsWith('/__cover/')) return serveCover(p);
+    if (p === '/__img') return serveImg(url);
+    if (p.startsWith('/desktop/')) return serveFile(DSK_ROOT, p.slice('/desktop/'.length));
+    return serveFile(WEB_ROOT, p.slice(1));
+  });
+}
+
+// ------------------------------------------------------------------ peticiones a webs públicas (datos de los juegos) y SteamGridDB
+const HTTP_HOSTS = new Set(['store.steampowered.com', 'es.wikipedia.org', 'en.wikipedia.org']);
+async function fetchText(id, url, headers = {}) {
+  let status = 0, text = '';
+  try {
+    const r = await net.fetch(url, { headers: { 'User-Agent': `RaspiGames/${app.getVersion()} (Desktop; app personal)`, Accept: 'application/json', ...headers } });
+    status = r.status;
+    text = (await r.text()).slice(0, 2_000_000);
+  } catch (e) { status = 0; text = String(e.message || e); }
+  pushEvent('http', { id, status, text });
+}
+function fetchPublic(id, url) {
+  try { const u = new URL(url); if (u.protocol !== 'https:' || !HTTP_HOSTS.has(u.hostname)) throw 0; } catch { return pushEvent('http', { id, status: 0, text: 'host' }); }
+  fetchText(id, url);
+}
+const SGDB_PATH = /^\/(games\/steam\/\d{1,9}|search\/autocomplete\/[^/?#]{1,160}|(grids|logos|heroes)\/game\/\d{1,9})(\?[A-Za-z0-9=&_.,%-]{0,200})?$/;
+function sgdbKey() {
+  const k = readJson('keys.json', {}).sgdb;
+  if (!k) return '';
+  try { return safeStorage.isEncryptionAvailable() && k.enc ? safeStorage.decryptString(Buffer.from(k.enc, 'base64')) : (k.plain || ''); } catch { return ''; }
+}
+function setSgdbKey(k) {
+  k = String(k || '').trim();
+  const all = readJson('keys.json', {});
+  if (!k) { delete all.sgdb; writeJson('keys.json', all); return true; }
+  if (!/^[A-Za-z0-9]{16,64}$/.test(k)) return false;
+  all.sgdb = safeStorage.isEncryptionAvailable() ? { enc: safeStorage.encryptString(k).toString('base64') } : { plain: k };
+  writeJson('keys.json', all);
+  return true;
+}
+function fetchSgdb(id, p) {
+  const key = sgdbKey();
+  if (!key) return pushEvent('http', { id, status: 401, text: 'sin-clave' });
+  if (!p || !SGDB_PATH.test(p)) return pushEvent('http', { id, status: 0, text: 'ruta' });
+  fetchText(id, 'https://www.steamgriddb.com/api/v2' + p, { Authorization: 'Bearer ' + key });
+}
+
+// ------------------------------------------------------------------ jugar
+function launch(uuid, appId, name, hdr) {
+  const h = hosts.get(uuid);
+  if (!h) return pushEvent('launch', { uuid, ok: false, msg: 'notready' });
+  if (h.pair !== 'paired' || !h.srvcert) return pushEvent('launch', { uuid, ok: false, msg: 'error:Empareja primero este equipo.' });
+  if (streaming) return pushEvent('launch', { uuid, ok: false, msg: 'error:Ya hay una partida abierta en este ordenador.' });
+  const bin = moonlight.findBinary(DEV ? null : process.resourcesPath, __dirname);
+  if (!bin) return pushEvent('launch', { uuid, ok: false, msg: 'error:No se encuentra el motor de streaming (moonlight-qt). Vuelve a instalar RaspiGames.' });
+  // el nombre que manda la web es el del servidor; si no coincide (p. ej. renombrado a mano), se usa el de la lista
+  const appName = (h.apps || []).find(a => a.id === appId)?.name || name;
+  const all = [...hosts.list.values()];
+  streaming = moonlight.launch({
+    bin, dataDir: DATA, identity: ID, hosts: all, uuid, appName, prefs: PREFS, hdr, native: nativeSize(),
+    onExit: ({ code, log }) => {
+      streaming = null;
+      if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+      hosts.setForeground(true);
+      pushEvent('resume', {});
+      if (code !== 0 && code !== null) { const m = moonlight.explain(log); if (m) pushEvent('launch', { uuid, ok: false, msg: 'error:' + m }); }
+    },
+  });
+  if (DSK.minimize && win) setTimeout(() => { if (streaming && win && !win.isDestroyed()) win.minimize(); }, 1500);
+}
+
+// ------------------------------------------------------------------ puente (mismos métodos que RaspiActivity.Bridge)
+const SUITE = { 'es.davidsmh.raspimusic': 'https://raspimusic.davidsmh.es', 'es.davidsmh.vinilo': 'https://raspimusic.davidsmh.es' };
+const BRIDGE = {
+  version: () => app.getVersion(),
+  reveal: () => { if (win && !win.isVisible()) win.show(); },
+  haptic: () => undefined,
+  hosts: () => hosts.snapshot(),
+  apps: uuid => hosts.apps(uuid),
+  add: a => { hosts.add(a); },
+  remove: u => { hosts.remove(u); },
+  pair: u => { hosts.pair(u); },
+  unpair: u => { hosts.unpair(u); },
+  wake: u => { hosts.wake(u); },
+  launch: (u, id, n, hdr) => { launch(String(u), parseInt(id, 10), String(n || ''), !!hdr); },
+  quit: u => { hosts.quit(u); },
+  streamPrefs: () => readPrefs(),
+  setStreamPref: (k, v) => writePref(k, v),
+  defaultBitrate: (r, f) => defaultBitrate(r, f),
+  http: (id, url) => { fetchPublic(id, String(url)); },
+  widgetsSupported: () => false, pinWidget: () => false, setWidgetData: () => undefined,
+  openApp: pkgs => {
+    const list = String(pkgs || '').split(',').map(s => s.trim());
+    const url = list.map(p => SUITE[p]).find(Boolean) || (list[0] && list[0].startsWith('es.davidsmh.') ? 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(list[0]) : 'https://davidsmh.es');
+    shell.openExternal(url);
+  },
+  canTip: () => false, buy: () => undefined,
+  checkUpdate: () => undefined, canUpdate: () => false, storeState: () => '',
+  openUrl: u => { u = String(u || ''); if (/^https?:\/\//i.test(u)) shell.openExternal(u); },
+  setLang: () => undefined,
+  imgCache: () => true,
+  hasSgdbKey: () => !!sgdbKey(),
+  setSgdbKey: k => setSgdbKey(k),
+  sgdb: (id, p) => { fetchSgdb(id, String(p || '')); },
+  // ---- solo escritorio
+  dskInfo: () => JSON.stringify({ ...DSK, zoomNow: win ? zoomFor(win) : 1, fullscreenNow: !!win?.isFullScreen(), platform: process.platform, native: nativeSize(), moonlight: !!moonlight.findBinary(DEV ? null : process.resourcesPath, __dirname), data: DATA }),
+  dskSet: (k, v) => {
+    if (k === 'zoom') { DSK.zoom = v === 'auto' ? 'auto' : Math.min(3, Math.max(0.5, +v || 1)); saveDsk(); applyZoom(); return true; }
+    if (k === 'minimize') { DSK.minimize = v === 'true' || v === true; saveDsk(); return true; }
+    if (k === 'fullscreen') { const f = v === 'true' || v === true; DSK.fullscreen = f; saveDsk(); win?.setFullScreen(f); return true; }
+    return false;
+  },
+  dskFullscreen: () => { toggleFullscreen(); return !!win?.isFullScreen(); },
+  dskOpenFolder: () => { shell.openPath(DATA); },
+};
+
+ipcMain.on('rn', (e, method, args) => {
+  if (!win || e.sender !== win.webContents || !e.senderFrame || !e.senderFrame.url.startsWith(ORIGIN + '/')) { e.returnValue = null; return; }
+  const fn = Object.prototype.hasOwnProperty.call(BRIDGE, method) ? BRIDGE[method] : null;
+  try { const r = fn ? fn(...(Array.isArray(args) ? args : [])) : null; e.returnValue = r === undefined ? null : r; }
+  catch (err) { console.error(method, err); e.returnValue = null; }
+});
+
+// ------------------------------------------------------------------ arranque
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.whenReady().then(() => {
+  fs.mkdirSync(DATA, { recursive: true });
+  ID = identity();
+  registerProtocol();
+  hosts = new Hosts(DATA, ID, pushEvent);
+  hosts.start();
+  createWindow();
+  if (process.env.RG_SMOKE) smokeTest();
+});
+
+/** Prueba de humo de la CI (RG_SMOKE=1): la web carga con la capa de escritorio, el puente responde y moonlight-qt está dentro. */
+function smokeTest() {
+  const fail = m => { console.log('RG_SMOKE fail ' + m); app.exit(1); };
+  setTimeout(() => fail('timeout'), 60000);
+  win.webContents.once('did-finish-load', () => setTimeout(async () => {
+    try {
+      const r = await win.webContents.executeJavaScript(`({ n: typeof RaspiNative, hosts: Array.isArray(JSON.parse(RaspiNative.hosts())), dsk: document.documentElement.classList.contains('dsk-app'),
+        page: !!document.querySelector('.page'), rail: !!document.querySelector('.rail .tab'), prefs: !!JSON.parse(RaspiNative.streamPrefs()).list_resolution })`);
+      const ml = moonlight.findBinary(DEV ? null : process.resourcesPath, __dirname);
+      console.log('RG_SMOKE ' + JSON.stringify({ ...r, moonlight: ml }));
+      if (r.n === 'object' && r.hosts && r.dsk && r.page && r.rail && r.prefs && ml) { console.log('RG_SMOKE ok'); app.exit(0); } else fail('checks');
+    } catch (e) { fail(e.message); }
+  }, 3000));
+}
+app.on('window-all-closed', () => { hosts?.stop(); app.quit(); });
