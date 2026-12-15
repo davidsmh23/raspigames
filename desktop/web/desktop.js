@@ -53,7 +53,7 @@
       ['Native', T('La de tu pantalla', 'Your screen’s')]);
     SOPT.list_fps.splice(0, SOPT.list_fps.length, ['30', '30 fps'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps'], ['144', '144 fps'], ['165', '165 fps'], ['240', '240 fps']);
     Object.assign(SOPT, {
-      display_mode: [['fullscreen', T('Pantalla completa', 'Full screen')], ['borderless', T('Ventana sin bordes (pantalla completa)', 'Borderless window (full screen)')], ['windowed', T('En una ventana', 'Windowed')]],
+      display_mode: [['embedded', T('Dentro de la ventana de RaspiGames', 'Inside the RaspiGames window')], ['fullscreen', T('Pantalla completa exclusiva (cambia la resolución)', 'Exclusive full screen (changes resolution)')], ['borderless', T('Ventana sin bordes (pantalla completa)', 'Borderless window (full screen)')], ['windowed', T('En una ventana', 'Windowed')]],
       video_decoder: [['auto', T('Automático', 'Automatic')], ['hardware', T('Por hardware (GPU)', 'Hardware (GPU)')], ['software', T('Por software (CPU)', 'Software (CPU)')]],
       capture_system_keys: [['fullscreen', T('Solo en pantalla completa', 'Only in full screen')], ['always', T('Siempre', 'Always')], ['never', T('Nunca', 'Never')]],
     });
@@ -137,6 +137,39 @@
       return r;
     };
   }
+  /* ------------------------------------------------------------ partida DENTRO de la ventana (main.js mete ahí la ventana de moonlight-qt en Windows)
+     Arriba queda esta barra (46 px de CSS, los mismos que reserva main.js) con el juego y los botones; debajo, el vídeo. */
+  const sbar = document.createElement('div'); sbar.id = 'dsk-sbar'; sbar.hidden = true;
+  const sback = document.createElement('div'); sback.id = 'dsk-sback'; sback.hidden = true;
+  document.body.append(sback, sbar);
+  let SINFO = null;
+  function renderBar(d) {
+    SINFO = d;
+    const on = !!(d && d.on);
+    root.classList.toggle('dsk-streaming', on);
+    sbar.hidden = sback.hidden = !on;
+    if (!on) return;
+    const h = typeof HOSTS !== 'undefined' && HOSTS.get(d.uuid);
+    sbar.innerHTML = `<i class="run-dot"></i><b>${esc(d.name || '')}</b><small>${esc(h ? hostName(h) : '')}${d.inside ? ' · ' + T('Ctrl+Alt+Mayús+Z suelta el ratón', 'Ctrl+Alt+Shift+Z releases the mouse') : ''}</small><span class="sp"></span>
+      <button data-x="full">${I('screen')}<span>${T('Pantalla completa', 'Full screen')}</span></button>
+      <button data-x="end">${I('chevL')}<span>${T('Salir de la partida', 'Leave session')}</span></button>
+      <button data-x="quit" class="danger">${I('stop')}<span>${T('Cerrar el juego', 'Close game')}</span></button>`;
+    sback.innerHTML = d.inside
+      ? `<div><span class="spinner"></span><p>${T('Conectando con el equipo…', 'Connecting to your PC…')}</p></div>`
+      : `<div>${I('screen')}<p>${T('El juego se ve en su propia ventana.', 'The game is showing in its own window.')}</p><small>${T('Para tenerlo dentro de RaspiGames hace falta Windows. Ciérralo con los botones de arriba o con Ctrl+Alt+Mayús+Q.', 'Showing it inside RaspiGames needs Windows. Close it with the buttons above or Ctrl+Alt+Shift+Q.')}</small></div>`;
+  }
+  sbar.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !SINFO) return;
+    if (b.dataset.x === 'full') { N.dskFullscreen(); setTimeout(() => N.dskStreamFocus(), 300); }
+    else if (b.dataset.x === 'end') N.dskStreamEnd();
+    else if (b.dataset.x === 'quit') {
+      if (!b.classList.contains('armed')) { b.classList.add('armed'); b.querySelector('span').textContent = T('¿Seguro? Pulsa otra vez', 'Sure? Click again'); setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.querySelector('span').textContent = T('Cerrar el juego', 'Close game'); } }, 3500); return; }
+      const u = SINFO.uuid; N.dskStreamEnd(); setTimeout(() => { try { N.quit(u); } catch { /* */ } }, 1200);
+    }
+  });
+  sback.addEventListener('click', () => N.dskStreamFocus());
+  try { HANDLERS.dskstream = renderBar; renderBar(JSON.parse(N.dskStream() || '{}')); } catch { /* */ }
+
   /* ------------------------------------------------------------ actualizaciones (main.js mira las Releases de GitHub al abrir y cada 6 h) */
   const mb = n => n ? ` · ${(n / 1048576).toFixed(0)} MB` : '';
   try {

@@ -13,7 +13,7 @@ const METHODS = [
   'openApp', 'canTip', 'buy', 'checkUpdate', 'canUpdate', 'storeState', 'openUrl', 'setLang', 'imgCache',
   'hasSgdbKey', 'setSgdbKey', 'sgdb',
   // solo escritorio (desktop.js)
-  'dskInfo', 'dskSet', 'dskFullscreen', 'dskOpenFolder',
+  'dskInfo', 'dskSet', 'dskFullscreen', 'dskOpenFolder', 'dskStream', 'dskStreamEnd', 'dskStreamFocus',
 ];
 const api = {};
 for (const m of METHODS) api[m] = (...a) => call(m, ...a);

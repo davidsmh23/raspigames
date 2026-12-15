@@ -78,7 +78,9 @@ function streamArgs(prefs, { hdr, native }) {
   if (prefs.seekbar_bitrate_kbps) args.push('--bitrate', String(prefs.seekbar_bitrate_kbps));
   args.push('--video-codec', { forceav1: 'AV1', forceh265: 'HEVC', neverh265: 'H.264' }[prefs.video_format] || 'auto');
   args.push('--audio-config', { 51: '5.1-surround', 71: '7.1-surround' }[prefs.list_audio_config] || 'stereo');
-  args.push('--display-mode', ['fullscreen', 'windowed', 'borderless'].includes(prefs.display_mode) ? prefs.display_mode : 'fullscreen');
+  // «embedded» (por defecto): ventana normal que RaspiGames mete dentro de la suya (lib/embed.js); nunca pantalla completa exclusiva
+  const dm = prefs.display_mode === 'embedded' || !prefs.display_mode ? 'windowed' : prefs.display_mode;
+  args.push('--display-mode', ['fullscreen', 'windowed', 'borderless'].includes(dm) ? dm : 'windowed');
   const fp = prefs.frame_pacing || 'latency';   // latency: sin vsync; balanced: vsync; smoothness/cap-fps: vsync + ritmo de fotogramas
   args.push(fp === 'latency' ? '--no-vsync' : '--vsync', fp === 'smoothness' || fp === 'cap-fps' ? '--frame-pacing' : '--no-frame-pacing');
   const tog = (on, name) => args.push(on ? '--' + name : '--no-' + name);

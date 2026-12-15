@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const { Hosts } = require('./lib/hosts');
 const nv = require('./lib/nv');
 const moonlight = require('./lib/moonlight');
+const embedder = require('./lib/embed');
 
 app.setName('RaspiGames');
 if (process.platform === 'win32') app.setAppUserModelId('es.davidsmh.raspigames.desktop');
@@ -47,16 +48,18 @@ const PREF_STR = {
   list_audio_config: ['2', '51', '71'],
   video_format: ['auto', 'forceav1', 'forceh265', 'neverh265'],
   frame_pacing: ['latency', 'balanced', 'cap-fps', 'smoothness'],
-  display_mode: ['fullscreen', 'borderless', 'windowed'],
+  display_mode: ['embedded', 'fullscreen', 'borderless', 'windowed'],
   video_decoder: ['auto', 'hardware', 'software'],
   capture_system_keys: ['never', 'fullscreen', 'always'],
 };
 const DEFAULT_PREFS = {
   list_resolution: '1920x1080', list_fps: '60', list_audio_config: '2', video_format: 'auto', frame_pacing: 'balanced',
-  display_mode: 'fullscreen', video_decoder: 'auto', capture_system_keys: 'fullscreen',
+  display_mode: 'embedded', video_decoder: 'auto', capture_system_keys: 'fullscreen',
   checkbox_multi_controller: true, checkbox_enable_sops: true, checkbox_mute_on_focus_loss: true, checkbox_keep_awake: true,
 };
 let PREFS = { ...DEFAULT_PREFS, ...readJson('stream.json', {}) };
+// 1.0.3: el juego va dentro de la ventana de RaspiGames por defecto (antes, pantalla completa exclusiva: cambiaba la resolución del monitor)
+if (!PREFS.prefsV || PREFS.prefsV < 2) { if (!PREFS.display_mode || PREFS.display_mode === 'fullscreen') PREFS.display_mode = 'embedded'; PREFS.prefsV = 2; }
 
 /** Bitrate recomendado (port de PreferenceConfiguration.getDefaultBitrate, que a su vez es el de moonlight-qt). */
 function defaultBitrate(res, fps) {
@@ -141,11 +144,12 @@ function createWindow() {
 
   const saveBounds = () => { if (!win.isMaximized() && !win.isFullScreen() && !win.isMinimized()) writeJson('window.json', { ...win.getBounds(), maximized: false }); else writeJson('window.json', { ...readJson('window.json', {}), maximized: win.isMaximized() }); };
   let bt; const later = () => { clearTimeout(bt); bt = setTimeout(saveBounds, 500); };
-  win.on('resize', () => { later(); applyZoom(); });
+  win.on('resize', () => { later(); applyZoom(); if (EMB) setTimeout(() => EMB && EMB.relayout(), 30); });
   win.on('move', later);
   win.on('maximize', later); win.on('unmaximize', later);
-  win.on('enter-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: true }); });
-  win.on('leave-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: false }); });
+  win.on('enter-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: true }); if (EMB) setTimeout(() => EMB && EMB.relayout(), 60); });
+  win.on('leave-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: false }); if (EMB) setTimeout(() => EMB && EMB.relayout(), 60); });
+  win.on('focus', () => { if (EMB) setTimeout(() => EMB && EMB.focus(), 30); });
   win.on('minimize', () => hosts?.setForeground(false));
   win.on('restore', () => { hosts?.setForeground(true); pushEvent('resume', {}); });
   win.on('focus', () => hosts?.setForeground(true));
@@ -318,17 +322,46 @@ function launch(uuid, appId, name, hdr) {
   // el nombre que manda la web es el del servidor; si no coincide (p. ej. renombrado a mano), se usa el de la lista
   const appName = (h.apps || []).find(a => a.id === appId)?.name || name;
   const all = [...hosts.list.values()];
+  const inside = PREFS.display_mode === 'embedded';
   streaming = moonlight.launch({
     bin, dataDir: DATA, identity: ID, hosts: all, uuid, appName, prefs: PREFS, hdr, native: nativeSize(),
     onExit: ({ code, log }) => {
       streaming = null;
+      if (EMB) { EMB.stop(); EMB = null; }
+      pushEvent('dskstream', { on: false });
       if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
       hosts.setForeground(true);
       pushEvent('resume', {});
       if (code !== 0 && code !== null) { const m = moonlight.explain(log); if (m) pushEvent('launch', { uuid, ok: false, msg: 'error:' + m }); }
     },
   });
-  if (DSK.minimize && win) setTimeout(() => { if (streaming && win && !win.isDestroyed()) win.minimize(); }, 1500);
+  STREAM_INFO = { uuid, name: appName, inside: inside && embedder.supported() };
+  if (inside) {
+    pushEvent('dskstream', { on: true, uuid, name: appName, inside: embedder.supported(), connecting: true });
+    if (embedder.supported()) {
+      try {
+        EMB = embedder.embed(win, streaming.pid, streamRect, { onFirst: () => pushEvent('dskstream', { on: true, uuid, name: appName, inside: true }) });
+      } catch (e) { console.error('embed', e); EMB = null; }
+    }
+  } else if (DSK.minimize && win) setTimeout(() => { if (streaming && win && !win.isDestroyed()) win.minimize(); }, 1500);
+}
+
+// ------------------------------------------------------------------ stream dentro de la ventana (Windows): la barra de arriba es de la web (desktop.js)
+const STREAM_BAR = 46;   // px de CSS de la barra del stream (#dsk-sbar)
+let EMB = null, STREAM_INFO = null;
+/** Zona del stream en px físicos, relativa al área cliente: todo menos la barra de arriba. */
+function streamRect() {
+  const [w, h] = win.getContentSize();
+  const sf = screen.getDisplayMatching(win.getBounds()).scaleFactor || 1;
+  const bar = Math.round(STREAM_BAR * win.webContents.getZoomFactor() * sf);
+  return { x: 0, y: bar, w: Math.round(w * sf), h: Math.max(1, Math.round(h * sf) - bar) };
+}
+function endStream() {
+  if (!streaming) return;
+  if (EMB && EMB.count()) EMB.close();
+  else try { streaming.kill(); } catch { /* */ }
+  const p = streaming;
+  setTimeout(() => { try { if (streaming === p) p.kill(); } catch { /* */ } }, 4000);   // si no se cerró por las buenas
 }
 
 // ------------------------------------------------------------------ actualizaciones (Releases de GitHub: tags raspigames-desktop-vX.Y.Z)
@@ -411,6 +444,9 @@ const BRIDGE = {
   },
   dskFullscreen: () => { toggleFullscreen(); return !!win?.isFullScreen(); },
   dskOpenFolder: () => { shell.openPath(DATA); },
+  dskStream: () => JSON.stringify(streaming ? { on: true, ...STREAM_INFO, embedded: !!(EMB && EMB.count()) } : { on: false }),
+  dskStreamEnd: () => { endStream(); return true; },
+  dskStreamFocus: () => { EMB && EMB.focus(); return true; },
 };
 
 ipcMain.on('rn', (e, method, args) => {
@@ -431,7 +467,33 @@ app.whenReady().then(() => {
   createWindow();
   scheduleUpdates();
   if (process.env.RG_SMOKE) smokeTest();
+  if (process.env.RG_EMBED_TEST) embedTest();
 });
+
+/** Prueba de la CI en Windows (RG_EMBED_TEST=<fichero>): abre moonlight-qt (su pantalla normal), lo mete dentro de la ventana y comprueba
+    que su ventana es hija de la nuestra y ocupa la zona del stream. Escribe el resultado en el fichero (en Windows la consola no se ve). */
+function embedTest() {
+  const out = process.env.RG_EMBED_TEST;
+  const done = (ok, info) => { try { fs.writeFileSync(out, (ok ? 'RG_EMBED ok ' : 'RG_EMBED fail ') + JSON.stringify(info) + '\n'); } catch { /* */ } app.exit(ok ? 0 : 1); };
+  setTimeout(() => done(false, { why: 'timeout', windows: p ? embedder.windowsOf(p.pid) : [] }), 60000);
+  let p = null;
+  win.webContents.once('did-finish-load', () => setTimeout(() => {
+    try {
+      const bin = moonlight.findBinary(process.resourcesPath, __dirname);
+      if (!bin) return done(false, { why: 'sin moonlight' });
+      const wd = moonlight.workDir(DATA);
+      p = require('child_process').spawn(bin, [], { cwd: wd, stdio: 'ignore' });
+      const e = embedder.embed(win, p.pid, streamRect, {
+        onFirst: () => setTimeout(() => {
+          const hs = e.handles(), parents = hs.map(h => e.parentOf(h));
+          const ok = hs.length > 0 && parents.every(x => x === e.parent);
+          const info = { handles: hs, parents, parent: e.parent, rect: streamRect() };
+          e.close(); e.stop(); setTimeout(() => { try { p.kill(); } catch { /* */ } done(ok, info); }, 1500);
+        }, 2500),
+      });
+    } catch (err) { done(false, { why: String(err && err.stack || err) }); }
+  }, 2000));
+}
 
 /** Prueba de humo de la CI (RG_SMOKE=1): la web carga con la capa de escritorio, el puente responde y moonlight-qt está dentro. */
 function smokeTest() {

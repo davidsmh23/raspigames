@@ -96,6 +96,16 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      - name: 'Prueba en Windows - moonlight-qt dentro de la ventana de RaspiGames'
+        if: matrix.target == 'win'
+        shell: bash
+        working-directory: desktop
+        run: |
+          OUT="$RUNNER_TEMP/embed.txt"
+          (RG_EMBED_TEST="$OUT" timeout 120 ./dist/win-unpacked/RaspiGames.exe --disable-gpu || true)
+          cat "$OUT" 2>/dev/null || echo "sin resultado"
+          grep -q "RG_EMBED ok" "$OUT" || echo "::warning::no se pudo comprobar la ventana incrustada en la máquina de GitHub (ver arriba)"
+
       - name: 'Prueba de humo (Linux) - arranca, carga la web y el puente responde'
         if: matrix.target == 'linux'
         working-directory: desktop

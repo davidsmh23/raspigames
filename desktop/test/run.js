@@ -200,6 +200,8 @@ function fakeServer({ pin }) {
   await t('ajustes → opciones', () => {
     const a = moonlight.streamArgs({ list_resolution: 'Native', list_fps: '120', seekbar_bitrate_kbps: 72000, video_format: 'forceh265', list_audio_config: '51', frame_pacing: 'smoothness', display_mode: 'borderless', checkbox_enable_hdr: true, checkbox_multi_controller: true }, { hdr: true, native: { w: 3440, h: 1440 } }).join(' ');
     for (const x of ['--resolution 3440x1440', '--fps 120', '--bitrate 72000', '--video-codec HEVC', '--audio-config 5.1-surround', '--display-mode borderless', '--vsync', '--frame-pacing', '--hdr', '--multi-controller']) assert.ok(a.includes(x), x + ' en ' + a);
+    assert.ok(moonlight.streamArgs({ display_mode: 'embedded' }, {}).join(' ').includes('--display-mode windowed'), 'dentro de RaspiGames = ventana normal (nunca pantalla completa exclusiva)');
+    assert.ok(moonlight.streamArgs({}, {}).join(' ').includes('--display-mode windowed'), 'por defecto, ventana');
     const b = moonlight.streamArgs({ frame_pacing: 'latency', checkbox_enable_hdr: true }, { hdr: false }).join(' ');
     assert.ok(b.includes('--no-vsync') && b.includes('--no-hdr') && b.includes('--resolution 1920x1080'));
   });
