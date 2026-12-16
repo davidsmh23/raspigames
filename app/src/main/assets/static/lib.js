@@ -13,6 +13,7 @@
   /* c = [color claro, color oscuro] del degradado de sus carátulas/mosaicos. Orden = orden de las colecciones automáticas. */
   const PLATFORMS = [
     { id: 'pc', name: 'PC', tags: ['pc', 'steam', 'epic', 'gog'], c: ['#2b5cff', '#101a4a'], icon: 'monitor' },
+    { id: 'switch2', name: 'Nintendo Switch 2', tags: ['switch 2', 'switch2', 'ns2', 'nintendo switch 2'], c: ['#ff2e4d', '#3a0012'], icon: 'controller' },
     { id: 'switch', name: 'Nintendo Switch', tags: ['switch', 'nsw', 'nintendo switch'], c: ['#e4002b', '#4a0010'], icon: 'controller' },
     { id: 'ps3', name: 'PlayStation 3', tags: ['ps3', 'playstation 3'], c: ['#2a4a9a', '#0a1233'], icon: 'controller' },
     { id: 'ps2', name: 'PlayStation 2', tags: ['ps2', 'playstation 2'], c: ['#3b3fb8', '#12123d'], icon: 'controller' },

@@ -6,6 +6,7 @@ const t = (raw, title, platform, sub) => { const r = L.parseTitle(raw); ok(r.tit
 
 // títulos como los genera gen_catalog.py de play-games (sufijo « · <consola>»)
 t('The Legend of Zelda - Breath of the Wild · Switch', 'The Legend of Zelda - Breath of the Wild', 'switch');
+t('Mario Kart World · Switch 2', 'Mario Kart World', 'switch2');
 t('Sonic The Hedgehog · Mega Drive', 'Sonic The Hedgehog', 'genesis');
 t('Pokémon Esmeralda · GBA', 'Pokémon Esmeralda', 'gba');
 t('Tetris · Game Boy', 'Tetris', 'gb');
