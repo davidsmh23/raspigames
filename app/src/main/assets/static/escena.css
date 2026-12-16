@@ -39,8 +39,8 @@ html, body, #app { background: #0a070c; }
 .card.round .art { border-radius: 50%; }
 .mix-art { border-radius: 16px; }
 /* cada página nueva entra con un leve ascenso (además del deslizamiento de la pila) */
-.page > .pbody > * { animation: e-page-in .55s var(--e-ease) backwards; }
-@keyframes e-page-in { from { opacity: 0; transform: translateY(14px); } }
+.page.fresh > .pbody > *:not(.spinner) { animation: e-page-in .34s var(--e-ease) backwards; }   /* solo páginas recién apiladas y corta: antes TODA página arrancaba invisible 0,55 s */
+@keyframes e-page-in { from { opacity: .35; transform: translateY(10px); } }
 
 /* ---------- utilidades ---------- */
 .e-grad { background: var(--e-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }

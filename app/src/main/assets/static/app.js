@@ -708,7 +708,7 @@ function repaint() {
   }, 120);
 }
 
-function anim(el, kf, o = {}) { return el.animate(kf, Object.assign({ duration: 460, easing: EASE, fill: 'both' }, o)); }
+function anim(el, kf, o = {}) { return el.animate(kf, Object.assign({ duration: 400, easing: EASE, fill: 'both' }, o)); }
 async function transition(from, to, kind, dir = 1) {
   to.el.classList.remove('off');
   if (to.scroll) to.el.scrollTop = to.scroll;
@@ -725,9 +725,10 @@ async function transition(from, to, kind, dir = 1) {
     runs.push(anim(under.el, [{ transform: `translate3d(${k > 0 ? 0 : -30}%,0,0)` }, { transform: `translate3d(${k > 0 ? -30 : 0}%,0,0)` }]));
     runs.push(anim(SHADE, [{ opacity: k > 0 ? 0 : .14 }, { opacity: k > 0 ? .14 : 0 }]));
   } else {
+    // cambio de pestaña: corto y con poco recorrido (antes 400 ms y un 24 %: la página tardaba en «llegar» aunque el dock ya hubiera cambiado)
     to.el.style.zIndex = 3; from.el.style.zIndex = 2;
-    runs.push(anim(to.el, [{ transform: `translate3d(${dir * 24}%,0,0)`, opacity: 0 }, { transform: 'translate3d(0,0,0)', opacity: 1 }], { duration: 400 }));
-    runs.push(anim(from.el, [{ transform: 'translate3d(0,0,0)', opacity: 1 }, { transform: `translate3d(${-dir * 24}%,0,0)`, opacity: 0 }], { duration: 400 }));
+    runs.push(anim(to.el, [{ transform: `translate3d(${dir * 8}%,0,0)`, opacity: 0 }, { transform: 'translate3d(0,0,0)', opacity: 1 }], { duration: 260 }));
+    runs.push(anim(from.el, [{ transform: 'translate3d(0,0,0)', opacity: 1 }, { transform: `translate3d(${-dir * 8}%,0,0)`, opacity: 0 }], { duration: 200 }));
   }
   await Promise.all(runs.map(r => r.finished.catch(() => {})));
   from.el.classList.remove('moving'); to.el.classList.remove('moving');
@@ -756,7 +757,9 @@ async function onHash() {
 async function pushPage(h) {
   const from = topPage(), pg = makePage(h, curTab);
   STACKS[curTab].push(pg);
-  await settle(renderPage(pg), 240);
+  pg.el.classList.add('fresh');   // solo las páginas nuevas de la pila hacen la entrada escalonada (escena.css)
+  setTimeout(() => pg.el.classList.remove('fresh'), 700);
+  await settle(renderPage(pg), 140);
   await transition(from, pg, 'push');
   onPageScroll(pg, true);
 }
@@ -764,18 +767,27 @@ async function popTo(i) {
   const st = STACKS[curTab]; if (i < 0 || i >= st.length - 1) return;
   const from = st[st.length - 1], to = st[i];
   st.splice(i + 1).forEach(p => { if (p !== from) destroyPage(p); });
-  if (to.stale) await settle(renderPage(to), 200);
+  if (to.stale) await settle(renderPage(to), 120);
   await transition(from, to, 'pop');
   (window.requestIdleCallback || setTimeout)(() => destroyPage(from), { timeout: 1000 });
   onPageScroll(to, true);
+}
+/** Deja preparada (oculta) la página de Colecciones en un rato libre tras arrancar: la primera vez que se toca, entra a la vez
+ * que el dock, sin esperar a pintarse. (Equipos no: busca equipos en la red.) */
+function prewarmTabs() {
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 300));
+  for (const t of ['collections']) {
+    if (curTab === t) continue;
+    idle(() => { if (STACKS[t].length) return; const pg = makePage(ROOTS[t], t); STACKS[t].push(pg); renderPage(pg).catch(() => {}); }, { timeout: 3000 });
+  }
 }
 async function showTab(tab, h) {
   const from = topPage(), dir = TAB_ORDER.indexOf(tab) >= TAB_ORDER.indexOf(curTab) ? 1 : -1;
   curTab = tab; setTab(tab);
   const st = STACKS[tab];
   let to = st.find(p => p.hash === h);
-  if (to) { st.splice(st.indexOf(to) + 1).forEach(destroyPage); if (to.stale) await settle(renderPage(to), 200); }
-  else { to = makePage(h, tab); st.push(to); await settle(renderPage(to), 220); }
+  if (to) { st.splice(st.indexOf(to) + 1).forEach(destroyPage); if (to.stale) await settle(renderPage(to), 90); }
+  else { to = makePage(h, tab); st.push(to); await settle(renderPage(to), 90); }
   await transition(from, to, 'tab', dir);
   onPageScroll(to, true);
 }
@@ -1076,7 +1088,7 @@ function boot() {
   const h = location.hash || '#/home';
   curTab = ['home', 'collections', 'hosts', 'search'].find(t => ROOTS[t] === h || h.startsWith(ROOTS[t] + '/')) || 'home';
   setTab(curTab);
-  queueNav(async () => { const pg = makePage(h, curTab); STACKS[curTab].push(pg); pg.el.classList.remove('off'); syncNoDock(h); await renderPage(pg); NATIVE?.reveal?.(); });
+  queueNav(async () => { const pg = makePage(h, curTab); STACKS[curTab].push(pg); pg.el.classList.remove('off'); syncNoDock(h); await renderPage(pg); NATIVE?.reveal?.(); prewarmTabs(); });
   if (NATIVE) {
     try { const arr = JSON.parse(NATIVE.hosts() || '[]'); if (arr.length) onHosts(arr); } catch (e) { console.error(e); }
     for (const u of Object.keys(APPS)) if (HOSTS.has(u)) loadApps(u);   // al momento con la caché de Moonlight; se refresca cuando el equipo responda
