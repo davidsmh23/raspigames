@@ -708,7 +708,7 @@ function repaint() {
   }, 120);
 }
 
-function anim(el, kf, o = {}) { return el.animate(kf, Object.assign({ duration: 400, easing: EASE, fill: 'both' }, o)); }
+function anim(el, kf, o = {}) { return el.animate(kf, Object.assign({ duration: 440, easing: EASE, fill: 'both' }, o)); }
 async function transition(from, to, kind, dir = 1) {
   to.el.classList.remove('off');
   if (to.scroll) to.el.scrollTop = to.scroll;
@@ -727,8 +727,10 @@ async function transition(from, to, kind, dir = 1) {
   } else {
     // cambio de pestaña: corto y con poco recorrido (antes 400 ms y un 24 %: la página tardaba en «llegar» aunque el dock ya hubiera cambiado)
     to.el.style.zIndex = 3; from.el.style.zIndex = 2;
-    runs.push(anim(to.el, [{ transform: `translate3d(${dir * 8}%,0,0)`, opacity: 0 }, { transform: 'translate3d(0,0,0)', opacity: 1 }], { duration: 260 }));
-    runs.push(anim(from.el, [{ transform: 'translate3d(0,0,0)', opacity: 1 }, { transform: `translate3d(${-dir * 8}%,0,0)`, opacity: 0 }], { duration: 200 }));
+    // (2026-12-16) más suave y visible, pero sin esperas: la página ya está pintada cuando empieza; la nueva entra deslizándose con
+    // un leve zoom y la anterior se aparta y se apaga algo antes, para que no se mezclen las dos
+    runs.push(anim(to.el, [{ transform: `translate3d(${dir * 16}%,0,0) scale(.97)`, opacity: 0 }, { transform: 'translate3d(0,0,0) scale(1)', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.22,.8,.24,1)' }));
+    runs.push(anim(from.el, [{ transform: 'translate3d(0,0,0) scale(1)', opacity: 1 }, { transform: `translate3d(${-dir * 12}%,0,0) scale(.97)`, opacity: 0 }], { duration: 340, easing: 'cubic-bezier(.4,0,.6,1)' }));
   }
   await Promise.all(runs.map(r => r.finished.catch(() => {})));
   from.el.classList.remove('moving'); to.el.classList.remove('moving');
