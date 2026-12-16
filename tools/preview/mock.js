@@ -6,7 +6,7 @@
     { uuid: '33333333-aaaa-4bbb-8ccc-000000000003', name: 'Mini-PC', state: 'offline', pair: 'paired', addr: null, manual: '192.168.1.70:47989', local: null, remote: null, mac: true, running: 0, apps: 1 },
   ];
   const names = ['Zelda - Breath of the Wild · Switch', 'Super Mario Odyssey · Switch', 'Mario Kart 8 · Switch', 'Metroid Dread · Switch', 'Crash Bandicoot · PS2', 'Gran Turismo 4 · PS2',
-    'Demon\'s Souls · PS3', 'Pokémon Esmeralda · GBA', 'Sonic The Hedgehog · Mega Drive', 'Super Mario Bros · NES', 'Tetris · Game Boy', 'Mario Kart 7 · 3DS',
+    'Demon\'s Souls · PS3', 'Pokémon Esmeralda · GBA', 'Sonic The Hedgehog · Mega Drive', 'Super Mario Bros · NES', 'Tetris · Game Boy', 'Mario Kart 7 · 3DS', 'Mario Kart World · Switch 2',
     'Heather', 'Outer Wilds', 'Red Dead Redemption 2', 'Hades', 'Celeste', 'BMC4 · Better MC (1.20.1 Forge)', 'Habbercraft (26.3 Fabric)', 'Treasure Arcade · Windows', 'Desktop', 'Steam Big Picture'];
   const APPS = {
     [H[0].uuid]: names.map((n, i) => ({ id: 100 + i, name: n, hdr: false })),

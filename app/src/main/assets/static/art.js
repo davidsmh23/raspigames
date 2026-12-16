@@ -7,7 +7,7 @@
   // [fondo, modo, ancho del logo en %]: «w» = logo en blanco (silueta) sobre el color de marca; «o» = el logo original, sobre fondo claro
   const LIGHT = '#f3f4f8';
   const BRAND = {
-    switch: ['#e60012', 'w', 56], pc: ['#171a21', 'w', 52], windows: ['#0078d4', 'w', 50], minecraft: [LIGHT, 'o', 84],
+    switch: ['#e60012', 'w', 56], switch2: ['#e60012', 'w', 50], pc: ['#171a21', 'w', 52], windows: ['#0078d4', 'w', 50], minecraft: [LIGHT, 'o', 84],
     ps1: ['#2c2f37', 'w', 54], ps2: ['#0c3fa5', 'w', 66], ps3: ['#15171d', 'w', 62], psp: ['#101a2e', 'w', 66],
     wii: ['#2ea8d6', 'w', 56], gc: ['#5b4db3', 'w', 50], '3ds': ['#cd1128', 'w', 50], nds: ['#2a2d35', 'w', 70], atari: ['#d41f2d', 'w', 50],
     n64: [LIGHT, 'o', 84], gba: [LIGHT, 'o', 84], snes: [LIGHT, 'o', 80], nes: [LIGHT, 'o', 78], gb: [LIGHT, 'o', 80], genesis: ['#0a4aa8', 'w', 46],
