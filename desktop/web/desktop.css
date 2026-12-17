@@ -100,6 +100,12 @@ html.dsk-app:not(.dsk-kbd) .dsk-focus { outline: none; }
   html.dsk-app .m-hero img.m-logo { max-width: min(480px, 40%); max-height: clamp(110px, 15vh, 190px); }
   html.dsk-app .m-hero .m-ft { font-size: clamp(44px, 4.4vw, 84px); }
   html.dsk-app .m-hero .pill { height: 44px; padding-inline: 24px; }
+  /* Inicio en PC: el póster vertical a lo ancho se recortaba (p. ej. salía medio logo de Outer Wilds); si hay panorámica, va ella entera
+     de fondo y el logo del juego encima, como en la ficha */
+  html.dsk-app .page[data-route="home"] .m-hero:not(.nocap) .m-hero-bg img.hp { display: none; }
+  html.dsk-app .page[data-route="home"] .m-hero:not(.nocap) .m-hero-bg img.hf.land { height: 100%; object-fit: cover; object-position: 50% 30%; }
+  html.dsk-app .page[data-route="home"] .m-hero.poster:not(.nocap) .m-logo.ok, html.dsk-app .page[data-route="home"] .m-hero.poster:not(.nocap) .g-title { display: block; }
+  html.dsk-app .page[data-route="home"] .m-hero.poster:not(.nocap) .m-logo.ok + .g-title { display: none; }
 
   /* ---------------------------------------------------------- ficha del juego (PC): centrada, a dos columnas, como una tienda de juegos de PC
      ┌ fondo panorámico a lo ancho (hero de Steam/SteamGridDB, desktop.js) ───────────────────────────────┐

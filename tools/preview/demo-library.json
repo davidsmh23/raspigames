@@ -34,7 +34,7 @@
     0,
     1
    ],
-   "ago": 3
+   "ago": 150
   },
   {
    "name": "Cyberpunk 2077",
@@ -42,7 +42,7 @@
    "hosts": [
     0
    ],
-   "ago": 200
+   "ago": 9
   },
   {
    "name": "Elden Ring",
@@ -50,7 +50,7 @@
    "hosts": [
     0
    ],
-   "ago": 90
+   "ago": 300
   },
   {
    "name": "Red Dead Redemption 2",
@@ -58,7 +58,7 @@
    "hosts": [
     0
    ],
-   "ago": 400
+   "ago": 14
   },
   {
    "name": "Outer Wilds",
@@ -66,7 +66,15 @@
    "hosts": [
     0
    ],
-   "ago": 40
+   "ago": 2
+  },
+  {
+   "name": "The Last of Us Part I",
+   "steam": 1888930,
+   "hosts": [
+    0
+   ],
+   "ago": 5
   },
   {
    "name": "Disco Elysium",
@@ -115,7 +123,7 @@
    "hosts": [
     0
    ],
-   "ago": 30
+   "ago": 34
   },
   {
    "name": "Cuphead · Switch",
@@ -131,7 +139,7 @@
    "hosts": [
     0
    ],
-   "ago": 8
+   "ago": 30
   },
   {
    "name": "Stardew Valley · Switch",
@@ -154,7 +162,7 @@
    "hosts": [
     0
    ],
-   "ago": 14
+   "ago": 26
   },
   {
    "name": "Pokémon Esmeralda · GBA",
@@ -367,8 +375,7 @@
     "Disco Elysium",
     "Baldur's Gate 3",
     "Elden Ring",
-    "Red Dead Redemption 2",
-    "Cyberpunk 2077"
+    "Hades"
    ]
   },
   {
@@ -379,15 +386,25 @@
     "Balatro · Switch",
     "Super Mario World · SNES"
    ]
+  },
+  {
+   "name": "Historias",
+   "keys": [
+    "The Last of Us Part I",
+    "Red Dead Redemption 2",
+    "Cyberpunk 2077",
+    "Outer Wilds"
+   ]
   }
  ],
  "fav": [
-  "Hades",
+  "Outer Wilds",
+  "The Last of Us Part I",
+  "Red Dead Redemption 2",
   "Hollow Knight · Switch",
   "Celeste · Switch",
-  "Outer Wilds",
-  "Elden Ring"
+  "Cyberpunk 2077"
  ],
- "daily": "Hades",
- "running": "Hades"
+ "daily": "Outer Wilds",
+ "running": "Cyberpunk 2077"
 }

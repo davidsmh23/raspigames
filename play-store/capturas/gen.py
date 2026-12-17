@@ -115,7 +115,7 @@ def build(L):
      '1-presentacion': ('#07070f', [M, B, O, V], M,
        f'''<div class="abs" style="left:0;right:0;top:150px;text-align:center;z-index:3"><img src="{ICON}" style="width:190px;height:190px;border-radius:46px;box-shadow:0 30px 70px rgba(0,0,30,.55)">
        <h1 style="margin-top:40px">Raspi<em>Games</em></h1><p class="sub">{t('tag')}<br><b style="font-size:32px;opacity:.9">{t('p-sub').split('<br>')[1].replace('<b>','').replace('</b>','')}</b></p></div>'''
-       + duo('ficha-hades', 'inicio') + chip(70, 750, 'noad', t('p-chip'), t('p-chip2'), -3) + chip(560, 1040, 'code', t('p-chip3'), t('p-chip3s'), 4)),
+       + duo('ficha-cyber', 'inicio') + chip(70, 750, 'noad', t('p-chip'), t('p-chip2'), -3) + chip(560, 1040, 'code', t('p-chip3'), t('p-chip3s'), 4)),
      '2-inicio': ('#07080f', [M, B, O, V], M,
        head(t('i-eye'), t('i-h'), t('i-sub')) + phone('inicio', 160, 760) + chip(540, 1092, 'star', t('i-chip'), t('i-chips'), 4)),
      '3-ficha': ('#07080f', [O, M, B, V], O,
