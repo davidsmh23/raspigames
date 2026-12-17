@@ -177,18 +177,28 @@
       if (d.error) return toast(T('No se pudo comprobar: ', 'Could not check: ') + d.error, 'alert', 3200);
       if (d.none) return toast(T(`Tienes la última versión (${d.version})`, `You have the latest version (${d.version})`), 'check', 2600);
       const kind = { setup: T('el instalador', 'the installer'), portable: T('el .exe portátil', 'the portable .exe'), appimage: 'la AppImage', targz: 'el .tar.gz' }[d.variant] || '';
-      const how = d.variant === 'setup' ? T('Ábrelo y se instala encima de esta versión.', 'Open it and it installs over this version.')
+      // d.auto: la app se actualiza sola en su sitio (descarga, comprueba y se reinicia); si no puede (carpeta sin permiso de escritura), descarga a mano
+      const how = d.auto ? T('Se descarga y se instala sola encima de esta; RaspiGames se reinicia.', 'It downloads and installs itself over this one; RaspiGames restarts.')
+        : d.variant === 'setup' ? T('Ábrelo y se instala encima de esta versión.', 'Open it and it installs over this version.')
         : d.variant === 'portable' ? T('Sustituye tu .exe por el nuevo.', 'Replace your .exe with the new one.')
         : d.variant === 'appimage' ? T('Sustituye tu AppImage por la nueva (y dale permiso de ejecución).', 'Replace your AppImage with the new one (and make it executable).')
         : T('Descomprímelo encima de la carpeta actual.', 'Extract it over the current folder.');
       openSheet(`<div class="sgroup"><div class="s-head"><span class="avatar">${I('bolt')}</span><span class="r-text dsk-upd"><b>${T('Hay una versión nueva', 'A new version is available')} · ${esc(d.version)}</b><small>${T('Tienes la', 'You have')} ${esc(d.current)}. ${esc(how)}</small></span></div>
-        ${item('dl', 'bolt', T('Descargar', 'Download'), `<span class="meta">${esc(kind)}${mb(d.size)}</span>`)}
+        ${d.auto ? item('upd', 'bolt', T('Actualizar ahora', 'Update now'), `<span class="meta">${mb(d.size).replace(/^ · /, '')}</span>`) : item('dl', 'bolt', T('Descargar', 'Download'), `<span class="meta">${esc(kind)}${mb(d.size)}</span>`)}
         ${item('page', 'info', T('Ver las novedades', 'What’s new'), '<span class="meta">GitHub</span>')}
         ${item('skip', 'close', T('Saltar esta versión', 'Skip this version'))}</div>` + cancelGroup(), a => {
-        if (a === 'dl') { closeSheet(); N.openUrl(d.download); toast(T('Descargando en tu navegador…', 'Downloading in your browser…'), 'bolt', 3000); }
+        if (a === 'upd') { closeSheet(); N.dskUpdate(); }
+        else if (a === 'dl') { closeSheet(); N.openUrl(d.download); toast(T('Descargando en tu navegador…', 'Downloading in your browser…'), 'bolt', 3000); }
         else if (a === 'page') { closeSheet(); N.openUrl(d.page); }
         else if (a === 'skip') { closeSheet(); N.dskSet('skip', d.version); }
       });
+    };
+    let lastPct = -1;
+    HANDLERS.dskupdprog = d => {   // progreso de «Actualizar ahora» (main.js installUpdate)
+      if (d.error) { lastPct = -1; return toast(T('No se pudo actualizar: ', 'Could not update: ') + d.error, 'alert', 4200); }
+      if (d.stage === 'install') return toast(T(`Instalando la ${d.version}… RaspiGames se reinicia`, `Installing ${d.version}… RaspiGames will restart`), 'bolt', 8000);
+      const pct = Math.floor((d.p || 0) * 100 / 5) * 5;
+      if (pct !== lastPct) { lastPct = pct; toast(T(`Descargando la ${d.version}… ${pct} %`, `Downloading ${d.version}… ${pct}%`), 'bolt', 2500); }
     };
   } catch { /* */ }
 

@@ -381,7 +381,80 @@ async function latestRelease() {
   list.sort((a, b) => (newer(a.tag_name, b.tag_name) ? -1 : newer(b.tag_name, a.tag_name) ? 1 : 0));
   return list[0] || null;
 }
-let updTimer = null;
+let updTimer = null, UPD = null, updating = false;
+/* Actualizar EN SU SITIO (sin pasar por el navegador ni dejar otro .exe en Descargas):
+   descarga el fichero de la Release dentro de la app, comprueba tamaño y SHA-256 (el «digest» que da GitHub) y:
+   - instalador: lo ejecuta en silencio encima de la instalación actual (--updated /S --force-run, como electron-updater) y se cierra;
+   - .exe portátil / AppImage / tar.gz: un pequeño script espera a que esta app se cierre, sustituye el fichero (o la carpeta) y la vuelve a abrir. */
+function selfTarget() {
+  const v = variant();
+  if (v === 'portable') return process.env.PORTABLE_EXECUTABLE_FILE || '';
+  if (v === 'appimage') return process.env.APPIMAGE || '';
+  if (v === 'targz') return path.dirname(process.execPath);
+  return process.execPath;
+}
+function canSelfUpdate() {
+  if (DEV) return false;
+  const v = variant(), t = selfTarget();
+  if (!t) return false;
+  if (v === 'setup') return true;   // el instalador ya sabe dónde está instalada
+  try { fs.accessSync(v === 'targz' ? t : path.dirname(t), fs.constants.W_OK); return true; } catch { return false; }
+}
+async function downloadUpdate(u, onProg) {
+  const dir = path.join(app.getPath('temp'), 'raspigames-update');
+  fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, u.name.replace(/[^A-Za-z0-9._-]/g, '_'));
+  const r = await net.fetch(u.url, { headers: { 'User-Agent': 'RaspiGames-Desktop' } });
+  if (r.status !== 200 || !r.body) throw new Error('GitHub ' + r.status);
+  const total = u.size || +r.headers.get('content-length') || 0, hash = crypto.createHash('sha256'), out = fs.openSync(file, 'w');
+  let got = 0, last = 0;
+  try {
+    const rd = r.body.getReader();
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break;
+      const b = Buffer.from(value); hash.update(b); fs.writeSync(out, b); got += b.length;
+      if (Date.now() - last > 400) { last = Date.now(); onProg(total ? got / total : 0); }
+    }
+  } finally { fs.closeSync(out); }
+  if (u.size && got !== u.size) throw new Error('descarga incompleta');
+  if (u.sha && hash.digest('hex') !== u.sha) throw new Error('la suma SHA-256 no coincide');
+  return file;
+}
+const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+async function installUpdate() {
+  if (updating) return; if (!UPD || !canSelfUpdate()) { pushEvent('dskupdprog', { error: 'no se puede actualizar aquí' }); return; }
+  updating = true;
+  try {
+    const u = UPD, v = variant(), target = selfTarget(), cp = require('child_process');
+    pushEvent('dskupdprog', { stage: 'download', p: 0, version: u.version });
+    const file = await downloadUpdate(u, p => pushEvent('dskupdprog', { stage: 'download', p, version: u.version }));
+    pushEvent('dskupdprog', { stage: 'install', version: u.version });
+    if (streaming) endStream();
+    const go = (cmd, args, opts = {}) => { const c = cp.spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true, ...opts }); c.unref(); };
+    if (v === 'setup') {
+      go(file, ['--updated', '/S', '--force-run']);
+    } else if (v === 'portable') {
+      // espera a que se cierre esta app; el lanzador del portátil aún puede tener el .exe abierto un momento → reintenta el cambio
+      const pq = x => "'" + String(x).replace(/'/g, "''") + "'";
+      const ps = `Wait-Process -Id ${process.pid} -ErrorAction SilentlyContinue; for ($i = 0; $i -lt 90; $i++) { try { Move-Item -Force -LiteralPath ${pq(file)} -Destination ${pq(target)} -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 700 } }; Start-Process -FilePath ${pq(target)}`;
+      go('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-Command', ps]);
+    } else {
+      const env = { ...process.env }; for (const k of ['APPIMAGE', 'APPDIR', 'ARGV0', 'OWD', 'CHROME_DESKTOP']) delete env[k];
+      const wait = `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; done; `;
+      if (v === 'appimage') {
+        const tmp = path.join(path.dirname(target), '.' + path.basename(target) + '.update');
+        fs.copyFileSync(file, tmp); fs.chmodSync(tmp, 0o755); fs.renameSync(tmp, target);   // en Linux se puede sustituir aunque esté abierta
+        go('/bin/sh', ['-c', wait + 'exec ' + shq(target)], { env });
+      } else {
+        go('/bin/sh', ['-c', wait + `tar -xzf ${shq(file)} -C ${shq(target)} --strip-components=1 && exec ${shq(path.join(target, 'raspigames'))}`], { env });
+      }
+    }
+    setTimeout(() => { hosts?.stop(); app.exit(0); }, 600);
+  } catch (e) {
+    updating = false;
+    pushEvent('dskupdprog', { error: String(e.message || e) });
+  }
+}
 async function checkUpdate(manual) {
   try {
     const rel = await latestRelease();
@@ -390,8 +463,10 @@ async function checkUpdate(manual) {
     const version = rel.tag_name.replace(/^raspigames-desktop-v/, '');
     if (!manual && DSK.skipVersion === version) return;
     const asset = (rel.assets || []).find(x => ASSET[variant()].test(x.name));
+    UPD = asset ? { version, url: asset.browser_download_url, name: asset.name, size: asset.size, sha: /^sha256:[0-9a-f]{64}$/i.test(asset.digest || '') ? asset.digest.slice(7).toLowerCase() : '' } : null;
     pushEvent('dskupdate', { version, current: cur, page: rel.html_url, download: asset ? asset.browser_download_url : rel.html_url,
-      file: asset ? asset.name : '', size: asset ? asset.size : 0, variant: variant(), notes: String(rel.body || '').slice(0, 600), manual: !!manual });
+      file: asset ? asset.name : '', size: asset ? asset.size : 0, variant: variant(), notes: String(rel.body || '').slice(0, 600), manual: !!manual,
+      auto: !!(asset && canSelfUpdate()) });
   } catch (e) { if (manual) pushEvent('dskupdate', { error: String(e.message || e) }); }
 }
 function scheduleUpdates() {
@@ -447,6 +522,7 @@ const BRIDGE = {
   dskStream: () => JSON.stringify(streaming ? { on: true, ...STREAM_INFO, embedded: !!(EMB && EMB.count()) } : { on: false }),
   dskStreamEnd: () => { endStream(); return true; },
   dskStreamFocus: () => { EMB && EMB.focus(); return true; },
+  dskUpdate: () => { installUpdate(); return true; },
 };
 
 ipcMain.on('rn', (e, method, args) => {
