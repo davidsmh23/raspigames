@@ -1,12 +1,14 @@
 # RaspiGames para ordenador (desktop/): Windows (.exe instalador + .exe portátil) y Linux (AppImage + tar.gz). Nunca se compila en la Pi.
 #  - tag raspigames-desktop-v*  → Release con los cuatro ficheros
+#  - tag raspigames-v* (la APK)  → lo mismo, con el MISMO número que la APK: Release raspigames-desktop-v<versión de la APK>
+#    (así el .exe y la AppImage van siempre a la par de la APK/Play y el aviso de actualización de la app de PC la ve)
 #  - push a main que toque desktop/ o la web, o a mano → solo compila y deja los ficheros como artefactos
 # El streaming lo hace moonlight-qt (GPLv3, el Moonlight oficial de PC): se descarga su versión publicada y va dentro del paquete.
 name: RaspiGames escritorio
 
 on:
   push:
-    tags: ['raspigames-desktop-v*']
+    tags: ['raspigames-desktop-v*', 'raspigames-v*']
     branches: [main]
     paths: ['desktop/**', 'app/src/main/assets/**', '.github/workflows/raspigames-desktop.yml']
   workflow_dispatch:
@@ -57,7 +59,7 @@ jobs:
         working-directory: desktop
         run: |
           V="0.0.${GITHUB_RUN_NUMBER}-dev"
-          [ "$GITHUB_REF_TYPE" = tag ] && V="${GITHUB_REF_NAME#raspigames-desktop-v}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then V="${GITHUB_REF_NAME#raspigames-desktop-v}"; V="${V#raspigames-v}"; fi
           npm pkg set version="$V"
           echo "APP_VERSION=$V" >> "$GITHUB_ENV"
 
@@ -131,12 +133,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { path: out, merge-multiple: true }
+      - name: Versión y tag de la Release de PC
+        run: |
+          V="${GITHUB_REF_NAME#raspigames-desktop-v}"; V="${V#raspigames-v}"
+          echo "V=$V" >> "$GITHUB_ENV"
+          echo "DTAG=raspigames-desktop-v$V" >> "$GITHUB_ENV"
       - name: Release
         run: |
           ls -la out
-          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "RaspiGames para PC ${GITHUB_REF_NAME#raspigames-desktop-v}" --latest=false \
+          # con el tag de la APK (raspigames-vX) la Release de PC se crea con su propio tag raspigames-desktop-vX sobre el mismo commit
+          gh release create "$DTAG" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RaspiGames para PC ${V}" --latest=false \
             --notes "Windows: RaspiGames-Setup (instalador) o RaspiGames-Portable (sin instalar). Linux: AppImage (dar permiso de ejecución y abrir) o tar.gz. Incluye moonlight-qt ${MOONLIGHT_VERSION} (GPLv3) como motor de streaming." \
-            || gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
+            || gh release upload "$DTAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
         env: { GH_TOKEN: '${{ github.token }}' }
 
       # Enlaces fijos de descarga directa para la web (davidsmh.es/raspigames): una Release «raspigames-desktop-latest» con los mismos ficheros
@@ -149,7 +157,6 @@ jobs:
           cp out/RaspiGames-Portable-*.exe fixed/RaspiGames-Portable.exe
           cp out/RaspiGames-*-x86_64.AppImage fixed/RaspiGames-x86_64.AppImage
           cp out/RaspiGames-*-x64.tar.gz fixed/RaspiGames-x64.tar.gz
-          V="${GITHUB_REF_NAME#raspigames-desktop-v}"
           NOTES="Siempre la última versión de RaspiGames para PC (ahora la ${V}). Enlaces fijos para la web; las versiones con su número están en las Releases raspigames-desktop-v…"
           if gh release view raspigames-desktop-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload raspigames-desktop-latest fixed/* --repo "$GITHUB_REPOSITORY" --clobber
