@@ -79,7 +79,7 @@
           pk('display_mode', 'screen', T('Ventana del juego', 'Game window')) +
           pk('video_decoder', 'chip', T('Decodificador de vídeo', 'Video decoder'), T('Automático usa la tarjeta gráfica si puede', 'Automatic uses the graphics card when it can')) +
           pk('capture_system_keys', 'pad', T('Atajos del sistema', 'System shortcuts'), T('Alt+Tab, tecla Windows… van al juego en vez de a este ordenador', 'Alt+Tab, Windows key… go to the game instead of this computer')) +
-          sr('checkbox_mute_on_focus_loss', 'sound', T('Silenciar al cambiar de ventana', 'Mute when switching windows')) +
+          sr('checkbox_mute_on_focus_loss', 'sound', T('Silenciar al cambiar de ventana', 'Mute when switching windows'), T('Con la partida dentro de la ventana, el sonido puede no volver al regresar', 'With the game inside the window, sound may not come back when you return')) +
           sr('checkbox_background_gamepad', 'pad', T('Mando aunque la ventana no esté activa', 'Controller works in the background')) +
           sr('checkbox_keep_awake', 'screen', T('No apagar la pantalla mientras juegas', 'Keep the display awake while playing')) +
           sr('checkbox_absolute_mouse', 'monitor', T('Ratón para escritorio remoto', 'Remote desktop mouse'), T('El puntero va donde está el tuyo; para juegos, mejor apagado', 'The pointer follows yours; turn it off for games')),

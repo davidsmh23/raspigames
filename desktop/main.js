@@ -55,7 +55,7 @@ const PREF_STR = {
 const DEFAULT_PREFS = {
   list_resolution: '1920x1080', list_fps: '60', list_audio_config: '2', video_format: 'auto', frame_pacing: 'balanced',
   display_mode: 'embedded', video_decoder: 'auto', capture_system_keys: 'fullscreen',
-  checkbox_multi_controller: true, checkbox_enable_sops: true, checkbox_mute_on_focus_loss: true, checkbox_keep_awake: true,
+  checkbox_multi_controller: true, checkbox_enable_sops: true, checkbox_mute_on_focus_loss: false, checkbox_keep_awake: true,
   checkbox_background_gamepad: true,
 };
 let PREFS = { ...DEFAULT_PREFS, ...readJson('stream.json', {}) };
@@ -63,6 +63,9 @@ let PREFS = { ...DEFAULT_PREFS, ...readJson('stream.json', {}) };
 if (!PREFS.prefsV || PREFS.prefsV < 2) { if (!PREFS.display_mode || PREFS.display_mode === 'fullscreen') PREFS.display_mode = 'embedded'; PREFS.prefsV = 2; }
 // 1.2.21: mando en segundo plano por defecto (con la partida dentro de la ventana, al perder el foco el mando dejaba de responder)
 if (PREFS.prefsV < 3) { PREFS.checkbox_background_gamepad = true; PREFS.prefsV = 3; }
+// 1.2.23: sin silenciar al cambiar de ventana. Con la partida dentro de la ventana, SDL no se entera de que vuelve a tener el foco
+// y moonlight-qt nunca quitaba el silencio: al volver se jugaba sin sonido hasta reiniciar la partida.
+if (PREFS.prefsV < 4) { PREFS.checkbox_mute_on_focus_loss = false; PREFS.prefsV = 4; }
 
 /** Bitrate recomendado (port de PreferenceConfiguration.getDefaultBitrate, que a su vez es el de moonlight-qt). */
 function defaultBitrate(res, fps) {

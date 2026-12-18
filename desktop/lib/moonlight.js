@@ -90,7 +90,7 @@ function streamArgs(prefs, { hdr, native }) {
   tog(prefs.checkbox_enable_sops !== false, 'game-optimization');
   tog(!!prefs.checkbox_host_audio, 'audio-on-host');
   tog(!!prefs.checkbox_flip_face_buttons, 'swap-gamepad-buttons');
-  tog(prefs.checkbox_mute_on_focus_loss !== false, 'mute-on-focus-loss');
+  tog(!!prefs.checkbox_mute_on_focus_loss, 'mute-on-focus-loss');
   tog(!!prefs.checkbox_background_gamepad, 'background-gamepad');
   tog(prefs.checkbox_keep_awake !== false, 'keep-awake');
   if (prefs.checkbox_absolute_mouse) args.push('--absolute-mouse');
