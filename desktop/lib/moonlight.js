@@ -142,4 +142,25 @@ function explain(log) {
   return null;
 }
 
-module.exports = { findBinary, workDir, iniFile, syncSettings, streamArgs, launch, explain };
+/**
+ * Mandos que vio moonlight-qt en la última partida, leídos de su registro: «Gamepad N (player P) is: NOMBRE (VID/PID: 0x…/0x…)
+ * (haptic capabilities: 0x…)». Bit 0x10000 = vibración del mando, 0x40000 = vibración de gatillos. Sin esos bits, SDL no puede
+ * hacer vibrar ese mando en este ordenador (controlador de Windows, conexión o firmware del mando), aunque el equipo la mande.
+ */
+function padsFromLog(dataDir) {
+  try {
+    const wd = workDir(dataDir);
+    const f = fs.readdirSync(wd).filter(n => /^Moonlight.*\.log$/i.test(n)).map(n => path.join(wd, n)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+    if (!f) return [];
+    const txt = fs.readFileSync(f, 'utf8').slice(0, 4 * 1024 * 1024);
+    const re = /Gamepad (\d+) \(player (\d+)\) is: (.*?) \(VID\/PID: (0x[0-9a-f]+)\/(0x[0-9a-f]+)\) \(haptic capabilities: (0x[0-9a-f]+)\)/gi;
+    const out = new Map();
+    for (const m of txt.matchAll(re)) {
+      const caps = parseInt(m[6], 16) || 0;
+      out.set(`${m[3]}|${m[4]}|${m[5]}`, { name: m[3], vid: m[4], pid: m[5], caps: m[6], rumble: !!(caps & 0x10000), triggers: !!(caps & 0x40000) });
+    }
+    return [...out.values()];
+  } catch { return []; }
+}
+
+module.exports = { findBinary, workDir, iniFile, syncSettings, streamArgs, launch, explain, padsFromLog };

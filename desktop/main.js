@@ -332,6 +332,8 @@ function launch(uuid, appId, name, hdr) {
     bin, dataDir: DATA, identity: ID, hosts: all, uuid, appName, prefs: PREFS, hdr, native: nativeSize(),
     onExit: ({ code, log }) => {
       streaming = null;
+      const pads = moonlight.padsFromLog(DATA);   // para Ajustes → «Mando de la última partida» (diagnóstico de la vibración)
+      if (pads.length) { DSK.lastPads = { ts: Date.now(), pads }; saveDsk(); }
       if (EMB) { EMB.stop(); EMB = null; }
       pushEvent('dskstream', { on: false });
       if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }

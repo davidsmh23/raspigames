@@ -99,6 +99,28 @@
     };
   }
 
+  /* ------------------------------------------------------------ vibración: lo que vio moonlight-qt en la última partida + prueba local */
+  function padRow(d) {
+    const lp = d.lastPads; if (!lp || !lp.pads || !lp.pads.length) return '';
+    const p = lp.pads[lp.pads.length - 1];
+    const v = p.rumble ? T('admite vibración', 'supports vibration') : T('SIN vibración en este ordenador', 'NO vibration on this computer');
+    const sub = p.rumble ? T('Si no vibra en el juego, el juego o el equipo no la están enviando', 'If it does not vibrate in a game, the game or the host is not sending it')
+      : T('Windows no deja hacerlo vibrar así conectado: prueba por cable USB o con el adaptador inalámbrico de Xbox, o actualiza el mando con la app Accesorios de Xbox', 'Windows cannot make it vibrate this way: try a USB cable or the Xbox Wireless Adapter, or update the controller with the Xbox Accessories app');
+    return row('dsk:padinfo', 'controller', T('Mando de la última partida', 'Controller in the last game'), meta(esc(`${p.name} · ${v}`)), '', sub);
+  }
+  async function testRumble() {
+    const pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean);
+    if (!pads.length) { toast(T('No se ve ningún mando: pulsa un botón del mando y vuelve a probar', 'No controller found: press a controller button and try again'), 'alert', 3600); return; }
+    let ok = 0;
+    for (const g of pads) {
+      const va = g.vibrationActuator;
+      if (!va) continue;
+      try { await va.playEffect(va.type || 'dual-rumble', { duration: 1000, strongMagnitude: 1, weakMagnitude: 1 }); ok++; } catch { /* */ }
+    }
+    toast(ok ? T('Vibración enviada al mando. Si no lo has notado, el fallo está en Windows o en el mando, no en el juego', 'Vibration sent. If you did not feel it, the problem is in Windows or the controller, not the game')
+      : T('Este mando no admite vibración en este ordenador así conectado', 'This controller does not support vibration on this computer as connected'), ok ? 'controller' : 'alert', 5200);
+  }
+
   /* ------------------------------------------------------------ Ajustes: sección «Ordenador» */
   const ZOOMS = [['auto', T('Automático (según la pantalla)', 'Automatic (by screen)')], ['0.9', '90 %'], ['1', '100 %'], ['1.1', '110 %'], ['1.25', '125 %'], ['1.5', '150 %'], ['1.75', '175 %'], ['2', '200 %']];
   const zoomName = d => d.zoom === 'auto' ? `${T('Automático', 'Automatic')} · ${Math.round((d.zoomNow || 1) * 100)} %` : `${Math.round(+d.zoom * 100)} %`;
@@ -115,6 +137,8 @@
           row('dsk:fullscreen', 'monitor', T('Pantalla completa', 'Full screen'), sw(!!d.fullscreenNow), '', T('F11 · para la tele o un monitor grande', 'F11 · for the TV or a big monitor')) +
           row('dsk:minimize', 'controller', T('Minimizar RaspiGames al jugar', 'Minimise RaspiGames while playing'), sw(d.minimize !== false)) +
           row('dsk:folder', 'folder', T('Carpeta de datos', 'Data folder'), chev, '', T('Equipos emparejados, ajustes y caché de imágenes', 'Paired PCs, settings and image cache')) +
+          padRow(d) +
+          row('dsk:rumble', 'controller', T('Probar vibración del mando', 'Test controller vibration'), chev, '', T('Pulsa un botón del mando y luego aquí: debería vibrar 1 segundo', 'Press a controller button, then here: it should vibrate for 1 second')) +
           (d.moonlight ? '' : row('dsk:nomoon', 'alert', T('Falta el motor de streaming', 'Streaming engine missing'), '', '', T('No se encuentra moonlight-qt: vuelve a instalar RaspiGames', 'moonlight-qt not found: reinstall RaspiGames'))),
           T('En pantallas grandes (1440p, 4K, ultrapanorámicas o la tele) la interfaz crece sola para que se lea bien desde lejos.', 'On big screens (1440p, 4K, ultrawide or a TV) the interface grows by itself so it reads well from a distance.'));
         const h = findSection(view, tr('Streaming')) || findSection(view, 'Streaming');
@@ -131,6 +155,7 @@
             else if (k === 'fullscreen') { N.dskFullscreen(); setTimeout(() => rerender(view), 400); }
             else if (k === 'minimize') { const d2 = info(); N.dskSet('minimize', String(d2.minimize === false)); rerender(view); }
             else if (k === 'folder') N.dskOpenFolder();
+            else if (k === 'rumble') testRumble();
           });
         }
       } catch (e) { console.error(e); }
