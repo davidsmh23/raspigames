@@ -28,6 +28,9 @@ function api() {
     ShowWindow: u.func('bool __stdcall ShowWindow(intptr_t hwnd, int cmd)'),
     PostMessageW: u.func('bool __stdcall PostMessageW(intptr_t hwnd, uint32_t msg, uintptr_t wparam, intptr_t lparam)'),
     SetFocus: u.func('intptr_t __stdcall SetFocus(intptr_t hwnd)'),
+    AttachThreadInput: u.func('bool __stdcall AttachThreadInput(uint32_t attach, uint32_t to, bool on)'),
+    SendMessageW: u.func('intptr_t __stdcall SendMessageW(intptr_t hwnd, uint32_t msg, uintptr_t wparam, intptr_t lparam)'),
+    GetThreadId: koffi.load('kernel32.dll').func('uint32_t __stdcall GetCurrentThreadId()'),
   };
   return U;
 }
@@ -37,7 +40,21 @@ const WS_CHILD = 0x40000000, WS_POPUP = 0x80000000, WS_CAPTION = 0x00C00000, WS_
   WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000, WS_VISIBLE = 0x10000000, WS_CLIPSIBLINGS = 0x04000000;
 const WS_EX_APPWINDOW = 0x00040000, WS_EX_TOPMOST = 0x00000008, WS_EX_DLGMODALFRAME = 0x1, WS_EX_WINDOWEDGE = 0x100, WS_EX_CLIENTEDGE = 0x200, WS_EX_STATICEDGE = 0x20000;
 const SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_FRAMECHANGED = 0x20, SWP_SHOWWINDOW = 0x40;
-const SW_SHOW = 5, WM_CLOSE = 0x0010;
+const SW_SHOW = 5, WM_CLOSE = 0x0010, WM_ACTIVATE = 0x0006, WA_ACTIVE = 1;
+
+/**
+ * Devuelve el foco del teclado a la ventana del vídeo (otra app: moonlight-qt). Una ventana hija nunca recibe WM_ACTIVATE y SDL solo
+ * recupera el foco si GetForegroundWindow() es SU ventana, así que al volver (tecla Windows, Alt+Tab, Ctrl+Mayús+Z…) se quedaba sin
+ * teclado, ratón ni mando hasta reiniciar la partida. Se une la cola de entrada de nuestro hilo a la de moonlight-qt, se le da el foco
+ * y se le manda WM_ACTIVATE como si se hubiese activado. El mando, además, va con «mando en segundo plano» (no depende del foco).
+ */
+function giveFocus(h) {
+  const a = api(), pid = [0];
+  const tid = a.GetWindowThreadProcessId(h, pid), me = a.GetThreadId();
+  const att = tid && tid !== me ? a.AttachThreadInput(me, tid, true) : false;
+  try { a.SetFocus(h); a.SendMessageW(h, WM_ACTIVATE, WA_ACTIVE, 0); }
+  finally { if (att) a.AttachThreadInput(me, tid, false); }
+}
 
 const supported = () => process.platform === 'win32';
 const hwndOf = buf => Number(buf.length >= 8 ? buf.readBigUInt64LE(0) : buf.readUInt32LE(0));
@@ -91,7 +108,7 @@ function embed(win, pid, rect, { onFirst } = {}) {
         adopt(hwnd, parent);
         kids.set(hwnd, cls);
         place(hwnd);
-        if (/SDL/i.test(cls)) a.SetFocus(hwnd);   // el vídeo recibe el teclado y el mando
+        if (/SDL/i.test(cls)) giveFocus(hwnd);   // el vídeo recibe el teclado y el mando
         if (first) { first = false; onFirst && onFirst(); }
       }
     } catch (e) { console.error('embed', e); }
@@ -101,7 +118,7 @@ function embed(win, pid, rect, { onFirst } = {}) {
   return {
     count: () => kids.size,
     relayout: () => { for (const [h] of kids) { try { if (a.IsWindow(h)) place(h); } catch { /* */ } } },
-    focus: () => { for (const [h, cls] of kids) if (/SDL/i.test(cls)) try { a.SetFocus(h); } catch { /* */ } },
+    focus: () => { for (const [h, cls] of kids) if (/SDL/i.test(cls) && a.IsWindow(h)) try { giveFocus(h); } catch (e) { console.error('embed focus', e); } },
     /** Cierra moonlight-qt como si se cerrase su ventana (termina la sesión; el juego sigue en el equipo). */
     close: () => { for (const [h] of kids) try { a.PostMessageW(h, WM_CLOSE, 0, 0); } catch { /* */ } },
     stop: () => { clearInterval(timer); timer = null; },

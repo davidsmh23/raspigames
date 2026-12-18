@@ -56,10 +56,13 @@ const DEFAULT_PREFS = {
   list_resolution: '1920x1080', list_fps: '60', list_audio_config: '2', video_format: 'auto', frame_pacing: 'balanced',
   display_mode: 'embedded', video_decoder: 'auto', capture_system_keys: 'fullscreen',
   checkbox_multi_controller: true, checkbox_enable_sops: true, checkbox_mute_on_focus_loss: true, checkbox_keep_awake: true,
+  checkbox_background_gamepad: true,
 };
 let PREFS = { ...DEFAULT_PREFS, ...readJson('stream.json', {}) };
 // 1.0.3: el juego va dentro de la ventana de RaspiGames por defecto (antes, pantalla completa exclusiva: cambiaba la resolución del monitor)
 if (!PREFS.prefsV || PREFS.prefsV < 2) { if (!PREFS.display_mode || PREFS.display_mode === 'fullscreen') PREFS.display_mode = 'embedded'; PREFS.prefsV = 2; }
+// 1.2.21: mando en segundo plano por defecto (con la partida dentro de la ventana, al perder el foco el mando dejaba de responder)
+if (PREFS.prefsV < 3) { PREFS.checkbox_background_gamepad = true; PREFS.prefsV = 3; }
 
 /** Bitrate recomendado (port de PreferenceConfiguration.getDefaultBitrate, que a su vez es el de moonlight-qt). */
 function defaultBitrate(res, fps) {
@@ -149,9 +152,11 @@ function createWindow() {
   win.on('maximize', later); win.on('unmaximize', later);
   win.on('enter-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: true }); if (EMB) setTimeout(() => EMB && EMB.relayout(), 60); });
   win.on('leave-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: false }); if (EMB) setTimeout(() => EMB && EMB.relayout(), 60); });
-  win.on('focus', () => { if (EMB) setTimeout(() => EMB && EMB.focus(), 30); });
+  // al volver a la ventana (Alt+Tab, tecla Windows, clic) el foco lo coge Chromium: se le devuelve al vídeo varias veces seguidas
+  const refocus = () => { if (EMB) for (const ms of [30, 200, 600]) setTimeout(() => { if (EMB && win.isFocused()) EMB.focus(); }, ms); };
+  win.on('focus', refocus);
   win.on('minimize', () => hosts?.setForeground(false));
-  win.on('restore', () => { hosts?.setForeground(true); pushEvent('resume', {}); });
+  win.on('restore', () => { hosts?.setForeground(true); pushEvent('resume', {}); refocus(); });
   win.on('focus', () => hosts?.setForeground(true));
   win.once('ready-to-show', () => win.show());
   setTimeout(() => { if (win && !win.isVisible()) win.show(); }, 6000);
