@@ -48,6 +48,7 @@ function zoomFor(w) {
 function applyZoom() { if (win && !win.isDestroyed()) win.webContents.setZoomFactor(zoomFor(win)); }
 
 function pushEvent(type, data) {
+  if (type === 'launch' && data && /^error/.test(String(data.msg || ''))) console.log('[launch]', data.msg);
   if (!win || win.isDestroyed() || win.webContents.isLoading()) return;
   win.webContents.executeJavaScript(`window.RG&&window.RG.ev(${JSON.stringify(type)},${JSON.stringify(data)})`).catch(() => {});
 }
@@ -68,14 +69,14 @@ function createWindow() {
 
   const saveBounds = () => { if (!win.isMaximized() && !win.isFullScreen() && !win.isMinimized()) writeJson('window.json', { ...win.getBounds(), maximized: false }); else writeJson('window.json', { ...readJson('window.json', {}), maximized: win.isMaximized() }); };
   let bt; const later = () => { clearTimeout(bt); bt = setTimeout(saveBounds, 500); };
-  win.on('resize', () => { later(); applyZoom(); });
+  win.on('resize', () => { later(); applyZoom(); setTimeout(() => EMB?.relayout(), 60); });
   win.on('move', later);
   win.on('maximize', later); win.on('unmaximize', later);
-  win.on('enter-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: true }); });
-  win.on('leave-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: false }); });
+  win.on('enter-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: true }); setTimeout(() => EMB?.relayout(), 300); });
+  win.on('leave-full-screen', () => { applyZoom(); pushEvent('dsk', { fullscreen: false }); setTimeout(() => EMB?.relayout(), 300); });
   win.on('minimize', () => lib?.setForeground(false));
   win.on('restore', () => { lib?.setForeground(true); pushEvent('resume', {}); });
-  win.on('focus', () => lib?.setForeground(true));
+  win.on('focus', () => { lib?.setForeground(true); EMB?.focus(); });
   win.once('ready-to-show', () => win.show());
   setTimeout(() => { if (win && !win.isVisible()) win.show(); }, 6000);
 
@@ -101,13 +102,53 @@ function createWindow() {
   win.loadURL(ORIGIN + '/index.html');
 }
 
+// ------------------------------------------------------------------ juego DENTRO de la ventana (lib/xembed.js, X11): la barra de arriba es de la web (desktop.js)
+const STREAM_BAR = 46;   // px de CSS de la barra (#dsk-sbar)
+let EMB = null, STREAM_INFO = null;
+/** Zona del juego en px físicos, relativa al área cliente: todo menos la barra de arriba. */
+function streamRect() {
+  const [w, h] = win.getContentSize();
+  const sf = screen.getDisplayMatching(win.getBounds()).scaleFactor || 1;
+  const bar = Math.round(STREAM_BAR * win.webContents.getZoomFactor() * sf);
+  return { x: 0, y: bar, w: Math.round(w * sf), h: Math.max(1, Math.round(h * sf) - bar) };
+}
+/** XID de la ventana X11 de RaspiGames (Electron da 4 u 8 bytes según la plataforma). */
+function xidOf() { const b = win.getNativeWindowHandle(); return b.length >= 8 ? Number(b.readBigUInt64LE(0)) : b.readUInt32LE(0); }
+/** Zona (px) para un juego dentro de la ventana, o null si no se puede (no es Linux/X11). */
+function embedArea() {
+  if (process.platform !== 'linux' || !win || win.isDestroyed()) return null;
+  try {
+    const xid = xidOf();
+    if (!require('./lib/xembed').supported(xid)) return null;
+    const r = streamRect(); return { w: r.w, h: r.h };
+  } catch { return null; }
+}
+function embedGame({ name, win: w, alive, gamescope, pgid }) {
+  if (process.platform !== 'linux' || !win || win.isDestroyed() || EMB) return false;
+  let xid = 0; try { xid = xidOf(); } catch (err) { console.log('[embed] sin XID:', err.message); return false; }
+  const info = { uuid: require('./lib/library').UUID, name, inside: true, local: true };
+  let e = null;
+  try {
+    e = require('./lib/xembed').create({
+      parentXid: xid, name: w.name, rect: () => streamRect(), alive, gamescope, pgid, log: m => console.log('[embed]', m),
+      onFirst: () => pushEvent('dskstream', { on: true, ...info, ready: true }),
+      onGone: () => { EMB = null; STREAM_INFO = null; pushEvent('dskstream', { on: false }); if (win && !win.isDestroyed()) { win.show(); win.focus(); } },
+    });
+  } catch (err) { console.error('embed', err); }
+  if (!e) { console.log('[embed] no se pudo incrustar (¿no es X11?) xid=' + xid); return false; }
+  EMB = e; STREAM_INFO = info;
+  if (win.isMinimized()) win.restore();
+  pushEvent('dskstream', { on: true, ...info, ready: false });
+  return true;
+}
+
 function toggleFullscreen() { if (!win) return; const f = !win.isFullScreen(); win.setFullScreen(f); DSK.fullscreen = f; saveDsk(); }
 function stepZoom(d) { const z = Math.round(Math.min(3, Math.max(0.5, zoomFor(win) + d)) * 20) / 20; DSK.zoom = z; saveDsk(); applyZoom(); pushEvent('dsk', { zoom: z }); }
 
 /** Al empezar un juego, RaspiGames se aparta (si así está en Ajustes); al terminar, vuelve al frente. */
 function onRunning(on, again) {
   if (!win || win.isDestroyed()) return;
-  if (on) { if (DSK.minimize) setTimeout(() => { if (win && !win.isDestroyed() && lib && (lib.running.size || lib.pending)) win.minimize(); }, again ? 200 : 2500); }
+  if (on) { if (DSK.minimize && !EMB) setTimeout(() => { if (win && !win.isDestroyed() && lib && !EMB && (lib.running.size || lib.pending)) win.minimize(); }, again ? 200 : 2500); }
   else { if (win.isMinimized()) win.restore(); win.show(); win.focus(); lib.setForeground(true); pushEvent('resume', {}); }
 }
 
@@ -378,9 +419,9 @@ const BRIDGE = {
   },
   dskFullscreen: () => { toggleFullscreen(); return !!win?.isFullScreen(); },
   dskOpenFolder: () => { shell.openPath(DATA); },
-  dskStream: () => JSON.stringify({ on: false }),
+  dskStream: () => JSON.stringify(EMB ? { on: true, ...STREAM_INFO, ready: !!EMB.count() } : { on: false }),
   dskStreamEnd: () => true,
-  dskStreamFocus: () => true,
+  dskStreamFocus: () => { EMB?.focus(); return true; },
   dskUpdate: () => { installUpdate(); return true; },
   // ---- solo esta versión (local.js)
   locInfo: () => JSON.stringify(lib.info()),
@@ -408,13 +449,26 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 app.whenReady().then(() => {
   fs.mkdirSync(DATA, { recursive: true });
   registerProtocol();
-  lib = new Library(DATA, pushEvent, { onRunning, screen: () => { try { return nativeSize(); } catch { return { w: 1920, h: 1080 }; } } });
+  lib = new Library(DATA, pushEvent, { onRunning, embedWin: embedGame, embedArea, screen: () => { try { return nativeSize(); } catch { return { w: 1920, h: 1080 }; } } });
   lib.start();
   createWindow();
   scheduleUpdates();
   if (process.env.RG_SMOKE) smokeTest();
+  if (process.env.RG_LAUNCH) launchTest(process.env.RG_LAUNCH);
   if (process.env.RG_SHOT) shots(process.env.RG_SHOT);
 });
+
+/** Prueba a mano (RG_LAUNCH=<parte del nombre>): escanea y lanza ese juego sin clics (para ver cómo se abre). */
+function launchTest(q) {
+  win.webContents.once('did-finish-load', () => setTimeout(async () => {
+    await lib.scan().catch(() => {});
+    const g = [...lib.games.values()].find(x => x.name.toLowerCase().includes(String(q).toLowerCase()));
+    const id = g && [...lib.byId].find(([, k]) => k === g.key)?.[0];
+    if (!id) return console.log('RG_LAUNCH no encuentro «' + q + '»');
+    console.log('RG_LAUNCH lanzando «' + g.name + '»');
+    lib.launch(id);
+  }, 3000));
+}
 
 /** Capturas para revisar la interfaz (RG_SHOT=<carpeta>; RG_SHOT_PAGES="home,hosts,settings"). */
 function shots(dir) {

@@ -76,5 +76,8 @@
       "artifactName": "RaspiGames-Asus-${version}-${arch}.${ext}",
       "executableName": "raspigames-asus"
     }
+  },
+  "dependencies": {
+    "koffi": "2.16.4"
   }
 }

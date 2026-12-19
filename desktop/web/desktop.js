@@ -175,12 +175,12 @@
     sbar.hidden = sback.hidden = !on;
     if (!on) return;
     const h = typeof HOSTS !== 'undefined' && HOSTS.get(d.uuid);
-    sbar.innerHTML = `<i class="run-dot"></i><b>${esc(d.name || '')}</b><small>${esc(h ? hostName(h) : '')}${d.inside ? ' · ' + T('Ctrl+Alt+Mayús+Z suelta el ratón', 'Ctrl+Alt+Shift+Z releases the mouse') : ''}</small><span class="sp"></span>
+    sbar.innerHTML = `<i class="run-dot"></i><b>${esc(d.name || '')}</b><small>${esc(h ? hostName(h) : '')}${d.inside && !d.local ? ' · ' + T('Ctrl+Alt+Mayús+Z suelta el ratón', 'Ctrl+Alt+Shift+Z releases the mouse') : ''}</small><span class="sp"></span>
       <button data-x="full">${I('screen')}<span>${T('Pantalla completa', 'Full screen')}</span></button>
-      <button data-x="end">${I('chevL')}<span>${T('Salir de la partida', 'Leave session')}</span></button>
+      ${d.local ? '' : `<button data-x="end">${I('chevL')}<span>${T('Salir de la partida', 'Leave session')}</span></button>`}
       <button data-x="quit" class="danger">${I('stop')}<span>${T('Cerrar el juego', 'Close game')}</span></button>`;
     sback.innerHTML = d.inside
-      ? `<div><span class="spinner"></span><p>${T('Conectando con el equipo…', 'Connecting to your PC…')}</p></div>`
+      ? (d.local ? (d.ready ? '' : `<div><span class="spinner"></span><p>${T('Abriendo el juego…', 'Opening the game…')}</p></div>`) : `<div><span class="spinner"></span><p>${T('Conectando con el equipo…', 'Connecting to your PC…')}</p></div>`)
       : `<div>${I('screen')}<p>${T('El juego se ve en su propia ventana.', 'The game is showing in its own window.')}</p><small>${T('Para tenerlo dentro de RaspiGames hace falta Windows. Ciérralo con los botones de arriba o con Ctrl+Alt+Mayús+Q.', 'Showing it inside RaspiGames needs Windows. Close it with the buttons above or Ctrl+Alt+Shift+Q.')}</small></div>`;
   }
   sbar.addEventListener('click', e => {

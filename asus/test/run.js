@@ -81,3 +81,19 @@ console.log('ok');
   assert.strictEqual(H.keepCentered({ env: { XDG_RUNTIME_DIR: '/nonexistent-rg' }, win: { name: 'x', w: 1, h: 1 }, alive: () => false })(), undefined);   // sin Hyprland: no hace nada
   console.log('hypr ok');
 }
+
+// ---- juego dentro de la ventana (lib/xembed.js)
+{
+  const E = require('../lib/xembed');
+  assert.strictEqual(E.isWineDesktop('el_planeta_del_tesoro_minijuegos - Wine Desktop', 'el_planeta_del_tesoro_minijuegos'), true);
+  assert.strictEqual(E.isWineDesktop('El_Planeta - wine desktop', 'el_planeta'), true);
+  assert.strictEqual(E.isWineDesktop('El Planeta del Tesoro Mini-Juegos', 'el_planeta_del_tesoro_minijuegos'), false);   // la ventana del juego, no el escritorio
+  assert.strictEqual(E.isWineDesktop('otro - Wine Desktop', 'el_planeta'), false);
+  assert.strictEqual(E.isWineDesktop('x', ''), false);
+  assert.strictEqual(E.isGamescope('gamescope'), true);
+  assert.strictEqual(E.isGamescope('Termius'), false);
+  // 640x480 centrado debajo de una barra de 57 px en una ventana de 3420x1385
+  assert.deepStrictEqual(E.place({ x: 0, y: 57, w: 3420, h: 1328 }, 640, 480), { x: 1390, y: 481 });
+  assert.deepStrictEqual(E.place({ x: 0, y: 57, w: 400, h: 300 }, 640, 480), { x: 0, y: 57 });   // zona más pequeña que el juego: arriba a la izquierda de la zona
+  console.log('xembed ok');
+}

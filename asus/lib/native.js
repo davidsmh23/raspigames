@@ -164,14 +164,8 @@ class Native {
     const d = path.join(this.cache, 'gow');
     const files = {
       'bash-lib/utils.sh': 'gow_log() { echo "[$(date "+%F %T")] $*"; }\n',
-      // sin sway: el juego se abre directamente en el escritorio. Los de Windows antiguos (RASPIGAMES_UPSCALE=«640x480») pasan por gamescope,
-      // que los amplía a la pantalla (lo que en Wolf hace sway con `output scale`); sin gamescope, Hyprland los centra (lib/hypr.js)
-      'launch-comp.sh': 'source /opt/gow/bash-lib/utils.sh\n'
-        + 'launcher() {\n  gow_log "[local] Starting: $*"\n'
-        + '  if [ -n "$RASPIGAMES_UPSCALE" ] && command -v gamescope >/dev/null 2>&1; then\n'
-        + '    IFS=x read -r _w _h <<< "$RASPIGAMES_UPSCALE"\n'
-        + '    exec gamescope -W "${GAMESCOPE_WIDTH:-1920}" -H "${GAMESCOPE_HEIGHT:-1080}" -w "$_w" -h "$_h" -S integer -f -- "$@"\n'
-        + '  fi\n  exec "$@"\n}\n',
+      // sin sway: el juego se abre directamente en el escritorio (si hay gamescope, envuelve a todo el sandbox desde fuera: ver prepare())
+      'launch-comp.sh': 'source /opt/gow/bash-lib/utils.sh\nlauncher() { gow_log "[local] Starting: $*"; exec "$@"; }\n',
       'startup.d/.keep': '',
       'bin/rpcs3': '#!/bin/sh\nexec /opt/rpcs3/AppRun "$@"\n',
       'bin/eglantine': '#!/bin/sh\nexec /opt/eglantine/AppRun "$@"\n',
@@ -208,7 +202,7 @@ class Native {
    * Prepara (monta la Pi y copia el emulador) y devuelve {cmd, cwd, env} para lanzar el juego. g = juego de lib/play.js.
    * size = {w, h} de la pantalla (lo que en Wolf es la resolución del cliente).
    */
-  async prepare(g, size = { w: 1920, h: 1080 }) {
+  async prepare(g, size = { w: 1920, h: 1080 }, embedArea = null) {
     const w = g.launch && g.launch.wolf;
     if (!w) throw new Error('Este juego no es del catálogo de Wolf.');
     const steam = /^Wolfsteam(\d+)$/.exec(w.name || '') || /start-steam-(\d+)\.sh/.exec((w.mounts || []).join(' '));
@@ -264,11 +258,21 @@ class Native {
       RASPIGAMES_LOCAL: '1',
     });
     const sid = this.sessionId(emuDir); if (sid) env.WOLF_SESSION_ID = sid;
-    // juegos de Windows antiguos: escritorio virtual de Wine a resolución nativa (ver lib/hypr.js)
+    // juegos de Windows antiguos: escritorio virtual de Wine a resolución nativa (ver lib/hypr.js y lib/xembed.js)
     const win = require('./hypr').winDesktop(script);
-    const upscale = !!(win && this.which('gamescope'));
-    if (upscale) env.RASPIGAMES_UPSCALE = `${win.w}x${win.h}`;
-    return { cmd: [this.which('bwrap'), ...a, '--chdir', '/home/retro', 'bash', STARTUP], cwd: this.home, env, local: true, win, upscale };
+    // gamescope (ampliar el juego) es EXPERIMENTAL: en el Asus el juego se cierra solo al arrancar dentro de él; de momento solo con RASPIGAMES_GAMESCOPE=1
+    const gs = win && this.env.RASPIGAMES_GAMESCOPE === '1' && this.which('gamescope');
+    let cmd = [this.which('bwrap'), ...a, '--chdir', '/home/retro', 'bash', STARTUP];
+    if (gs) {
+      // gamescope amplía el juego a la pantalla (lo que en Wolf hace sway con `output scale`). Va FUERA del sandbox: dentro, /tmp/.X11-unix (de root)
+      // se ve como «nobody» y su Xwayland no arranca. Con zona de incrustación, como cliente X11 (sin WAYLAND_DISPLAY) para poder meterlo en la ventana.
+      const g = [gs, '-w', String(win.w), '-h', String(win.h), '-S', 'integer'];
+      if (embedArea) { g.push('-W', String(embedArea.w), '-H', String(embedArea.h)); delete env.WAYLAND_DISPLAY; env.SDL_VIDEODRIVER = 'x11'; }
+      else g.push('-W', String(size.w), '-H', String(size.h), '-f');
+      const bi = cmd.indexOf('--chdir');
+      cmd = ['/usr/bin/env', `HOME=${this.home}`, ...g, '--', ...cmd.slice(0, bi), '--setenv', 'HOME', '/home/retro', '--setenv', 'ENABLE_GAMESCOPE_WSI', '0', ...cmd.slice(bi)];
+    }
+    return { cmd, cwd: this.home, env, local: true, win, upscale: !!gs, embedded: !!(gs && embedArea) };
   }
 
   /** Steam: el juego tiene que estar instalado en el Steam de este escritorio (bibliotecas de ~/.local/share/Steam). */

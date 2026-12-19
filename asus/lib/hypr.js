@@ -9,6 +9,7 @@
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { isWineDesktop } = require('./xembed');
 
 /** {name, w, h} del escritorio virtual de Wine del script de arranque de un juego, o null si no usa uno. */
 function winDesktop(script) {
@@ -71,7 +72,7 @@ function keepCentered({ env, win, alive, every = 1000, log = () => {} }) {
       if (lua === null) lua = /^ok/.test(String(await hyprctl(['dispatch', 'hl.dsp.exec_cmd("true")'], henv)).trim());   // sonda: ¿entiende los dispatchers Lua?
       const clients = JSON.parse(cj), mons = JSON.parse(mj);
       for (const c of clients) {
-        if (!c.xwayland || c.title !== win.name) continue;
+        if (!c.xwayland || !isWineDesktop(c.title, win.name)) continue;
         seen = true;
         const mon = mons.find(m => m.id === c.monitor) || mons[0];
         const cmds = mon ? fixCommands(c, mon, win.w, win.h, lua) : [];

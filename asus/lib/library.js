@@ -43,6 +43,8 @@ class Library {
     this.procDir = opts.procDir || '/proc';
     this.onRunning = opts.onRunning || (() => {});
     this.screen = opts.screen || (() => ({ w: 1920, h: 1080 }));
+    this.embedArea = opts.embedArea || (() => null);   // → {w, h} de la zona de la ventana de RaspiGames donde cabe un juego, o null si no se puede incrustar
+    this.embedWin = opts.embedWin || (() => false);   // ({key, name, win, alive}) → true si el juego va dentro de la ventana de RaspiGames
     this.native = new Native({ home: this.home, env: this.env });
     this.file = path.join(dir, 'local.json');
     this.cfg = this.loadCfg();
@@ -169,7 +171,7 @@ class Library {
     if (g.launch && g.launch.wolf) {   // catálogo de Wolf: montar la Pi y copiar el emulador (la primera vez tarda) y luego lanzar igual que los demás
       if (this.preparing) return this.emit('launch', { uuid: UUID, ok: false, msg: 'error:Ya se está preparando otro juego.' });
       this.preparing = key; this.pending = { key, at: Date.now() }; this.push(true);
-      this.native.prepare(g, this.screen()).then(l => { this.preparing = null; this.spawnGame(key, g, l); })
+      this.native.prepare(g, this.screen(), this.embedArea()).then(l => { this.preparing = null; this.spawnGame(key, g, l); })
         .catch(e => { this.preparing = null; this.pending = null; this.push(true); this.emit('launch', { uuid: UUID, ok: false, msg: 'error:' + (e.message || e) }); });
       return;
     }
@@ -196,9 +198,11 @@ class Library {
     child.unref();
     if (!l.launcher && child.pid) this.tracked.set(key, child.pid);   // detached → su propio grupo de procesos (pgid = pid)
     // juego de Windows antiguo (escritorio virtual de Wine de 640x480…): sin gamescope, Hyprland lo teselaba y quedaba en una esquina → centrarlo
-    if (l.win && !l.upscale && child.pid) {
+    if (l.win && child.pid && (!l.upscale || l.embedded)) {
       const pg = child.pid;
-      H.keepCentered({ env: this.env, win: l.win, alive: () => { try { process.kill(-pg, 0); return true; } catch { return false; } } });
+      const alive = () => { try { process.kill(-pg, 0); return true; } catch { return false; } };
+      // dentro de la ventana de RaspiGames (X11; con gamescope, su ventana); si no se puede, ventana propia centrada por Hyprland
+      if (!this.embedWin({ key, name: g.name, win: l.win, alive, gamescope: !!l.upscale, pgid: pg }) && !l.upscale) H.keepCentered({ env: this.env, win: l.win, alive });
     }
     this.pending = { key, at: Date.now() };
     this.lastPlayed = key;
