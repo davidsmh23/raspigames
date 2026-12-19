@@ -17,6 +17,7 @@ const W = require('./play');
 const { Native } = require('./native');
 const P = require('./procs');
 const U = require('./util');
+const H = require('./hypr');
 
 const UUID = 'este-equipo-local';
 const POLL_MS = 3000, POLL_BG_MS = 10000, GRACE_MS = 90000, RESCAN_MS = 10 * 60e3;
@@ -194,6 +195,11 @@ class Library {
     child.on('error', e => { failed = true; this.pending = null; this.tracked.delete(key); this.emit('launch', { uuid: UUID, ok: false, msg: 'error:' + (e.message || e) }); this.push(); });
     child.unref();
     if (!l.launcher && child.pid) this.tracked.set(key, child.pid);   // detached → su propio grupo de procesos (pgid = pid)
+    // juego de Windows antiguo (escritorio virtual de Wine de 640x480…): sin gamescope, Hyprland lo teselaba y quedaba en una esquina → centrarlo
+    if (l.win && !l.upscale && child.pid) {
+      const pg = child.pid;
+      H.keepCentered({ env: this.env, win: l.win, alive: () => { try { process.kill(-pg, 0); return true; } catch { return false; } } });
+    }
     this.pending = { key, at: Date.now() };
     this.lastPlayed = key;
     setTimeout(() => { if (!failed) { this.emit('launch', { uuid: UUID, ok: true, msg: 'started' }); this.onRunning(true); this.push(); } }, 50);

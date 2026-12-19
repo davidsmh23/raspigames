@@ -164,8 +164,14 @@ class Native {
     const d = path.join(this.cache, 'gow');
     const files = {
       'bash-lib/utils.sh': 'gow_log() { echo "[$(date "+%F %T")] $*"; }\n',
-      // sin sway: el juego se abre directamente en el escritorio
-      'launch-comp.sh': 'source /opt/gow/bash-lib/utils.sh\nlauncher() { gow_log "[local] Starting: $*"; exec "$@"; }\n',
+      // sin sway: el juego se abre directamente en el escritorio. Los de Windows antiguos (RASPIGAMES_UPSCALE=«640x480») pasan por gamescope,
+      // que los amplía a la pantalla (lo que en Wolf hace sway con `output scale`); sin gamescope, Hyprland los centra (lib/hypr.js)
+      'launch-comp.sh': 'source /opt/gow/bash-lib/utils.sh\n'
+        + 'launcher() {\n  gow_log "[local] Starting: $*"\n'
+        + '  if [ -n "$RASPIGAMES_UPSCALE" ] && command -v gamescope >/dev/null 2>&1; then\n'
+        + '    IFS=x read -r _w _h <<< "$RASPIGAMES_UPSCALE"\n'
+        + '    exec gamescope -W "${GAMESCOPE_WIDTH:-1920}" -H "${GAMESCOPE_HEIGHT:-1080}" -w "$_w" -h "$_h" -S integer -f -- "$@"\n'
+        + '  fi\n  exec "$@"\n}\n',
       'startup.d/.keep': '',
       'bin/rpcs3': '#!/bin/sh\nexec /opt/rpcs3/AppRun "$@"\n',
       'bin/eglantine': '#!/bin/sh\nexec /opt/eglantine/AppRun "$@"\n',
@@ -258,7 +264,11 @@ class Native {
       RASPIGAMES_LOCAL: '1',
     });
     const sid = this.sessionId(emuDir); if (sid) env.WOLF_SESSION_ID = sid;
-    return { cmd: [this.which('bwrap'), ...a, '--chdir', '/home/retro', 'bash', STARTUP], cwd: this.home, env, local: true };
+    // juegos de Windows antiguos: escritorio virtual de Wine a resolución nativa (ver lib/hypr.js)
+    const win = require('./hypr').winDesktop(script);
+    const upscale = !!(win && this.which('gamescope'));
+    if (upscale) env.RASPIGAMES_UPSCALE = `${win.w}x${win.h}`;
+    return { cmd: [this.which('bwrap'), ...a, '--chdir', '/home/retro', 'bash', STARTUP], cwd: this.home, env, local: true, win, upscale };
   }
 
   /** Steam: el juego tiene que estar instalado en el Steam de este escritorio (bibliotecas de ~/.local/share/Steam). */

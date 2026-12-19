@@ -60,3 +60,23 @@ assert.deepStrictEqual([...m.values()].map(x => x.platform).sort(), ['minecraft'
 
 fs.rmSync(home, { recursive: true, force: true });
 console.log('ok');
+
+// ---- juegos de Windows antiguos: escritorio virtual de Wine centrado (lib/hypr.js)
+{
+  const H = require('../lib/hypr');
+  const script = `printf '%s' '#!/bin/bash\nexec python3 /opt/play/win-sync.py /roms/x y z TreasureArcade.exe /opt/proton/proton waitforexitandrun explorer '"'"'/desktop=minijuegos,640x480'"'"'\n' > run.sh`;
+  assert.deepStrictEqual(H.winDesktop(script), { name: 'minijuegos', w: 640, h: 480 });
+  assert.deepStrictEqual(H.winDesktop('explorer /desktop=comecocos,800x600'), { name: 'comecocos', w: 800, h: 600 });
+  assert.strictEqual(H.winDesktop('exec retroarch -L core rom'), null);
+  // monitor ultrapanorámico del Asus (3440x1440, barra de 35 px arriba): centrado en la zona útil
+  const mon = { id: 1, x: 0, y: 0, width: 3440, height: 1440, scale: 1, reserved: [0, 35, 0, 0] };
+  assert.deepStrictEqual(H.centerOn(mon, 640, 480), { x: 1400, y: 498 });
+  assert.deepStrictEqual(H.centerOn({ ...mon, scale: 2, x: 100 }, 640, 480), { x: 100 + Math.round((1720 - 640) / 2), y: Math.round(35 + (720 - 35 - 480) / 2) });
+  // la ventana teselada a 3420x1385 (la del error) se deja flotante, de 640x480 y centrada; ya colocada → nada que hacer
+  const c = { address: '0xabc', floating: false, size: [3420, 1385], at: [10, 45], title: 'minijuegos', xwayland: true, monitor: 1 };
+  assert.deepStrictEqual(H.fixCommands(c, mon, 640, 480), ['dispatch setfloating address:0xabc', 'dispatch resizewindowpixel exact 640 480,address:0xabc', 'dispatch movewindowpixel exact 1400 498,address:0xabc']);
+  assert.deepStrictEqual(H.fixCommands({ ...c, floating: true, size: [640, 480], at: [1400, 498] }, mon, 640, 480), []);
+  assert.strictEqual(H.fixCommands({ ...c, floating: true }, mon, 640, 480).length, 2);   // flotante pero mal tamaño: sin setfloating
+  assert.strictEqual(H.keepCentered({ env: { XDG_RUNTIME_DIR: '/nonexistent-rg' }, win: { name: 'x', w: 1, h: 1 }, alive: () => false })(), undefined);   // sin Hyprland: no hace nada
+  console.log('hypr ok');
+}
