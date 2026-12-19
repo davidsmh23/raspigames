@@ -23,12 +23,20 @@ function centerOn(mon, w, h) {
   return { x: Math.round(mon.x + r[0] + (aw - w) / 2), y: Math.round(mon.y + r[1] + (ah - h) / 2) };
 }
 
-/** Órdenes de hyprctl (--batch) que dejan la ventana `c` (de `hyprctl clients -j`) flotante, de w×h y centrada; [] si ya está así. */
-function fixCommands(c, mon, w, h) {
+/**
+ * Órdenes `hyprctl dispatch <orden>` que dejan la ventana `c` (de `hyprctl clients -j`) flotante, de w×h y centrada; [] si ya está así.
+ * `lua` = Hyprland ≥ 0.55 (configuración y dispatchers en Lua: `hl.dsp.window.*`); si no, la sintaxis clásica.
+ */
+function fixCommands(c, mon, w, h, lua = false) {
   const p = centerOn(mon, w, h), id = 'address:' + c.address;
   const ok = c.floating && Math.abs(c.size[0] - w) <= 2 && Math.abs(c.size[1] - h) <= 2 && Math.abs(c.at[0] - p.x) <= 2 && Math.abs(c.at[1] - p.y) <= 2;
   if (ok) return [];
-  return [...(c.floating ? [] : [`dispatch setfloating ${id}`]), `dispatch resizewindowpixel exact ${w} ${h},${id}`, `dispatch movewindowpixel exact ${p.x} ${p.y},${id}`];
+  if (lua) return [
+    ...(c.floating ? [] : [`hl.dsp.window.float({ action = "enable", window = "${id}" })`]),
+    `hl.dsp.window.resize({ x = ${w}, y = ${h}, exact = true, window = "${id}" })`,
+    `hl.dsp.window.move({ x = ${p.x}, y = ${p.y}, window = "${id}" })`,
+  ];
+  return [...(c.floating ? [] : [`setfloating ${id}`]), `resizewindowpixel exact ${w} ${h},${id}`, `movewindowpixel exact ${p.x} ${p.y},${id}`];
 }
 
 /** Firma de la instancia de Hyprland: la del entorno o, si no está, la más reciente de $XDG_RUNTIME_DIR/hypr. */
@@ -52,7 +60,7 @@ function keepCentered({ env, win, alive, every = 1000, log = () => {} }) {
   const sig = signature(env);
   if (!sig || !win) return () => {};
   const henv = { ...env, HYPRLAND_INSTANCE_SIGNATURE: sig, XDG_RUNTIME_DIR: env.XDG_RUNTIME_DIR || `/run/user/${process.getuid()}` };
-  let stopped = false, busy = false, seen = false, idle = 0;
+  let stopped = false, busy = false, seen = false, idle = 0, lua = null;
   const tick = async () => {
     if (stopped || busy) return;
     busy = true;
@@ -60,13 +68,14 @@ function keepCentered({ env, win, alive, every = 1000, log = () => {} }) {
       if (!alive()) { if (seen || ++idle > 120) return stop(); }
       const [cj, mj] = await Promise.all([hyprctl(['-j', 'clients'], henv), hyprctl(['-j', 'monitors'], henv)]);
       if (!cj || !mj) return;
+      if (lua === null) lua = /^ok/.test(String(await hyprctl(['dispatch', 'hl.dsp.exec_cmd("true")'], henv)).trim());   // sonda: ¿entiende los dispatchers Lua?
       const clients = JSON.parse(cj), mons = JSON.parse(mj);
       for (const c of clients) {
         if (!c.xwayland || c.title !== win.name) continue;
         seen = true;
         const mon = mons.find(m => m.id === c.monitor) || mons[0];
-        const cmds = mon ? fixCommands(c, mon, win.w, win.h) : [];
-        if (cmds.length) { log(`centrar ${win.w}x${win.h} (${c.address})`); await hyprctl(['--batch', cmds.join(' ; ')], henv); }
+        const cmds = mon ? fixCommands(c, mon, win.w, win.h, lua) : [];
+        if (cmds.length) { log(`centrar ${win.w}x${win.h} (${c.address})`); for (const k of cmds) await hyprctl(['dispatch', k], henv); }
       }
     } catch { /* sin Hyprland o salida rara: se reintenta */ } finally { busy = false; }
   };

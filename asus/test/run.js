@@ -74,7 +74,8 @@ console.log('ok');
   assert.deepStrictEqual(H.centerOn({ ...mon, scale: 2, x: 100 }, 640, 480), { x: 100 + Math.round((1720 - 640) / 2), y: Math.round(35 + (720 - 35 - 480) / 2) });
   // la ventana teselada a 3420x1385 (la del error) se deja flotante, de 640x480 y centrada; ya colocada → nada que hacer
   const c = { address: '0xabc', floating: false, size: [3420, 1385], at: [10, 45], title: 'minijuegos', xwayland: true, monitor: 1 };
-  assert.deepStrictEqual(H.fixCommands(c, mon, 640, 480), ['dispatch setfloating address:0xabc', 'dispatch resizewindowpixel exact 640 480,address:0xabc', 'dispatch movewindowpixel exact 1400 498,address:0xabc']);
+  assert.deepStrictEqual(H.fixCommands(c, mon, 640, 480), ['setfloating address:0xabc', 'resizewindowpixel exact 640 480,address:0xabc', 'movewindowpixel exact 1400 498,address:0xabc']);
+  assert.deepStrictEqual(H.fixCommands(c, mon, 640, 480, true), ['hl.dsp.window.float({ action = "enable", window = "address:0xabc" })', 'hl.dsp.window.resize({ x = 640, y = 480, exact = true, window = "address:0xabc" })', 'hl.dsp.window.move({ x = 1400, y = 498, window = "address:0xabc" })']);
   assert.deepStrictEqual(H.fixCommands({ ...c, floating: true, size: [640, 480], at: [1400, 498] }, mon, 640, 480), []);
   assert.strictEqual(H.fixCommands({ ...c, floating: true }, mon, 640, 480).length, 2);   // flotante pero mal tamaño: sin setfloating
   assert.strictEqual(H.keepCentered({ env: { XDG_RUNTIME_DIR: '/nonexistent-rg' }, win: { name: 'x', w: 1, h: 1 }, alive: () => false })(), undefined);   // sin Hyprland: no hace nada
