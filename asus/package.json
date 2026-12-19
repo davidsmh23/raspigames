@@ -1,0 +1,74 @@
+{
+  "name": "raspigames-asus",
+  "productName": "RaspiGames Asus",
+  "version": "1.0.0",
+  "description": "RaspiGames para jugar en tu Asus (Linux) a los juegos instalados en él: Steam, Heroic, Lutris, emuladores y los tuyos, con la interfaz de RaspiGames. Sin streaming.",
+  "main": "main.js",
+  "license": "GPL-3.0-or-later",
+  "author": {
+    "name": "RaspiGames",
+    "email": "contacto@davidsmh.es"
+  },
+  "homepage": "https://davidsmh.es",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/davidsmh23/raspigames.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run.js",
+    "dist": "electron-builder --linux --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "es.davidsmh.raspigames.asus",
+    "productName": "RaspiGames Asus",
+    "copyright": "RaspiGames · GPLv3",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "web/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../app/src/main/assets",
+        "to": "web"
+      },
+      {
+        "from": "../desktop/web",
+        "to": "dsk"
+      },
+      {
+        "from": "../LICENSE.txt",
+        "to": "LICENSE.txt"
+      }
+    ],
+    "asar": true,
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Game",
+      "synopsis": "Juega en este ordenador a sus juegos, con la interfaz de RaspiGames",
+      "artifactName": "RaspiGames-Asus-${version}-${arch}.${ext}",
+      "executableName": "raspigames-asus"
+    }
+  }
+}

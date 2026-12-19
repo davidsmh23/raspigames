@@ -1,0 +1,5 @@
+/* RaspiGames Asus: lo poco que añade la capa local (local.js) sobre la web y la capa de PC */
+.loc-app .loc-n { display: inline-block; min-width: 22px; margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: var(--fill); color: var(--text-2, inherit); font-size: 12px; font-weight: 600; text-align: center; vertical-align: 2px; }
+.loc-app .set-row small { word-break: break-all; }
+.loc-app #ps-in.loc-wide { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; }
+.loc-app .alert-box:has(#ps-in.loc-wide) { min-width: min(560px, 86vw); }
