@@ -408,7 +408,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 app.whenReady().then(() => {
   fs.mkdirSync(DATA, { recursive: true });
   registerProtocol();
-  lib = new Library(DATA, pushEvent, { onRunning });
+  lib = new Library(DATA, pushEvent, { onRunning, screen: () => { try { return nativeSize(); } catch { return { w: 1920, h: 1080 }; } } });
   lib.start();
   createWindow();
   scheduleUpdates();

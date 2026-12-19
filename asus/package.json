@@ -2,7 +2,7 @@
   "name": "raspigames-asus",
   "productName": "RaspiGames Asus",
   "version": "1.0.0",
-  "description": "RaspiGames para jugar en tu Asus (Linux) a los juegos instalados en él: Steam, Heroic, Lutris, emuladores y los tuyos, con la interfaz de RaspiGames. Sin streaming.",
+  "description": "RaspiGames para jugar en tu Asus (Linux) a sus juegos: los del catálogo de juego remoto (Wolf) con sus emuladores, ROMs y partidas en la Pi, y los instalados en él (Steam, Heroic, Lutris…). Sin streaming.",
   "main": "main.js",
   "license": "GPL-3.0-or-later",
   "author": {
@@ -59,6 +59,12 @@
       "target": [
         {
           "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "tar.gz",
           "arch": [
             "x64"
           ]

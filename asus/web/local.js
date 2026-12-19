@@ -48,7 +48,7 @@
         <div class="h-act"><button class="pill" data-a="loc:stop">${I('stop')}${T('Cerrar el juego', 'Close game')}</button></div></div></div>`;
     }
     h += sec(T('De dónde salen tus juegos', 'Where your games come from'),
-      SRC.map(([k, name, sub], i) => row('loc:src:' + k, k === 'desktop' ? 'grid' : 'controller', esc(name) + (counts[i] ? ` <span class="loc-n">${counts[i]}</span>` : ''), sw(d.sources[k] !== false), '', esc(sub))).join('') +
+      SRC.map(([k, name, sub], i) => row('loc:src:' + k, k === 'desktop' ? 'grid' : 'controller', esc(name) + (counts[i] ? ` <span class="loc-n">${counts[i]}</span>` : ''), sw(d.sources[k] !== false), '', esc(k === 'play' && d.need && d.need.length ? T('Para jugarlos aquí falta instalar: ', 'To play them here, install: ') + 'sudo pacman -S ' + d.need.join(' ') : sub))).join('') +
       row('loc:scan', 'swap', T('Volver a buscar juegos', 'Search for games again'), d.scanning ? meta(T('Buscando…', 'Searching…')) : chev, '', T('También con Ctrl+R. Se hace sola al abrir y cada 10 minutos', 'Also Ctrl+R. It runs by itself on start and every 10 minutes')),
       T('Si un juego sale repetido en dos sitios, se queda uno. Los que no quieras ver, ocúltalos desde su ficha.', 'If a game shows up in two places only one is kept. Hide the ones you do not want from their page.'));
 

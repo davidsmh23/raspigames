@@ -14,6 +14,7 @@ const cp = require('child_process');
 const crypto = require('crypto');
 const S = require('./sources');
 const W = require('./play');
+const { Native } = require('./native');
 const P = require('./procs');
 const U = require('./util');
 
@@ -40,6 +41,8 @@ class Library {
     this.env = opts.env || process.env;
     this.procDir = opts.procDir || '/proc';
     this.onRunning = opts.onRunning || (() => {});
+    this.screen = opts.screen || (() => ({ w: 1920, h: 1080 }));
+    this.native = new Native({ home: this.home, env: this.env });
     this.file = path.join(dir, 'local.json');
     this.cfg = this.loadCfg();
     this.name = opts.name || machineName();
@@ -151,7 +154,7 @@ class Library {
     for (const [k, pg] of this.tracked) { try { process.kill(-pg, 0); } catch { this.tracked.delete(k); } }
     const procs = P.listProcs(this.procDir);
     this.running = P.runningGames(procs, [...this.games.values()], this.tracked);
-    if (this.pending && (this.running.has(this.pending.key) || Date.now() - this.pending.at > GRACE_MS)) this.pending = null;
+    if (this.pending && !this.preparing && (this.running.has(this.pending.key) || Date.now() - this.pending.at > GRACE_MS)) this.pending = null;
     const after = this.running.size > 0 || !!this.pending;
     if (before !== after) this.onRunning(after);
     this.push();
@@ -162,16 +165,27 @@ class Library {
     const key = this.byId.get(id), g = key && this.games.get(key);
     if (!g) return this.emit('launch', { uuid: UUID, ok: false, msg: 'error:Ese juego ya no está en este equipo. Vuelve a buscar juegos.' });
     if (this.running.has(key)) { this.emit('launch', { uuid: UUID, ok: true, msg: 'running' }); this.onRunning(true, true); return; }
-    if (g.launch && g.launch.wolf) return this.emit('launch', { uuid: UUID, ok: false, msg: 'error:Este juego es del catálogo de juego remoto (Wolf). Ábrelo desde RaspiGames en otro dispositivo; aquí todavía no se puede abrir.' });
-    const cmd = g.launch && g.launch.cmd;
+    if (g.launch && g.launch.wolf) {   // catálogo de Wolf: montar la Pi y copiar el emulador (la primera vez tarda) y luego lanzar igual que los demás
+      if (this.preparing) return this.emit('launch', { uuid: UUID, ok: false, msg: 'error:Ya se está preparando otro juego.' });
+      this.preparing = key; this.pending = { key, at: Date.now() }; this.push(true);
+      this.native.prepare(g, this.screen()).then(l => { this.preparing = null; this.spawnGame(key, g, l); })
+        .catch(e => { this.preparing = null; this.pending = null; this.push(true); this.emit('launch', { uuid: UUID, ok: false, msg: 'error:' + (e.message || e) }); });
+      return;
+    }
+    this.spawnGame(key, g, g.launch || {});
+  }
+
+  /** l = {cmd, cwd, env?, launcher?} */
+  spawnGame(key, g, l) {
+    const cmd = l.cmd;
     if (!cmd || !cmd.length) return this.emit('launch', { uuid: UUID, ok: false, msg: 'error:No sé cómo abrir este juego.' });
     const bin = cmd[0].includes('/') ? cmd[0] : U.which(cmd[0], this.env.PATH);
     if (!bin) return this.emit('launch', { uuid: UUID, ok: false, msg: `error:No se encuentra «${cmd[0]}» en este equipo.` });
-    const cwd = g.launch.cwd && U.isDir(g.launch.cwd) ? g.launch.cwd : this.home;
-    const env = { ...this.env };
+    const cwd = l.cwd && U.isDir(l.cwd) ? l.cwd : this.home;
+    const env = l.env ? { ...l.env } : { ...this.env };
     for (const k of ['APPIMAGE', 'APPDIR', 'ARGV0', 'OWD', 'CHROME_DESKTOP', 'ELECTRON_RUN_AS_NODE', 'GDK_BACKEND']) delete env[k];
     // las librerías de la AppImage de RaspiGames no deben colarse en el juego
-    if (env.LD_LIBRARY_PATH && this.env.APPDIR) env.LD_LIBRARY_PATH = env.LD_LIBRARY_PATH.split(':').filter(p => !p.startsWith(this.env.APPDIR)).join(':');
+    if (!l.env && env.LD_LIBRARY_PATH && this.env.APPDIR) env.LD_LIBRARY_PATH = env.LD_LIBRARY_PATH.split(':').filter(p => !p.startsWith(this.env.APPDIR)).join(':');
     let child;
     try {
       child = cp.spawn(bin, cmd.slice(1), { cwd, env, detached: true, stdio: 'ignore' });
@@ -179,7 +193,7 @@ class Library {
     let failed = false;
     child.on('error', e => { failed = true; this.pending = null; this.tracked.delete(key); this.emit('launch', { uuid: UUID, ok: false, msg: 'error:' + (e.message || e) }); this.push(); });
     child.unref();
-    if (!g.launch.launcher && child.pid) this.tracked.set(key, child.pid);   // detached → su propio grupo de procesos (pgid = pid)
+    if (!l.launcher && child.pid) this.tracked.set(key, child.pid);   // detached → su propio grupo de procesos (pgid = pid)
     this.pending = { key, at: Date.now() };
     this.lastPlayed = key;
     setTimeout(() => { if (!failed) { this.emit('launch', { uuid: UUID, ok: true, msg: 'started' }); this.onRunning(true); this.push(); } }, 50);
@@ -207,6 +221,7 @@ class Library {
     const runKey = this.running.keys().next().value || (this.pending && this.pending.key) || null;
     return {
       name: this.name, sources: this.cfg.sources, count, total: this.games.size, scanning: !!this.scanning,
+      need: [...this.native.requirements(), ...(this.native.which('retroarch') ? [] : ['retroarch'])],
       roms: (this.cfg.roms || []).map(r => ({ ...r, n: [...this.games.values()].filter(g => g.source === 'rom' && g.rom && g.rom.startsWith(r.dir + '/')).length })),
       manual: this.cfg.manual.map(m => ({ id: m.id, name: m.name, cmd: m.cmd, platform: m.platform || null })),
       systems: Object.fromEntries(Object.entries(S.SYSTEMS).map(([k, v]) => [k, { name: v.name, tag: v.tag, ext: v.ext }])),

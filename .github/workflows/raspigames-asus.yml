@@ -1,0 +1,75 @@
+# RaspiGames Asus (asus/): AppImage + tar.gz para Linux x86_64. Nunca se compila en la Pi.
+#  - tag raspigames-asus-v*  → Release con los dos ficheros (la app instalada la ve y se actualiza sola)
+#  - push a main que toque asus/ o la web, o a mano → solo compila y deja los ficheros como artefactos
+name: RaspiGames Asus
+
+on:
+  push:
+    tags: ['raspigames-asus-v*']
+    branches: [main]
+    paths: ['asus/**', 'desktop/web/**', 'app/src/main/assets/**', '.github/workflows/raspigames-asus.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: raspigames-asus-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+
+      - name: Pruebas
+        working-directory: asus
+        run: |
+          node test/run.js
+          for f in main.js preload.js lib/*.js web/local.js; do node --check "$f"; done
+
+      - name: Versión (del tag, o 0.0.0-dev)
+        working-directory: asus
+        run: |
+          V="0.0.${GITHUB_RUN_NUMBER}-dev"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then V="${GITHUB_REF_NAME#raspigames-asus-v}"; fi
+          npm pkg set version="$V"
+          echo "APP_VERSION=$V" >> "$GITHUB_ENV"
+
+      - name: Compilar
+        working-directory: asus
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --linux --x64 --publish never
+          ls -la dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: 'Prueba de humo - arranca, carga la web y «Este Asus» aparece'
+        working-directory: asus
+        run: |
+          sudo apt-get install -y -qq xvfb > /dev/null
+          APP=$(ls dist/RaspiGames-Asus-*.AppImage | head -1); chmod +x "$APP"
+          "$APP" --appimage-extract > /dev/null && mv squashfs-root app-x
+          RG_SMOKE=1 timeout 90 xvfb-run -a ./app-x/raspigames-asus --no-sandbox 2>&1 | grep -E "^RG_SMOKE" | tee smoke.txt || true
+          grep -q "RG_SMOKE ok" smoke.txt || { echo "::error::la app no pasó la prueba de humo"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raspigames-asus-${{ env.APP_VERSION }}
+          path: |
+            asus/dist/*.AppImage
+            asus/dist/*.tar.gz
+          if-no-files-found: error
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="RaspiGames Asus ${APP_VERSION}: juega en el Asus a los juegos del catálogo de juego remoto (Wolf) sin streaming, con las ROMs y partidas en la Pi."
+          gh release create "$GITHUB_REF_NAME" asus/dist/*.AppImage asus/dist/*.tar.gz --repo "$GITHUB_REPOSITORY" --title "RaspiGames Asus ${APP_VERSION}" --notes "$NOTES" --latest=false
