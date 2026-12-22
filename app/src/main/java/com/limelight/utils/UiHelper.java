@@ -14,6 +14,7 @@ import android.graphics.Insets;
 import android.os.Build;
 import android.os.LocaleList;
 import android.view.View;
+import android.view.DisplayCutout;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 
@@ -115,6 +116,21 @@ public class UiHelper {
         }
     }
 
+    // RaspiGames: for simple screens (no edge-to-edge design of their own). Android 15+ forces edge-to-edge,
+    // so keep the whole content clear of the system bars, the camera cutout and the keyboard.
+    public static void applySystemBarInsets(Activity activity) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            View content = activity.findViewById(android.R.id.content);
+            content.setOnApplyWindowInsetsListener((view, windowInsets) -> {
+                Insets insets = windowInsets.getInsets(WindowInsets.Type.systemBars() |
+                        WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+                return WindowInsets.CONSUMED;
+            });
+            content.requestApplyInsets();
+        }
+    }
+
     public static void notifyNewRootView(final Activity activity)
     {
         View rootView = activity.findViewById(android.R.id.content);
@@ -129,7 +145,8 @@ public class UiHelper {
             // We should NOT do this for the Game activity unless
             // the user specifically opts in, because it can obscure
             // parts of the streaming surface.
-            activity.getWindow().getAttributes().layoutInDisplayCutoutMode =
+            activity.getWindow().getAttributes().layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ?
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS :
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
 
@@ -151,6 +168,12 @@ public class UiHelper {
                 public WindowInsets onApplyWindowInsets(View view, WindowInsets windowInsets) {
                     // Use the tappable insets so we can draw under the status bar in gesture mode
                     Insets tappableInsets = windowInsets.getTappableElementInsets();
+                    // RaspiGames: also stay clear of the camera cutout (Android 15+ always lays out under it)
+                    DisplayCutout cutout = windowInsets.getDisplayCutout();
+                    if (cutout != null) {
+                        tappableInsets = Insets.max(tappableInsets, Insets.of(cutout.getSafeInsetLeft(),
+                                cutout.getSafeInsetTop(), cutout.getSafeInsetRight(), 0));
+                    }
                     view.setPadding(tappableInsets.left,
                             tappableInsets.top,
                             tappableInsets.right,

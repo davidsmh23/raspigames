@@ -535,11 +535,23 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         streamView.getHolder().addCallback(this);
     }
 
+    // Shortest side of the whole display (not the window) >= 600dp, excluding TVs
+    private boolean isLargeScreen(Display display) {
+        if ((getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION) {
+            return false;
+        }
+
+        android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
+        display.getRealMetrics(metrics);
+        return Math.min(metrics.widthPixels, metrics.heightPixels) / metrics.density >= 600;
+    }
+
     private void setPreferredOrientationForCurrentDisplay() {
         Display display = getWindowManager().getDefaultDisplay();
 
         // For semi-square displays, we use more complex logic to determine which orientation to use (if any)
-        if (PreferenceConfiguration.isSquarishScreen(display)) {
+        // RaspiGames: same for tablets and unfolded foldables (Android 16+ large screen guidelines)
+        if (PreferenceConfiguration.isSquarishScreen(display) || isLargeScreen(display)) {
             int desiredOrientation = Configuration.ORIENTATION_UNDEFINED;
 
             // OSC doesn't properly support portrait displays, so don't use it in portrait mode by default

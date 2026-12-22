@@ -458,15 +458,14 @@ public class RaspiActivity extends Activity {
     @SuppressWarnings("deprecation")
     private void setupEdgeToEdge(View rootView) {
         Window w = getWindow();
-        if (Build.VERSION.SDK_INT < 35) { w.setStatusBarColor(Color.TRANSPARENT); w.setNavigationBarColor(Color.TRANSPARENT); }
-        if (Build.VERSION.SDK_INT >= 29) { w.setStatusBarContrastEnforced(false); w.setNavigationBarContrastEnforced(false); }
-        if (Build.VERSION.SDK_INT >= 28) {
+        // barras transparentes, sin contraste forzado, y muesca en Android 9-10: en el tema (esas llamadas de Window son obsoletas desde Android 15)
+        if (Build.VERSION.SDK_INT >= 30) {
             WindowManager.LayoutParams lp = w.getAttributes();
-            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
             w.setAttributes(lp);
         }
         if (Build.VERSION.SDK_INT >= 30) {
-            w.setDecorFitsSystemWindows(false);
+            if (Build.VERSION.SDK_INT < 35) w.setDecorFitsSystemWindows(false);   // desde Android 15 ya es así siempre
             WindowInsetsController c = w.getInsetsController();   // siempre oscuro: iconos claros
             if (c != null) c.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
         } else w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
@@ -483,9 +482,10 @@ public class RaspiActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 28 && ins.getDisplayCutout() != null) top = Math.max(top, ins.getDisplayCutout().getSafeInsetTop());
                 ime = bottom > v.getHeight() / 4 ? bottom : 0;
             }
-            v.setPadding(0, 0, 0, ime > bottom ? ime : 0);
+            // en horizontal, la cámara y la barra de 3 botones quedan a los lados: la web entera se aparta (ella solo gestiona arriba y abajo)
+            v.setPadding(left, 0, right, ime > bottom ? ime : 0);
             boolean wasKb = insIme > 0;
-            insT = top; insB = bottom; insL = left; insR = right; insIme = ime;
+            insT = top; insB = bottom; insL = 0; insR = 0; insIme = ime;
             applyInsets();
             if (wasKb != (ime > 0)) keyboardChanged(ime > 0);
             return ins;

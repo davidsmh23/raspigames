@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- RaspiGames: tema de la pantalla web (siempre oscuro, de borde a borde; la barra de estado la pinta la actividad) -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <color name="rg_bg">#070a12</color>
     <style name="RaspiTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/rg_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="29">false</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
+        <!-- Android 9-10; desde Android 11 la actividad pide ALWAYS -->
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
     </style>
 </resources>
