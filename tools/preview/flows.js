@@ -9,7 +9,7 @@
   try {
     await wait(700);
     // --- biblioteca unida de varios equipos
-    ok(games().length === 23, 'biblioteca: 23 juegos únicos (Heather está en 2 equipos) → ' + games().length);
+    ok(games().length === 24, 'biblioteca: 24 juegos únicos (Heather está en 2 equipos) → ' + games().length);
     ok(LIB.get('heather').sources.length === 2, 'Heather tiene 2 fuentes');
     const cs = cols();
     ok(cs.find(c => c.id === 'p:switch').games.length === 4, 'colección automática Switch con 4 juegos');
@@ -86,7 +86,7 @@
     ok(topPage().hash.includes(id) && $$('.g-card', topPage().el).length === 2, 'página de la colección propia con 2 juegos');
     ok(/Añadir juegos/.test(topPage().el.textContent), 'tiene el botón Añadir juegos');
     await nav('#/pick/' + encodeURIComponent(id));
-    ok($$('.pk-row', topPage().el).length === 23 && $$('.pk-row.on', topPage().el).length === 2, 'selector: 23 juegos, 2 marcados → filas ' + $$('.pk-row', topPage().el).length + ', hash ' + topPage().hash + ', texto: ' + topPage().el.textContent.slice(0, 160));
+    ok($$('.pk-row', topPage().el).length === 24 && $$('.pk-row.on', topPage().el).length === 2, 'selector: 24 juegos, 2 marcados → filas ' + $$('.pk-row', topPage().el).length + ', hash ' + topPage().hash + ', texto: ' + topPage().el.textContent.slice(0, 160));
     topPage().el.querySelector('.pk-row:not(.on)').click(); await wait(50);
     ok(USER.col(id).keys.length === 3, 'marcar un juego lo añade a la colección');
     history.back(); await wait(60); await busy; await wait(150);
@@ -100,9 +100,14 @@
     ok(USER.isFav('heather') && cols()[0].id === 'fav', 'favorito: aparece la colección Favoritos arriba');
     await nav('#/search');
     const q = $('#sq', topPage().el); q.value = 'switch'; q.dispatchEvent(new Event('input')); await wait(100);
-    ok($$('.g-card', topPage().el).length === 4, 'búsqueda «switch» encuentra los 4 juegos de Switch');
+    ok($$('.g-card', topPage().el).length === 5, 'búsqueda «switch» encuentra los 4 juegos de Switch y el de Switch 2 → ' + $$('.g-card', topPage().el).length);
     q.value = 'zzzz'; q.dispatchEvent(new Event('input')); await wait(100);
     ok(/Sin resultados/.test(topPage().el.textContent), 'búsqueda sin resultados');
+    q.value = ''; q.dispatchEvent(new Event('input')); await wait(100);
+    ok(topPage().el.querySelectorAll('.con-row .c-card').length >= 2, 'buscar sin escribir: accesos a las consolas en vez de una pantalla vacía');
+    await nav('#/home'); await wait(300);
+    repaint(); await wait(300);   // el primero puede traer los colores de la portada, que se calculan después de pintarla
+    { let n = 0; const mo = new MutationObserver(r => { n += r.length; }); mo.observe(topPage().body, { subtree: true, childList: true, attributes: true, characterData: true }); repaint(); await wait(300); mo.disconnect(); ok(n === 0, 'repintar sin datos nuevos no toca la pantalla → ' + n + ' cambios'); }
 
     // --- ocultar y consola corregida
     USER.setHidden('heather', true); rebuild(); ok(!games().some(g => g.key === 'heather'), 'ocultar quita el juego de la biblioteca'); USER.unhideAll();

@@ -115,8 +115,7 @@ public class RaspiActivity extends Activity {
                 .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
         hosts = new Hosts(this, this::pushEvent);
         setupWebView();
-        if (b != null) web.restoreState(b);
-        else web.loadUrl(ORIGIN + "/index.html");
+        if (b == null || web.restoreState(b) == null) web.loadUrl(ORIGIN + "/index.html");   // sin estado que recuperar (p. ej. tras morir el WebView), desde el principio
         main.postDelayed(this::revealWeb, 6000);   // por si la web no avisa
 
         hosts.attach();
@@ -193,6 +192,10 @@ public class RaspiActivity extends Activity {
         super.onPause();
     }
 
+    /** Jugando (o en segundo plano) la interfaz no anima ni pinta nada: el procesador, para el vídeo. */
+    @Override protected void onStop() { web.onPause(); super.onStop(); }
+    @Override protected void onStart() { super.onStart(); web.onResume(); }
+
     @Override
     protected void onDestroy() {
         Flavor.onDestroy(this);
@@ -260,8 +263,9 @@ public class RaspiActivity extends Activity {
     private void openExternal(Uri u) {
         if (u == null) return;
         String sc = u.getScheme();
-        if (!"https".equals(sc) && !"http".equals(sc)) return;
-        try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+        boolean mail = "mailto".equals(sc);   // Ajustes → Contacto
+        if (!"https".equals(sc) && !"http".equals(sc) && !mail) return;
+        try { startActivity(new Intent(mail ? Intent.ACTION_SENDTO : Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
     }
 
     private String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return "?"; } }

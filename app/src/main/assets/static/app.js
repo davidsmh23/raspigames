@@ -246,7 +246,9 @@ function setEdit(key, patch) {
 }
 const applyEdits = () => { for (const k in EDIT) { const g = LIB.get(k); if (g && EDIT[k].name) { g.auto0 = g.auto0 || g.name; g.name = EDIT[k].name; } } };
 const rebuild = () => { LIB = L.buildLibrary(APPS, USER.ov); applyEdits(); trackFirstSeen(); scheduleMeta(); };
-const games = () => L.visibleGames(LIB, USER);
+// la lista ordenada se calcula una vez y vale mientras no cambien la biblioteca, los nombres corregidos o los ocultos (cada pantalla la pide varias veces)
+let _gs = null, _gsLib = null, _gsKey = '';
+const games = () => { const k = USER.hidden.join('\n') + '|' + JSON.stringify(EDIT); if (_gsLib !== LIB || _gsKey !== k) { _gs = L.visibleGames(LIB, USER); _gsLib = LIB; _gsKey = k; } return _gs.slice(); };
 const cols = () => L.collections(LIB, USER);
 const hostName = h => h?.name || h?.addr || h?.manual || 'Equipo';
 const isPaired = h => h && h.pair === 'paired';
@@ -254,12 +256,17 @@ const enc = encodeURIComponent;
 const gameHref = g => `#/game/${enc(g.key)}`;
 const appNameOf = (uuid, id) => (APPS[uuid] || []).find(a => a.id === id)?.name || '';
 
-function saveHosts() { store.set('hosts', [...HOSTS.values()].map(h => ({ uuid: h.uuid, name: h.name, addr: h.addr || h.manual || h.local || null, pair: h.pair, mac: h.mac }))); }
+let _hostsSaved = '';
+function saveHosts() { const l = [...HOSTS.values()].map(h => ({ uuid: h.uuid, name: h.name, addr: h.addr || h.manual || h.local || null, pair: h.pair, mac: h.mac })), t = JSON.stringify(l); if (t !== _hostsSaved) { _hostsSaved = t; store.set('hosts', l); } }
 function saveApps() { store.set('apps', APPS); }
 
 function loadApps(uuid) {
   if (!NATIVE) return;
-  try { const a = JSON.parse(NATIVE.apps(uuid) || '[]'); if (Array.isArray(a)) { APPS[uuid] = a; rebuild(); saveApps(); repaint(); } } catch (e) { console.error(e); }
+  try {
+    const a = JSON.parse(NATIVE.apps(uuid) || '[]'); if (!Array.isArray(a)) return;
+    if (JSON.stringify(a) === JSON.stringify(APPS[uuid])) return;   // la misma lista de antes (lo normal al abrir): nada que rehacer
+    APPS[uuid] = a; rebuild(); saveApps(); repaint();
+  } catch (e) { console.error(e); }
 }
 
 /* ---- eventos de la parte nativa ---- */
@@ -675,7 +682,11 @@ function makePage(hash, tab) {
   el.innerHTML = '<header class="pnav"><div class="nav-left"></div><div class="nav-title"></div><div class="nav-right"></div></header><div class="pbody"></div>';
   const pg = { hash, tab, el, nav: el.firstElementChild, body: el.lastElementChild, title: '', scroll: 0, lastY: 0, _actions: {} };
   el._pg = pg; pg.body._page = pg;
-  Object.defineProperty(pg.body, 'innerHTML', { configurable: true, get() { return NAT_HTML.get.call(this); }, set(v) { if (pg._morph && this.firstChild) morphInto(this, v); else NAT_HTML.set.call(this, v); } });
+  Object.defineProperty(pg.body, 'innerHTML', { configurable: true, get() { return NAT_HTML.get.call(this); }, set(v) {
+    // repintado con lo mismo que ya hay (volver a la app, un equipo que contesta igual…): no se toca nada
+    if (pg._morph && this.firstChild) { if (pg._html === v) return; morphInto(this, v); } else NAT_HTML.set.call(this, v);
+    pg._html = v;
+  } });
   el.addEventListener('scroll', () => { if (!pg.tick) { pg.tick = true; requestAnimationFrame(() => { pg.tick = false; onPageScroll(pg); }); } }, { passive: true });
   STACK_EL.appendChild(el);
   return pg;
@@ -698,8 +709,9 @@ function refreshPage(pg) {
 }
 /** Los datos cambiaron (equipos, juegos, colecciones): se repinta la página visible; las demás, al volver a ellas. */
 let repaintT = 0;
+let BOOTING = false;   // durante el arranque, los equipos y juegos guardados se cargan antes de pintar: no hace falta repintar después
 function repaint() {
-  clearTimeout(repaintT);
+  clearTimeout(repaintT); if (BOOTING) return;
   repaintT = setTimeout(() => {
     for (const pg of Object.values(STACKS).flat()) { if (!pg.el.isConnected) continue; if (pg === topPage()) refreshPage(pg); else pg.stale = true; }
     if (typeof gameAccent === 'function' && accentKey() === 'juego') gameAccent();   // «Según el juego»: empieza o acaba un juego → cambian los colores
@@ -986,13 +998,20 @@ function vHost(uuid, _b, view) {
 }
 
 /* ---- búsqueda ---- */
+/** Buscar sin nada escrito: en vez de una pantalla vacía, lo último que has jugado y tus consolas, a un toque. */
+function searchStart() {
+  const rec = L.recentGames(LIB, USER, 6), cons = cols().filter(c => c.kind === 'auto');
+  if (!rec.length && cons.length < 2) return emptyBox('search', 'Busca entre tus juegos', 'Por título o por consola: «zelda», «ps2», «switch»…');
+  return (rec.length ? `<div class="section-h"><h2>Seguir jugando</h2></div>${gameRow(rec)}` : '') +
+    (cons.length >= 2 ? `<div class="section-h"><h2>Por consola</h2></div><div class="hscroll con-row">${cons.map(consoleChip).join('')}</div>` : '');
+}
 function vSearch(_a, _b, view) {
   setHeader(view, tr('Buscar'));
   view.innerHTML = `<div class="lt"><h1>${tr('Buscar')}</h1></div><div class="searchfield">${I('search')}<input id="sq" type="search" placeholder="Juegos, consolas…" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" value="${esc(view._page.q || '')}"></div><div id="sr"></div>`;
   const draw = () => {
     const q = $('#sq').value.trim(); view._page.q = q;
     const list = q ? L.search(games(), q) : [];
-    $('#sr').innerHTML = !q ? emptyBox('search', 'Busca entre tus juegos', 'Por título o por consola: «zelda», «ps2», «switch»…') : list.length ? gameRow(list) : emptyBox('search', 'Sin resultados', `No hay nada que coincida con «${q}».`);
+    $('#sr').innerHTML = !q ? searchStart() : list.length ? gameRow(list) : emptyBox('search', 'Sin resultados', `No hay nada que coincida con «${q}».`);
   };
   view._page.refresh = draw;
   $('#sq').addEventListener('input', draw);
@@ -1092,8 +1111,11 @@ function boot() {
   setTab(curTab);
   queueNav(async () => { const pg = makePage(h, curTab); STACKS[curTab].push(pg); pg.el.classList.remove('off'); syncNoDock(h); await renderPage(pg); NATIVE?.reveal?.(); prewarmTabs(); });
   if (NATIVE) {
+    BOOTING = true;
     try { const arr = JSON.parse(NATIVE.hosts() || '[]'); if (arr.length) onHosts(arr); } catch (e) { console.error(e); }
     for (const u of Object.keys(APPS)) if (HOSTS.has(u)) loadApps(u);   // al momento con la caché de Moonlight; se refresca cuando el equipo responda
+    BOOTING = false;
+    if (typeof syncRunMini === 'function') queueNav(syncRunMini);
   }
   setTimeout(() => { if (!connectEl) tour(); }, 2600);   // la primera vez, el tutorial de bienvenida
   // sin equipos guardados y el servicio sin ninguno: pantalla de conexión

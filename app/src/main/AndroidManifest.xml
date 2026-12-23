@@ -43,6 +43,15 @@
         android:name="android.hardware.type.pc"
         android:required="false"/>
 
+    <!-- «Más de RaspiHub»: saber si RaspiMusic y RaspiMovie están instaladas (Play o la APK de casa). Sin declararlas aquí, Android 11+ responde
+         «no instalada» y se abría Google Play aunque la app estuviera en el móvil. -->
+    <queries>
+        <package android:name="es.davidsmh.raspimusic" />
+        <package android:name="es.davidsmh.vinilo" />
+        <package android:name="es.davidsmh.raspimovie" />
+        <package android:name="es.davidsmh.raspimovie.home" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"

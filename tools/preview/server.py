@@ -49,7 +49,7 @@ class H(http.server.SimpleHTTPRequestHandler):
             html = open(os.path.join(ROOT, 'index.html'), 'rb').read()
             demo = 'demo' in self.path.partition('?')[2].replace('&', '=').split('=')   # ?demo → biblioteca de demostración (demo.js)
             html = html.replace(b'<script src="/static/lib.js">', (b'<script src="/__demo.js"></script>' if demo else b'') + b'<script src="/__mock.js"></script><script src="/static/lib.js">')
-            if demo: html = html.replace(b'<script src="/static/app.js">', b'<script>__DEMO_SEED()</script><script src="/static/app.js">')
+            if demo: html = re.sub(rb'  <meta http-equiv="Content-Security-Policy"[^\n]*\n', b'', html).replace(b'<script src="/static/app.js">', b'<script>__DEMO_SEED()</script><script src="/static/app.js">')
             return self.send(html, 'text/html')
         return super().do_GET()
     def send(self, b, t):

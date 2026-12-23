@@ -439,3 +439,6 @@ body.no-dock.has-mini .dock .run-mini > .gx, body.no-dock.has-mini .dock .run-mi
 .dock.min .run-mini .mini-text small { font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--label2); }
 .dock.min .run-mini .mini-text small .run-dot { width: 6px; height: 6px; }
 .dock.min .run-mini #mini-play { background: none; color: var(--label); }
+
+/* Rendimiento: las secciones del Inicio que no se ven no se calculan ni se pintan hasta acercarse (en PC no: las flechas de los carruseles sobresalen) */
+html:not(.dsk-app) .e-home > .e-sec { content-visibility: auto; contain-intrinsic-size: auto 340px; }
